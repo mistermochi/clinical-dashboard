@@ -709,6 +709,30 @@ const handlers: { [N in ActionName]: Handler<N> } = {
     return { ok: true };
   },
   async runSurveillanceNow(db) { return runSurveillance(db); },
+  async listDocuments(db) {
+    const { results } = await db.prepare(
+      `SELECT d.*, (SELECT COUNT(*) FROM doc_sections s WHERE s.document_id=d.id) AS sections
+       FROM documents d ORDER BY d.created_at DESC LIMIT 100`).all<Record<string, unknown>>();
+    return { documents: results.map((r) => ({
+      id: Number(r.id), title: String(r.title), issuer: (r.issuer as string) ?? null,
+      year: r.year == null ? null : Number(r.year), doi: (r.doi as string) ?? null,
+      pageCount: Number(r.page_count), status: String(r.status),
+      failure: (r.failure as string) ?? null, sections: Number(r.sections),
+      createdAt: Number(r.created_at),
+    })) };
+  },
+  async getDocument(db, args) {
+    const doc = await db.prepare("SELECT * FROM documents WHERE id=?").bind(args.id).first<Record<string, unknown>>();
+    if (!doc) throw new Error("Document not found.");
+    const { results } = await db.prepare(
+      "SELECT * FROM doc_sections WHERE document_id=? ORDER BY ord").bind(args.id).all<Record<string, unknown>>();
+    return {
+      id: Number(doc.id), title: String(doc.title), issuer: (doc.issuer as string) ?? null,
+      pageCount: Number(doc.page_count), status: String(doc.status),
+      sections: results.map((r) => ({ ord: Number(r.ord), heading: String(r.heading),
+        pageStart: Number(r.page_start), pageEnd: Number(r.page_end), charCount: Number(r.char_count) })),
+    };
+  },
 
 };
 

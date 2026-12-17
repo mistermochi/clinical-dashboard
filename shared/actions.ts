@@ -270,6 +270,24 @@ export const actionSchemas = {
     request: z.object({ id: z.number().int().positive(), decision: z.enum(["accepted","dismissed"]) }),
     response: z.object({ ok: z.boolean() }),
   },
+  listDocuments: {
+    request: z.object({}),
+    response: z.object({ documents: z.array(z.object({
+      id: z.number(), title: z.string(), issuer: z.string().nullable(),
+      year: z.number().nullable(), doi: z.string().nullable(),
+      pageCount: z.number(), status: z.string(), failure: z.string().nullable(),
+      sections: z.number(), createdAt: z.number(),
+    })) }),
+  },
+  getDocument: {
+    request: z.object({ id: z.number().int().positive() }),
+    response: z.object({
+      id: z.number(), title: z.string(), issuer: z.string().nullable(),
+      pageCount: z.number(), status: z.string(),
+      sections: z.array(z.object({ ord: z.number(), heading: z.string(),
+        pageStart: z.number(), pageEnd: z.number(), charCount: z.number() })),
+    }),
+  },
   runSurveillanceNow: {
     request: z.object({}),
     response: z.object({ checked: z.number(), added: z.number(), errors: z.array(z.string()) }),
