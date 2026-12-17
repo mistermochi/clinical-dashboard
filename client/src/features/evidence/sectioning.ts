@@ -24,11 +24,12 @@ export function sectionPages(pages: PageText[]): DocSection[] {
   const sections: DocSection[] = [];
   let cur: DocSection = { heading: "Front matter", pageStart: pages[0]?.page ?? 1, pageEnd: pages[0]?.page ?? 1, text: "" };
   for (const p of pages) {
+    cur.text += `[[page:${p.page}]]\n`;
     for (const line of p.text.split("\n")) {
       if (isHeading(line) && cur.text.trim().length > 200) {
         cur.pageEnd = p.page;
         sections.push(cur);
-        cur = { heading: line.trim(), pageStart: p.page, pageEnd: p.page, text: "" };
+        cur = { heading: line.trim(), pageStart: p.page, pageEnd: p.page, text: `[[page:${p.page}]]\n` };
       } else {
         cur.text += line + "\n";
         cur.pageEnd = p.page;

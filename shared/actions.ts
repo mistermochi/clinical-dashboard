@@ -288,6 +288,33 @@ export const actionSchemas = {
         pageStart: z.number(), pageEnd: z.number(), charCount: z.number() })),
     }),
   },
+  listRecommendations: {
+    request: z.object({ documentId: z.number().int().positive() }),
+    response: z.object({ recommendations: z.array(z.object({
+      id: z.number(), kind: z.string(), label: z.string(), chapter: z.string().nullable(),
+      statement: z.string(), grade: z.string().nullable(), population: z.string().nullable(),
+      thresholds: z.array(z.object({ marker: z.string(), op: z.string(), value: z.number(),
+        unit: z.string(), context: z.string().optional() })),
+      quote: z.string(), page: z.number(), sectionHeading: z.string().nullable(),
+      method: z.string(), confidence: z.string(),
+    })) }),
+  },
+  saveRecommendations: {
+    request: z.object({
+      documentId: z.number().int().positive(),
+      rows: z.array(z.object({
+        kind: z.enum(["graded","practice-point"]), label: z.string().max(30),
+        chapter: z.string().max(30), statement: z.string().min(10).max(8000),
+        grade: z.string().max(10).nullable(), population: z.string().max(500).nullable(),
+        thresholds: z.array(z.object({ marker: z.string().max(60), op: z.string().max(10),
+          value: z.number(), unit: z.string().max(30), context: z.string().max(120).optional() })).max(30),
+        quote: z.string().min(10).max(2000), page: z.number().int().min(0).max(10000),
+        sectionOrd: z.number().int().min(0), sectionHeading: z.string().max(300),
+        method: z.enum(["deterministic","llm"]), confidence: z.enum(["high","medium","verify"]),
+      })).min(1).max(500),
+    }),
+    response: z.object({ saved: z.number(), graded: z.number(), practicePoints: z.number() }),
+  },
   runSurveillanceNow: {
     request: z.object({}),
     response: z.object({ checked: z.number(), added: z.number(), errors: z.array(z.string()) }),

@@ -55,7 +55,19 @@ async function ingestDocument(request: Request, env: Env): Promise<Response> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const sha256 = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   const existing = await env.DB.prepare("SELECT id FROM documents WHERE sha256=?").bind(sha256).first<{ id: number }>();
-  if (existing) return json({ result: { id: existing.id, duplicate: true } });
+  if (existing) {
+    // Re-upload refreshes parsed sections (e.g. page markers added).
+    await env.DB.prepare("DELETE FROM doc_sections WHERE document_id=?").bind(existing.id).run();
+    for (const [i, s] of sections.entries()) {
+      const key = `sections/${existing.id}/${i}.txt`;
+      await env.DOCS.put(key, s.text, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
+      await env.DB.prepare(
+        `INSERT INTO doc_sections(document_id,ord,heading,page_start,page_end,text_r2_key,char_count)
+         VALUES(?,?,?,?,?,?,?)`,
+      ).bind(existing.id, i, s.heading.slice(0, 300), s.pageStart, s.pageEnd, key, s.text.length).run();
+    }
+    return json({ result: { id: existing.id, duplicate: true, sections: sections.length } });
+  }
   const r2Key = `pdf/${sha256}.pdf`;
   await env.DOCS.put(r2Key, bytes, { httpMetadata: { contentType: "application/pdf" } });
   const ins = await env.DB.prepare(
@@ -102,6 +114,21 @@ export default {
       }
       if (url.pathname === "/api/documents" && request.method === "POST") {
         return ingestDocument(request, env);
+      }
+      const secMatch = url.pathname.match(/^\/api\/documents\/(\d+)\/sections$/);
+      if (secMatch && request.method === "GET") {
+        if (!env.DOCS) return json({ error: "R2 document store is not bound yet." }, 503);
+        const { results } = await env.DB.prepare(
+          "SELECT * FROM doc_sections WHERE document_id=? ORDER BY ord",
+        ).bind(Number(secMatch[1])).all<Record<string, unknown>>();
+        const sections = [];
+        for (const r of results) {
+          const obj = r.text_r2_key ? await env.DOCS.get(String(r.text_r2_key)) : null;
+          sections.push({ ord: Number(r.ord), heading: String(r.heading),
+            pageStart: Number(r.page_start), pageEnd: Number(r.page_end),
+            text: obj ? await obj.text() : "" });
+        }
+        return json({ result: { sections } });
       }
       const match = url.pathname.match(/^\/api\/actions\/([A-Za-z]+)$/);
       if (!match || request.method !== "POST") {
