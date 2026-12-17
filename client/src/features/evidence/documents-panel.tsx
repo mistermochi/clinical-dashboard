@@ -7,6 +7,10 @@ type Doc = { id: number; title: string; issuer: string | null; year: number | nu
   pageCount: number; status: string; failure: string | null; sections: number };
 type Detail = { id: number; title: string; pageCount: number; status: string;
   sections: { ord: number; heading: string; pageStart: number; pageEnd: number; charCount: number }[] };
+type Rec = { id: number; kind: string; label: string; chapter: string | null; statement: string;
+  grade: string | null; population: string | null;
+  thresholds: { marker: string; op: string; value: number; unit: string; context?: string }[];
+  quote: string; page: number; method: string; confidence: string };
 
 export async function ingestFile(file: File, extra: { inboxId?: number; sourceUrl?: string; title?: string } = {}) {
   const { parsePdf } = await import("./pdf-parse");
@@ -30,6 +34,9 @@ export function DocumentsPanel() {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [recs, setRecs] = useState<Record<number, Rec[]>>({});
+  const [extractMsg, setExtractMsg] = useState("");
+  const [useLlm, setUseLlm] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -42,6 +49,60 @@ export function DocumentsPanel() {
     try { await fn(); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : "Ingestion failed."); }
     finally { setBusy(""); }
+  };
+
+  const extract = async (docId: number) => {
+    setBusy(`extract-${docId}`); setError(null); setExtractMsg("Loading sections…");
+    try {
+      const res = await fetch(`/api/documents/${docId}/sections`);
+      const body = (await res.json().catch(() => null)) as { result?: { sections: never[] }; error?: string } | null;
+      if (!res.ok || !body?.result) throw new Error(body?.error ?? "Could not load document sections.");
+      const { extractRecommendations, applyLlmFields, buildLlmPrompt, parseLlmFields } =
+        await import("./extraction");
+      setExtractMsg("Extracting statements…");
+      const result = extractRecommendations(body.result.sections);
+      let rows = result.rows;
+      let llmNote = "";
+      const { loadCopilotSettings, streamChat } = await import("../copilot/openrouter");
+      const settings = loadCopilotSettings();
+      if (useLlm && settings.apiKey.trim() && rows.length) {
+        setExtractMsg("Structuring with Copilot key…");
+        try {
+          const batches: typeof rows[] = [];
+          for (let i = 0; i < rows.length; i += 20) batches.push(rows.slice(i, i + 20));
+          let acc = 0, rej = 0;
+          for (const batch of batches) {
+            const reply = await streamChat({ settings, messages: [
+              { role: "system", content: "Extract structured fields from guideline statements. JSON only. No patient data." },
+              { role: "user", content: buildLlmPrompt(batch) },
+            ] });
+            const merged = applyLlmFields(rows, parseLlmFields(reply.text));
+            rows = merged.rows; acc += merged.accepted; rej += merged.rejected;
+          }
+          llmNote = ` LLM fields accepted ${acc}, quote-gate rejected ${rej}.`;
+        } catch (e) {
+          llmNote = ` LLM assist skipped (${e instanceof Error ? e.message : "failed"}); deterministic fields kept.`;
+        }
+      } else if (useLlm && !settings.apiKey.trim()) {
+        llmNote = " No OpenRouter key in Settings — deterministic only.";
+      }
+      setExtractMsg("Saving…");
+      const saved = await api.saveRecommendations({ documentId: docId, rows });
+      const listed = await api.listRecommendations({ documentId: docId });
+      setRecs((prev) => ({ ...prev, [docId]: listed.recommendations }));
+      setExtractMsg(`Extracted ${saved.graded} graded + ${saved.practicePoints} practice points; ` +
+        `${result.rejected.length} rejected, ${result.duplicatesSkipped} duplicates skipped.${llmNote}`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Extraction failed.");
+      setExtractMsg("");
+    } finally { setBusy(""); }
+  };
+
+  const showRecs = async (docId: number) => {
+    try { setRecs((prev) => ({ ...prev, [docId]: [] }));
+      const r = await api.listRecommendations({ documentId: docId });
+      setRecs((prev) => ({ ...prev, [docId]: r.recommendations })); } catch { /* pre-migration */ }
   };
 
   return (
@@ -77,6 +138,50 @@ export function DocumentsPanel() {
             <ol>{detail.sections.map((s) => (
               <li key={s.ord}>{s.heading} — pp. {s.pageStart}–{s.pageEnd}</li>
             ))}</ol>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <Button variant="quiet" type="button" disabled={!!busy}
+              onClick={() => void extract(d.id)}>
+              {busy === `extract-${d.id}` ? "Extracting…" : "Extract recommendations"}
+            </Button>
+            <label>
+              <input type="checkbox" checked={useLlm}
+                onChange={(e) => setUseLlm(e.target.checked)} /> LLM structuring
+            </label>
+            <Button variant="quiet" type="button" onClick={() => void showRecs(d.id)}>
+              Show extracted
+            </Button>
+          </div>
+          {busy === `extract-${d.id}` && extractMsg && <p role="status">{extractMsg}</p>}
+          {!busy && extractMsg && <p role="status">{extractMsg}</p>}
+          {(recs[d.id]?.length ?? 0) > 0 && (
+            <div>
+              <p>{recs[d.id]?.filter((r) => r.kind === "graded").length} graded ·{" "}
+                {recs[d.id]?.filter((r) => r.kind === "practice-point").length} practice points</p>
+              {[...new Set(recs[d.id]?.map((r) => r.chapter ?? ""))].map((ch) => (
+                <div key={ch}>
+                  <h3>Chapter {ch}</h3>
+                  {(recs[d.id] ?? []).filter((r) => (r.chapter ?? "") === ch).map((r) => (
+                    <article key={r.id} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
+                      <div>
+                        <strong>{r.kind === "graded" ? "Recommendation" : "Practice Point"} {r.label}</strong>
+                        {r.grade ? ` (${r.grade})` : ""} · p. {r.page} · {r.method}
+                        {r.confidence === "verify" ? " · verify" : ""}
+                      </div>
+                      <p>{r.statement}</p>
+                      {r.population && <div>Population: {r.population}</div>}
+                      {r.thresholds.length > 0 && (
+                        <div>{r.thresholds.map((th, i) => (
+                          <span key={i}>{th.marker} {th.op} {th.value}{th.unit}
+                            {th.context ? ` (${th.context})` : ""}{i < r.thresholds.length - 1 ? " · " : ""}</span>
+                        ))}</div>
+                      )}
+                      <blockquote>{r.quote}</blockquote>
+                    </article>
+                  ))}
+                </div>
+              ))}
+            </div>
           )}
         </article>
       ))}
