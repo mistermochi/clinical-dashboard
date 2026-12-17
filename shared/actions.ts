@@ -257,6 +257,23 @@ export const actionSchemas = {
       refreshedAt: z.string(),
     }),
   },
+  listEvidenceInbox: {
+    request: z.object({}),
+    response: z.object({ items: z.array(z.object({
+      id: z.number(), title: z.string(), url: z.string(),
+      doi: z.string().nullable(), publishedAt: z.string().nullable(),
+      detectedAt: z.number(), status: z.string(),
+      sourceLabel: z.string().nullable(), tier: z.string().nullable(),
+    })), newCount: z.number() }),
+  },
+  decideEvidenceInbox: {
+    request: z.object({ id: z.number().int().positive(), decision: z.enum(["accepted","dismissed"]) }),
+    response: z.object({ ok: z.boolean() }),
+  },
+  runSurveillanceNow: {
+    request: z.object({}),
+    response: z.object({ checked: z.number(), added: z.number(), errors: z.array(z.string()) }),
+  },
 } as const;
 
 export type ActionName = keyof typeof actionSchemas;
