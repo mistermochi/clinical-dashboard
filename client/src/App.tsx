@@ -1445,7 +1445,7 @@ const wordCount = topNote
     >
       <div
         ref={listDetailRef}
-        className={`workspace${leftCollapsed && isFullDesktop ? " left-collapsed" : ""}${rightCollapsed && isFullDesktop ? " right-collapsed" : ""}`}
+        className={`workspace${leftCollapsed && isFullDesktop ? " left-collapsed" : ""}${(rightCollapsed || !topNote || mode === "github") && isFullDesktop ? " right-collapsed" : ""}`}
         style={{ "--left-panel-w": `${leftPanelW}px`, "--right-panel-w": `${rightPanelW}px` } as CSSProperties}
       >
         {(drawerOpen || (detailsOpen && !isPhone)) && !isFullDesktop && (
@@ -1703,7 +1703,7 @@ const wordCount = topNote
               </Suspense>
             </div>
           )}
-          {!topEntry && mode === "github" && (
+          {mode === "github" && (
             <GithubPanel
               status={ghStatus}
               connection={connected ? connection : null}
@@ -1714,9 +1714,11 @@ const wordCount = topNote
               onConnect={connect}
               onDisconnect={disconnect}
               onRefresh={refreshLive}
+              copilotSettings={copilot.settings}
+              onCopilotSettingsChange={copilot.setSettings}
             />
           )}
-        {topEntry && topNote && (
+        {mode !== "github" && topEntry && topNote && (
           <div
             ref={detailPaneRef}
             className="detail-pane"
@@ -1788,6 +1790,7 @@ const wordCount = topNote
           </div>
         )}
         </main>
+        {topNote && mode !== "github" && (<>
         <div
           className="panel-resizer panel-resizer--right"
           role="separator"
@@ -1894,6 +1897,7 @@ const wordCount = topNote
             />
           </div>
         </aside>
+        </>)}
       </div>
     </AppShell>
     </VaultImageProvider>

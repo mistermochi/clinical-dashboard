@@ -21,6 +21,8 @@ export function GithubPanel({
   onConnect,
   onDisconnect,
   onRefresh,
+  copilotSettings,
+  onCopilotSettingsChange,
 }: {
   status: GhStatus;
   connection: GithubConnection | null;
@@ -31,6 +33,8 @@ export function GithubPanel({
   onConnect: (token: string) => Promise<boolean>;
   onDisconnect: () => void;
   onRefresh: () => void;
+  copilotSettings?: import("../copilot/openrouter").CopilotSettings;
+  onCopilotSettingsChange?: (next: import("../copilot/openrouter").CopilotSettings) => void;
 }) {
   const [tokenInput, setTokenInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -225,7 +229,7 @@ export function GithubPanel({
           showing exactly what goes. Replies never edit a note by
           themselves. No patient data in Copilot, ever.
         </p>
-        <CopilotSettingsFields />
+        <CopilotSettingsFields settings={copilotSettings} onChange={onCopilotSettingsChange} />
       </section>
       <SettingsFields
         order="openalex-first"
