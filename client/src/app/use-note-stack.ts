@@ -1,0 +1,158 @@
+/* Navigation state: mode + exactly ONE open note.
+ *
+ * Redesign decision (Kwan): no tab interface and never more than one
+ * note open at a time, to avoid confusion. Following a wikilink
+ * replaces the open note; the previous note is kept only as Back
+ * history (like Obsidian's single pane), never as a second open note.
+ * `noteStack` is retained as a 0-or-1 array for call-site shape, but
+ * the invariant is enforced here: it can never hold two entries. */
+import { type Mode, type NoteStackEntry } from "./vault-merge";
+import { useCallback, useRef, useState } from "react";
+
+export interface SingleNoteState {
+  current: NoteStackEntry | null;
+  history: NoteStackEntry[];
+}
+
+/** Open `next`, replacing whatever is open; previous becomes history. */
+export function openSingleNote(
+  state: SingleNoteState,
+  next: NoteStackEntry,
+): SingleNoteState {
+  if (state.current?.slug === next.slug && !next.heading && !next.query)
+    return { current: { ...state.current, ...next }, history: state.history };
+  return {
+    current: next,
+    history: state.current ? [...state.history, state.current] : state.history,
+  };
+}
+
+/** Replace the open note without touching history (list selection,
+ *  review advance). Null closes the note and clears history. */
+export function replaceSingleNote(
+  state: SingleNoteState,
+  next: NoteStackEntry | null,
+): SingleNoteState {
+  if (!next) return { current: null, history: [] };
+  return { current: next, history: state.history };
+}
+
+/** Back: previous note from history, else close the one open note. */
+export function backSingleNote(state: SingleNoteState): SingleNoteState {
+  const previous = state.history[state.history.length - 1];
+  if (previous)
+    return { current: previous, history: state.history.slice(0, -1) };
+  return { current: null, history: [] };
+}
+
+export function useNoteStack() {
+  const [mode, setMode] = useState<Mode>("study");
+  const [lastMainMode, setLastMainMode] = useState<Mode>("study");
+  const [batchIdx, setBatchIdx] = useState(0);
+  const [single, setSingle] = useState<SingleNoteState>({
+    current: null,
+    history: [],
+  });
+  const [quickAdd, setQuickAdd] = useState(false);
+  const stackIdRef = useRef(0);
+
+  const noteStack = single.current ? [single.current] : [];
+  const canGoBack = single.history.length > 0;
+
+  /** Compatibility setter: only the last entry can ever be open. */
+  const setNoteStack = useCallback(
+    (
+      next:
+        | NoteStackEntry[]
+        | ((prev: NoteStackEntry[]) => NoteStackEntry[]),
+    ) => {
+      setSingle((prev) => {
+        const prevArr = prev.current ? [prev.current] : [];
+        const resolved = typeof next === "function" ? next(prevArr) : next;
+        return replaceSingleNote(prev, resolved[resolved.length - 1] ?? null);
+      });
+    },
+    [],
+  );
+
+  const goMode = useCallback((next: Mode) => {
+    setSingle({ current: null, history: [] });
+    setMode(next);
+    if (
+      next === "study" ||
+      next === "notes" ||
+      next === "evidence" ||
+      next === "inbox"
+    )
+      setLastMainMode(next);
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  /** Open a note, replacing the one currently open (wikilinks, related). */
+  const openNote = useCallback(
+    (
+      slug: string,
+      opts?: {
+        heading?: string;
+        query?: string;
+        study?: boolean;
+        evidence?: boolean;
+      },
+    ) => {
+      setSingle((prev) =>
+        openSingleNote(
+          prev.current
+            ? {
+                ...prev,
+                current: { ...prev.current, scrollY: window.scrollY },
+              }
+            : prev,
+          {
+            id: ++stackIdRef.current,
+            slug,
+            heading: opts?.heading,
+            query: opts?.query,
+            study: opts?.study,
+            evidence: opts?.evidence,
+            scrollY: 0,
+          },
+        ),
+      );
+      requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+    },
+    [],
+  );
+
+  const backNote = useCallback(() => {
+    setSingle((prev) => {
+      const next = backSingleNote(prev);
+      requestAnimationFrame(() =>
+        window.scrollTo({ top: next.current?.scrollY ?? 0 }),
+      );
+      return next;
+    });
+  }, []);
+
+  const closeNote = useCallback(() => {
+    setSingle({ current: null, history: [] });
+  }, []);
+
+  return {
+    mode,
+    setMode,
+    lastMainMode,
+    setLastMainMode,
+    batchIdx,
+    setBatchIdx,
+    noteStack,
+    setNoteStack,
+    canGoBack,
+    quickAdd,
+    setQuickAdd,
+    stackIdRef,
+    goMode,
+    openNote,
+    backNote,
+    closeNote,
+  };
+}

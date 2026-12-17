@@ -1,0 +1,34 @@
+# Clinical Dashboard — Cloudflare Worker + static assets + D1.
+# Docs: https://developers.cloudflare.com/workers/wrangler/configuration/
+
+name = "clinical-dashboard"
+main = "src/index.ts"
+account_id = "b47b4d73e0d2563ce8be8a56f2f990d5"
+compatibility_date = "2025-12-01"
+
+# Built panel (bun run build -> dist/). run_worker_first keeps /api/*
+# on the Worker instead of the SPA fallback.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# D1 database. One-time setup (see README):
+#   bunx wrangler d1 create clinical-dashboard
+# then paste the printed database_id below, replacing the placeholder.
+[[d1_databases]]
+binding = "DB"
+database_name = "clinical-dashboard"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
+
+# Optional Cloudflare Access gate for /api/* (strongly recommended —
+# see README "Lock it down"). After creating the Access application,
+# uncomment and fill in:
+# [vars]
+# ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"
+# ACCESS_AUD = "the-application-audience-tag"
