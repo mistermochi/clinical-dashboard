@@ -11,6 +11,7 @@ import { EvidenceView } from "./evidence-view";
 import { type CitableNote } from "../capture/capture";
 import { CitedSources } from "../capture/cited-sources";
 import { EvidenceInbox } from "./evidence-inbox";
+import { DocumentsPanel } from "./documents-panel";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -306,6 +307,7 @@ export function EvidenceHome({
         </p>
       )}
       {!topic && <EvidenceInbox />}
+      {!topic && <DocumentsPanel />}
       {!topic && <CitedSources citable={citable} onOpenNote={onOpenNote} />}
       {topic && (
         <EvidenceView

@@ -25,6 +25,18 @@ export function EvidenceInbox() {
         <article key={i.id} style={{padding:"10px 0",borderTop:"1px solid var(--border)"}}>
           <a href={i.url} target="_blank" rel="noopener">{i.title}</a>
           <div>{[i.sourceLabel, i.tier, i.publishedAt, i.status === "accepted" ? "accepted" : null].filter(Boolean).join(" · ")}</div>
+          {i.status === "accepted" && (
+            <div style={{display:"flex",gap:8,marginTop:6}}>
+              <Button type="button" onClick={() => void (async () => {
+                try {
+                  const { fetchPdfFromUrl } = await import("./pdf-parse");
+                  const { ingestFile } = await import("./documents-panel");
+                  await ingestFile(await fetchPdfFromUrl(i.url), { inboxId: i.id, sourceUrl: i.url, title: i.title });
+                  void load();
+                } catch (e) { alert(e instanceof Error ? e.message : "Ingestion failed — upload the PDF under Documents."); }
+              })()}>Ingest</Button>
+            </div>
+          )}
           {i.status === "new" && (
             <div style={{display:"flex",gap:8,marginTop:6}}>
               <Button type="button" onClick={() => void decide(i.id,"accepted")}>Accept</Button>
