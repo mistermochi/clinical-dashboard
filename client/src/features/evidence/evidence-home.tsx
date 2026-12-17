@@ -10,6 +10,7 @@ import { BasketBar, RECENT_SEARCHES_KEY } from "./basket";
 import { EvidenceView } from "./evidence-view";
 import { type CitableNote } from "../capture/capture";
 import { CitedSources } from "../capture/cited-sources";
+import { EvidenceInbox } from "./evidence-inbox";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -304,6 +305,7 @@ export function EvidenceHome({
           HK &gt; Global &gt; UK/US &gt; AUS &gt; EU.
         </p>
       )}
+      {!topic && <EvidenceInbox />}
       {!topic && <CitedSources citable={citable} onOpenNote={onOpenNote} />}
       {topic && (
         <EvidenceView

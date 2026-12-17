@@ -13,9 +13,11 @@
  */
 import { isActionName, runAction } from "./actions";
 import { accessAllowed, type AccessEnv } from "./access";
+import { runSurveillance } from "./surveillance";
 
 export interface Env extends AccessEnv {
   DB: D1Database;
+  DOCS?: R2Bucket;
   ASSETS: Fetcher;
 }
 
@@ -75,5 +77,8 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    await runSurveillance(env.DB);
   },
 } satisfies ExportedHandler<Env>;

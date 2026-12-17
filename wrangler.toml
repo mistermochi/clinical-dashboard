@@ -32,3 +32,14 @@ enabled = true
 # [vars]
 # ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"
 # ACCESS_AUD = "the-application-audience-tag"
+
+# Evidence automation Phase 0+1 (spec 2026-12-17)
+[triggers]
+crons = ["0 1 * * 1"] # weekly Mon 09:00 HKT
+
+# R2 document store: create bucket first (dashboard R2 > Create bucket
+# "clinical-dashboard-docs", or: bunx wrangler r2 bucket create
+# clinical-dashboard-docs), then uncomment:
+# [[r2_buckets]]
+# binding = "DOCS"
+# bucket_name = "clinical-dashboard-docs"
