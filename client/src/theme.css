@@ -1217,7 +1217,6 @@ select.ui-field { min-height: var(--touch); }
 .app-sidebar { display: none; }
 @media (min-width: 1024px) {
   :root { --sidebar-w: 208px; }
-  .app-shell { padding-left: var(--sidebar-w); }
   .app-sidebar {
     position: fixed; left: 0; top: 0; bottom: 0; width: var(--sidebar-w);
     z-index: 40; background: var(--bg);
