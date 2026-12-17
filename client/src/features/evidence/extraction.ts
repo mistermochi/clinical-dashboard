@@ -74,7 +74,7 @@ export function quoteMatches(quote: string, source: string): boolean {
 }
 
 const LABEL_RE =
-  /\b(Recommendation|Practice Point)\s+(\d+(?:\.\d+){1,3})\s*:/g;
+  /\b(Recommendation|Practice Point)\s+(\d+(?:\.\d+){1,3})\s*:|\bRECOMMENDATION\s+(\d{1,3})\b/g;
 
 const CUT_RE =
   /\n\s*(?:Table|Figure)\s+\d+\s*\|[\s\S]*$|\n\s*Chapter\s+\d+[:.][\s\S]*$|\n\s*S\d+\s+Kidney International[\s\S]*$|\n\s*Kidney International\s+\(2026\)[\s\S]*$/;
@@ -168,9 +168,13 @@ export function extractRecommendations(
   sections.forEach((section, sectionOrd) => {
     if (FRONT_MATTER.test(section.heading)) return;
     const matches = [...section.text.matchAll(LABEL_RE)];
+    const strengths = [...section.text.matchAll(
+      /(Strong|Weak) recommendation,\s*(high|moderate|low|very low)-quality evidence\.?/gi,
+    )];
+    const claimedStrength = new Set<number>();
     matches.forEach((m, i) => {
-      const kind = m[1] === "Recommendation" ? "graded" : "practice-point";
-      const label = m[2] ?? "";
+      const kind = m[1] === "Practice Point" ? "practice-point" : "graded";
+      const label = m[2] ?? m[3] ?? "";
       const key = `${kind}:${label}`;
       if (seen.has(key)) {
         duplicatesSkipped++;
@@ -181,7 +185,21 @@ export function extractRecommendations(
         i + 1 < matches.length
           ? (matches[i + 1]?.index ?? section.text.length)
           : section.text.length;
-      const statement = cleanStatement(section.text.slice(start, end));
+      let rawStmt = section.text.slice(start, end);
+      // Strength line may be displaced by two-column layout: claim the
+      // first unclaimed one after this label (in document order).
+      const sIdx = strengths.findIndex(
+        (s, si) => !claimedStrength.has(si) && (s.index ?? 0) > (m.index ?? 0),
+      );
+      const strength = sIdx >= 0 ? strengths[sIdx] : undefined;
+      if (sIdx >= 0) claimedStrength.add(sIdx);
+      const strengthInSlice = rawStmt.match(
+        /(Strong|Weak) recommendation,\s*(high|moderate|low|very low)-quality evidence\.?/i,
+      );
+      if (strengthInSlice?.index !== undefined)
+        rawStmt = rawStmt.slice(0, strengthInSlice.index);
+      rawStmt = rawStmt.split(/\n\s*Technical remarks\b/i)[0] ?? rawStmt;
+      const statement = cleanStatement(rawStmt);
       if (statement.length < 25) {
         rejected.push({ label, reason: "statement too short" });
         return;
@@ -193,7 +211,9 @@ export function extractRecommendations(
         return;
       }
       seen.add(key);
-      const grade = statement.match(/\(\s*([12][A-D])\s*\)/)?.[1] ?? null;
+      const grade =
+        statement.match(/\(\s*([12][A-D])\s*\)/)?.[1] ??
+        (strength ? `${strength[1]} recommendation, ${strength[2]}-quality evidence` : null);
       rows.push({
         kind,
         label,
