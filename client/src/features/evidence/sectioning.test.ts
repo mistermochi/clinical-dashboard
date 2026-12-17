@@ -25,3 +25,17 @@ describe("sectioning", () => {
     expect(classifyParseFailure(0, 0)).toContain("No pages");
   });
 });
+
+describe("running heads + coverage (ATA)", () => {
+  test("journal running heads stripped, sections reach last page", () => {
+    const pages = Array.from({ length: 10 }, (_, i) => ({
+      page: i + 1,
+      text: `HYPERTHYROIDISM MANAGEMENT GUIDELINES ${1345 + i * 2}\n${filler}\nRECOMMENDATION ${i + 1}\nStatement text here.\nStrong recommendation, low-quality evidence.`,
+    }));
+    const s = sectionPages(pages);
+    expect(s.some((x) => x.heading.includes("HYPERTHYROIDISM MANAGEMENT"))).toBe(false);
+    expect(s[s.length - 1]?.pageEnd).toBe(10);
+    expect(s.map((x) => x.text).join("")).toContain("RECOMMENDATION 10");
+    expect(s.map((x) => x.text).join("")).toContain("Strong recommendation");
+  });
+});

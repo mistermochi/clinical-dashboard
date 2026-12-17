@@ -22,7 +22,9 @@ export async function ingestFile(file: File, extra: { inboxId?: number; sourceUr
     inboxId: extra.inboxId, sourceUrl: extra.sourceUrl,
     sections: parsed.sections,
   }));
-  const res = await fetch("/api/documents", { method: "POST", body: form });
+  let res: Response;
+  try { res = await fetch("/api/documents", { method: "POST", body: form }); }
+  catch { throw new Error("Upload connection dropped — the document may still have saved. Check the list below; re-uploading the same PDF refreshes it safely."); }
   const body = (await res.json().catch(() => null)) as { result?: { id: number; duplicate: boolean }; error?: string } | null;
   if (!res.ok || body?.error) throw new Error(body?.error ?? `Upload failed (${res.status}).`);
   return body?.result;

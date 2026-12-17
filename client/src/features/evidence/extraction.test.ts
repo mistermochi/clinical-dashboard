@@ -108,3 +108,25 @@ describe("extraction", () => {
     ]);
   });
 });
+
+describe("ATA Recommendation N format", () => {
+  test("uppercase label + strength/quality grade", () => {
+    const ata: DocSection = {
+      heading: "METHODS OF DEVELOPMENT", pageStart: 2, pageEnd: 56,
+      text: [
+        "[[page:7]]",
+        "RECOMMENDATION 1",
+        "The etiology of thyrotoxicosis should be determined and diagnostic testing is indicated when not apparent.",
+        "Strong recommendation, moderate-quality evidence.",
+        "RECOMMENDATION 2",
+        "Beta-adrenergic blockade is recommended in symptomatic thyrotoxicosis patients.",
+        "Weak recommendation, low-quality evidence.",
+      ].join("\n"),
+    };
+    const r = extractRecommendations([ata]);
+    expect(r.graded).toBe(2);
+    expect(r.rows[0]?.grade).toBe("Strong recommendation, moderate-quality evidence");
+    expect(r.rows[1]?.grade).toBe("Weak recommendation, low-quality evidence");
+    expect(r.rows[0]?.statement).not.toContain("Strong recommendation");
+  });
+});

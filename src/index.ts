@@ -58,14 +58,7 @@ async function ingestDocument(request: Request, env: Env): Promise<Response> {
   if (existing) {
     // Re-upload refreshes parsed sections (e.g. page markers added).
     await env.DB.prepare("DELETE FROM doc_sections WHERE document_id=?").bind(existing.id).run();
-    for (const [i, s] of sections.entries()) {
-      const key = `sections/${existing.id}/${i}.txt`;
-      await env.DOCS.put(key, s.text, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
-      await env.DB.prepare(
-        `INSERT INTO doc_sections(document_id,ord,heading,page_start,page_end,text_r2_key,char_count)
-         VALUES(?,?,?,?,?,?,?)`,
-      ).bind(existing.id, i, s.heading.slice(0, 300), s.pageStart, s.pageEnd, key, s.text.length).run();
-    }
+    await storeSections(env, existing.id, sections);
     return json({ result: { id: existing.id, duplicate: true, sections: sections.length } });
   }
   const r2Key = `pdf/${sha256}.pdf`;
@@ -77,20 +70,29 @@ async function ingestDocument(request: Request, env: Env): Promise<Response> {
     meta.year ?? null, meta.doi ?? null, meta.sourceUrl ?? null, r2Key, sha256,
     meta.pageCount ?? 0, Date.now()).run();
   const docId = Number(ins.meta.last_row_id);
-  for (const [i, s] of sections.entries()) {
-    const key = `sections/${docId}/${i}.txt`;
-    await env.DOCS.put(key, s.text, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
-    await env.DB.prepare(
-      `INSERT INTO doc_sections(document_id,ord,heading,page_start,page_end,text_r2_key,char_count)
-       VALUES(?,?,?,?,?,?,?)`,
-    ).bind(docId, i, s.heading.slice(0, 300), s.pageStart, s.pageEnd, key, s.text.length).run();
-  }
+  await storeSections(env, docId, sections);
   if (meta.inboxId)
     await env.DB.prepare("UPDATE evidence_inbox SET status='ingested' WHERE id=?").bind(meta.inboxId).run();
   await env.DB.prepare("INSERT INTO audit_log(at,actor,action,entity,detail) VALUES(?,?,?,?,?)")
     .bind(Date.now(), "kwan", "document.ingested", String(docId),
       JSON.stringify({ pages: meta.pageCount ?? 0, sections: sections.length })).run();
   return json({ result: { id: docId, duplicate: false, sections: sections.length } });
+}
+
+
+/** Store all section texts as one R2 object + one D1 batch.
+ *  Per-section sequential R2+D1 ops exceeded the Worker subrequest
+ *  limit on large guidelines (46 sections -> partial ingest +
+ *  "Failed to fetch" despite the document row persisting). */
+async function storeSections(env: Env, docId: number,
+  sections: { heading: string; pageStart: number; pageEnd: number; text: string }[]) {
+  const key = `sections/${docId}/all.json`;
+  await env.DOCS!.put(key, JSON.stringify(sections.map((s) => s.text)),
+    { httpMetadata: { contentType: "application/json" } });
+  await env.DB.batch(sections.map((s, i) => env.DB.prepare(
+    `INSERT INTO doc_sections(document_id,ord,heading,page_start,page_end,text_r2_key,char_count)
+     VALUES(?,?,?,?,?,?,?)`,
+  ).bind(docId, i, s.heading.slice(0, 300), s.pageStart, s.pageEnd, key, s.text.length)));
 }
 
 export default {
@@ -113,7 +115,8 @@ export default {
         );
       }
       if (url.pathname === "/api/documents" && request.method === "POST") {
-        return ingestDocument(request, env);
+        try { return await ingestDocument(request, env); }
+        catch (err) { return json({ error: `Ingest failed on server: ${err instanceof Error ? err.message : "unknown"}. If the document appears in the list, re-uploading the same PDF refreshes it.` }, 500); }
       }
       const secMatch = url.pathname.match(/^\/api\/documents\/(\d+)\/sections$/);
       if (secMatch && request.method === "GET") {
@@ -121,12 +124,21 @@ export default {
         const { results } = await env.DB.prepare(
           "SELECT * FROM doc_sections WHERE document_id=? ORDER BY ord",
         ).bind(Number(secMatch[1])).all<Record<string, unknown>>();
+        const combinedKey = results[0]?.text_r2_key ? String(results[0].text_r2_key) : "";
+        let combined: string[] | null = null;
+        if (combinedKey.endsWith("/all.json")) {
+          const obj = await env.DOCS.get(combinedKey);
+          if (obj) { try { combined = JSON.parse(await obj.text()) as string[]; } catch { combined = null; } }
+        }
         const sections = [];
         for (const r of results) {
-          const obj = r.text_r2_key ? await env.DOCS.get(String(r.text_r2_key)) : null;
+          let text = combined?.[Number(r.ord)] ?? "";
+          if (!combined && r.text_r2_key) {
+            const obj = await env.DOCS.get(String(r.text_r2_key));
+            text = obj ? await obj.text() : "";
+          }
           sections.push({ ord: Number(r.ord), heading: String(r.heading),
-            pageStart: Number(r.page_start), pageEnd: Number(r.page_end),
-            text: obj ? await obj.text() : "" });
+            pageStart: Number(r.page_start), pageEnd: Number(r.page_end), text });
         }
         return json({ result: { sections } });
       }
