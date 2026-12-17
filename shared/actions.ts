@@ -305,15 +305,15 @@ export const actionSchemas = {
       rows: z.array(z.object({
         kind: z.enum(["graded","practice-point"]), label: z.string().max(30),
         chapter: z.string().max(30), statement: z.string().min(10).max(8000),
-        grade: z.string().max(10).nullable(), population: z.string().max(500).nullable(),
+        grade: z.string().max(80).nullable(), population: z.string().max(500).nullable(),
         thresholds: z.array(z.object({ marker: z.string().max(60), op: z.string().max(10),
           value: z.number(), unit: z.string().max(30), context: z.string().max(120).optional() })).max(30),
         quote: z.string().min(10).max(2000), page: z.number().int().min(0).max(10000),
         sectionOrd: z.number().int().min(0), sectionHeading: z.string().max(300),
         method: z.enum(["deterministic","llm"]), confidence: z.enum(["high","medium","verify"]),
-      })).min(1).max(500),
+      })).max(500),
     }),
-    response: z.object({ saved: z.number(), graded: z.number(), practicePoints: z.number() }),
+    response: z.object({ saved: z.number(), graded: z.number(), practicePoints: z.number(), status: z.string() }),
   },
   runSurveillanceNow: {
     request: z.object({}),

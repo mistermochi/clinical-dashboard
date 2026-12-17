@@ -1,6 +1,6 @@
 /* Client-side PDF parse (spec Phase 2, option B): pdf.js lazy chunk,
  * text grouped into lines by y-coordinate, page anchors preserved. */
-import { classifyParseFailure, pageTextFromItems, sectionPages, type DocSection, type PageText } from "./sectioning";
+import { classifyParseFailure, pageTextFromItems, sectionPages, titleFromPages, type DocSection, type PageText } from "./sectioning";
 
 export interface ParsedPdf {
   title: string; pageCount: number; sections: DocSection[]; totalChars: number;
@@ -34,7 +34,7 @@ export async function parsePdf(file: File, onProgress?: (page: number, total: nu
   const failure = classifyParseFailure(totalChars, doc.numPages);
   if (failure) throw new Error(failure);
   return {
-    title: info.Title?.trim() || file.name.replace(/\.pdf$/i, ""),
+    title: titleFromPages(pages, info.Title ?? "", file.name),
     pageCount: doc.numPages,
     sections: sectionPages(pages),
     totalChars,

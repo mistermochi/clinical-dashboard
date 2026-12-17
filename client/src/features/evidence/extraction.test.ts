@@ -130,3 +130,33 @@ describe("ATA Recommendation N format", () => {
     expect(r.rows[0]?.statement).not.toContain("Strong recommendation");
   });
 });
+
+import { llmRowsToRecommendations } from "./extraction";
+import { isWatermark, sectionPages, titleFromPages } from "./sectioning";
+
+describe("GOLD/GINA styles", () => {
+  const gold: DocSection = { heading: "CHAPTER 3: TREATMENT", pageStart: 60, pageEnd: 70,
+    text: "[[page:60]]\nKEY POINTS:\nSmoking\n• All individuals who smoke should be strongly encouraged and supported to quit smoking.\n• People with COPD should receive all recommended vaccinations in line with local guidelines.\nCOPYRIGHT MATERIAL - DO NOT COPY OR DISTRIBUTE\nBody text follows here." };
+  const gina: DocSection = { heading: "4. Medications", pageStart: 73, pageEnd: 90,
+    text: "[[page:80]]\n• Strongly encourage people with asthma who smoke to quit (Evidence A).\n• Avoid environmental smoke exposure at home (Evidence B). Background sentence without a tag." };
+  test("key points + evidence statements, watermark stripped", () => {
+    const g = extractRecommendations([gold]);
+    expect(g.practicePoints).toBe(2);
+    expect(g.rows[0]?.statement).not.toContain("COPYRIGHT");
+    const a = extractRecommendations([gina]);
+    expect(a.graded).toBe(2);
+    expect(a.rows.map((r) => r.grade)).toEqual(["Evidence A", "Evidence B"]);
+    expect(isWatermark("COPYRIGHTED MATERIAL - DO NOT COPY OR DISTRIBUTE")).toBe(true);
+    const secs = sectionPages([{ page: 1, text: "COPYRIGHT MATERIAL - DO NOT COPY OR DISTRIBUTE ( )\nHello world this is content." }]);
+    expect(secs[0]?.heading).not.toContain("COPYRIGHT");
+  });
+  test("title from cover, llm rows quote-gated", () => {
+    expect(titleFromPages([{ page: 1, text: "Global Strategy for the Diagnosis, Management, and Prevention of Chronic Obstructive Pulmonary Disease 2027" }], "", "GOLD-Report-2027-FINAL.pdf")).toContain("GOLD 2027");
+    const gated = llmRowsToRecommendations([
+      { statement: "Encourage people with asthma who smoke to quit smoking.", grade: "Evidence A", quote: "Strongly encourage people with asthma who smoke to quit" },
+      { statement: "Fabricated recommendation about unicorns in asthma care.", quote: "unicorns cure asthma completely" },
+    ], gina, 0, 0);
+    expect(gated.rows.length).toBe(1);
+    expect(gated.rejected).toBe(1);
+  });
+});

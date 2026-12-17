@@ -763,13 +763,14 @@ const handlers: { [N in ActionName]: Handler<N> } = {
         JSON.stringify(r.thresholds), r.quote, r.page, sec?.id ?? null, r.sectionHeading,
         r.method, r.confidence, Date.now()).run();
     }
-    await db.prepare("UPDATE documents SET status='extracted' WHERE id=?").bind(args.documentId).run();
+    const status = args.rows.length ? "extracted" : "extracted-empty";
+    await db.prepare("UPDATE documents SET status=? WHERE id=?").bind(status, args.documentId).run();
     await db.prepare("INSERT INTO audit_log(at,actor,action,entity,detail) VALUES(?,?,?,?,?)")
       .bind(Date.now(), "kwan", "document.extracted", String(args.documentId),
         JSON.stringify({ rows: args.rows.length })).run();
     return { saved: args.rows.length,
       graded: args.rows.filter((r) => r.kind === "graded").length,
-      practicePoints: args.rows.filter((r) => r.kind === "practice-point").length };
+      practicePoints: args.rows.filter((r) => r.kind === "practice-point").length, status };
   },
 };
 
