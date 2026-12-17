@@ -1092,6 +1092,7 @@ const wordCount = topNote
                 >
                   {IconPanelLeft}
                 </IconButton>
+                {topNote && mode !== "github" && (
                 <IconButton
                   type="button"
                   aria-label={rightVisible ? "Collapse right panel" : "Expand right panel"}
@@ -1101,6 +1102,7 @@ const wordCount = topNote
                 >
                   {IconPanelRight}
                 </IconButton>
+                )}
                 <IconButton
                   type="button"
                   aria-label="Focus mode"
