@@ -13,8 +13,12 @@ const HEADING = [
   /^[A-Z][A-Z0-9 ,\-/&()]{8,80}$/,
 ];
 
+export const WATERMARK_RE = /COPYRIGHT(?:ED)? MATERIAL\s*-\s*DO NOT COPY OR DISTRIBUTE/i;
+export function isWatermark(line: string): boolean { return WATERMARK_RE.test(line); }
+
 export function isHeading(line: string): boolean {
   const l = line.trim();
+  if (isWatermark(l)) return false;
   if (l.length < 4 || l.length > 90) return false;
   if (/^(recommendation|practice point)\b/i.test(l)) return false;
   // Running heads carry a journal page number; addresses/numbers alone
@@ -78,6 +82,7 @@ export function sectionPages(pages: PageText[]): DocSection[] {
   for (const p of pages) {
     cur.text += `[[page:${p.page}]]\n`;
     for (const line of p.text.split("\n")) {
+      if (isWatermark(line)) continue;
       if (heads.has(line.trim().replace(/\d+/g, "#"))) continue;
       if (isHeading(line) && cur.text.trim().length > 200) {
         cur.pageEnd = p.page;
@@ -98,4 +103,25 @@ export function classifyParseFailure(totalChars: number, pageCount: number): str
   if (totalChars < pageCount * 50)
     return "Almost no extractable text — this looks like a scanned/image PDF. OCR is not supported yet; try the publisher text PDF.";
   return null;
+}
+
+/** Title from metadata if meaningful, else first-pages title lines;
+ *  never the raw filename when the cover states a title. */
+export function titleFromPages(pages: PageText[], metadataTitle: string, filename: string): string {
+  const meta = metadataTitle.trim();
+  if (meta && !/front cover|\.pdf$|^[\w-]+$/i.test(meta) && meta.length > 12) return meta;
+  const lines = pages.slice(0, 3).flatMap((p) => p.text.split("\n"))
+    .map((l) => l.trim()).filter((l) => l && !isWatermark(l));
+  const joined = lines.join(" ");
+  const gold = joined.match(/Global Strategy for the Diagnosis, Management, and Prevention of Chronic Obstructive Pulmonary Disease/i);
+  if (gold) { const y = joined.match(/\b(20\d{2})\b/); return `GOLD ${y?.[1] ?? ""} Global Strategy for the Diagnosis, Management, and Prevention of COPD`.replace(/\s+/g, " ").trim(); }
+  const gina = joined.match(/Global Strategy for Asthma Management and Prevention/i);
+  if (gina) { const y = joined.match(/\b(20\d{2})\b/); return `GINA ${y?.[1] ?? ""} Global Strategy for Asthma Management and Prevention`.replace(/\s+/g, " ").trim(); }
+  const cand = lines.filter((l) => l.length >= 25 && l.length <= 140 && !/^(©|copyright|suggested citation)/i.test(l)
+    && (l.match(/[A-Za-z]/g)?.length ?? 0) > l.length * 0.6);
+  // Prefer a line repeated on cover+title page (dedupe), longest first.
+  const seen = new Map<string, number>();
+  for (const l of cand) seen.set(l, (seen.get(l) ?? 0) + 1);
+  const best = [...seen].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0]?.[0];
+  return best ?? filename.replace(/\.pdf$/i, "");
 }

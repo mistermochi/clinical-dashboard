@@ -38,7 +38,16 @@ export function DocumentsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [recs, setRecs] = useState<Record<number, Rec[]>>({});
   const [extractMsg, setExtractMsg] = useState("");
-  const [useLlm, setUseLlm] = useState(true);
+  const [llmByDoc, setLlmByDoc] = useState<Record<number, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem("clinical-notes.llm-by-doc") ?? "{}") as Record<number, boolean>; }
+    catch { return {}; }
+  });
+  const useLlmFor = (docId: number) => llmByDoc[docId] ?? true;
+  const setUseLlmFor = (docId: number, v: boolean) => setLlmByDoc((prev) => {
+    const next = { ...prev, [docId]: v };
+    try { localStorage.setItem("clinical-notes.llm-by-doc", JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -59,7 +68,8 @@ export function DocumentsPanel() {
       const res = await fetch(`/api/documents/${docId}/sections`);
       const body = (await res.json().catch(() => null)) as { result?: { sections: never[] }; error?: string } | null;
       if (!res.ok || !body?.result) throw new Error(body?.error ?? "Could not load document sections.");
-      const { extractRecommendations, applyLlmFields, buildLlmPrompt, parseLlmFields } =
+      const { extractRecommendations, applyLlmFields, buildLlmPrompt, parseLlmFields,
+        buildLlmExtractionPrompt, parseLlmRows, llmRowsToRecommendations } =
         await import("./extraction");
       setExtractMsg("Extracting statements…");
       const result = extractRecommendations(body.result.sections);
@@ -67,7 +77,7 @@ export function DocumentsPanel() {
       let llmNote = "";
       const { loadCopilotSettings, streamChat } = await import("../copilot/openrouter");
       const settings = loadCopilotSettings();
-      if (useLlm && settings.apiKey.trim() && rows.length) {
+      if (useLlmFor(docId) && settings.apiKey.trim() && rows.length >= 5) {
         setExtractMsg("Structuring with Copilot key…");
         try {
           const batches: typeof rows[] = [];
@@ -85,15 +95,44 @@ export function DocumentsPanel() {
         } catch (e) {
           llmNote = ` LLM assist skipped (${e instanceof Error ? e.message : "failed"}); deterministic fields kept.`;
         }
-      } else if (useLlm && !settings.apiKey.trim()) {
+      } else if (useLlmFor(docId) && settings.apiKey.trim() && rows.length < 5) {
+        // Unstructured guideline: LLM extraction per section chunk,
+        // every row verbatim-quote gated against its source section.
+        setExtractMsg("Extracting with Copilot key (quote-gated)…");
+        try {
+          const sections = body.result.sections as unknown as
+            { heading: string; pageStart: number; pageEnd: number; text: string }[];
+          let rej = 0;
+          for (const [ord, sec] of sections.entries()) {
+            if (/front matter|table of contents|references|abbreviations/i.test(sec.heading)) continue;
+            for (let off = 0; off < sec.text.length; off += 6500) {
+              const chunk = sec.text.slice(off, off + 6500);
+              if (chunk.trim().length < 400) continue;
+              const reply = await streamChat({ settings, messages: [
+                { role: "system", content: "Extract guideline recommendations. JSON only. No patient data." },
+                { role: "user", content: buildLlmExtractionPrompt(chunk, sec.heading) },
+              ] });
+              const gated = llmRowsToRecommendations(parseLlmRows(reply.text),
+                { ...sec, text: chunk }, ord, rows.length);
+              rows = [...rows, ...gated.rows]; rej += gated.rejected;
+              setExtractMsg(`Extracting with Copilot key… ${rows.length} rows so far`);
+            }
+          }
+          llmNote = ` LLM extraction quote-gate rejected ${rej}.`;
+        } catch (e) {
+          llmNote = ` LLM extraction skipped (${e instanceof Error ? e.message : "failed"}).`;
+        }
+      } else if (useLlmFor(docId) && !settings.apiKey.trim()) {
         llmNote = " No OpenRouter key in Settings — deterministic only.";
       }
       setExtractMsg("Saving…");
       const saved = await api.saveRecommendations({ documentId: docId, rows });
       const listed = await api.listRecommendations({ documentId: docId });
       setRecs((prev) => ({ ...prev, [docId]: listed.recommendations }));
-      setExtractMsg(`Extracted ${saved.graded} graded + ${saved.practicePoints} practice points; ` +
-        `${result.rejected.length} rejected, ${result.duplicatesSkipped} duplicates skipped.${llmNote}`);
+      setExtractMsg(saved.saved === 0
+        ? `No recommendations found in this format — recorded as extracted-empty. Try LLM extraction with an OpenRouter key, or check the PDF has selectable text.${llmNote}`
+        : `Extracted ${saved.graded} graded + ${saved.practicePoints} practice points; ` +
+          `${result.rejected.length} rejected, ${result.duplicatesSkipped} duplicates skipped.${llmNote}`);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Extraction failed.");
@@ -147,8 +186,8 @@ export function DocumentsPanel() {
               {busy === `extract-${d.id}` ? "Extracting…" : "Extract recommendations"}
             </Button>
             <label>
-              <input type="checkbox" checked={useLlm}
-                onChange={(e) => setUseLlm(e.target.checked)} /> LLM structuring
+              <input type="checkbox" checked={useLlmFor(d.id)}
+                onChange={(e) => setUseLlmFor(d.id, e.target.checked)} /> LLM extraction/structuring
             </label>
             <Button variant="quiet" type="button" onClick={() => void showRecs(d.id)}>
               Show extracted

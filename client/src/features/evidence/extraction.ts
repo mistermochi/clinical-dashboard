@@ -3,7 +3,7 @@
  * statements with grades. LLM assist only structures population +
  * thresholds, and every row must pass the verbatim-quote gate:
  * the quote, normalised, must string-match the source text. */
-import type { DocSection } from "./sectioning";
+import { isWatermark, type DocSection } from "./sectioning";
 
 export interface Threshold {
   marker: string;
@@ -86,6 +86,7 @@ function cleanStatement(raw: string): string {
     .split("\n")
     .filter(
       (l) =>
+        !isWatermark(l) &&
         !/www\.kidney-international\.org/i.test(l) &&
         !/^\s*S\d+\s+Kidney International/i.test(l) &&
         !/^\s*Kidney International\s+\(2026\)/i.test(l),
@@ -232,6 +233,10 @@ export function extractRecommendations(
     });
   });
 
+  if (rows.length < 5) {
+    const alt = extractKeyPointAndEvidence(sections);
+    if (alt.rows.length > rows.length) return alt;
+  }
   rows.sort((a, b) =>
     a.label.localeCompare(b.label, undefined, { numeric: true }),
   );
@@ -242,6 +247,132 @@ export function extractRecommendations(
     rejected,
     duplicatesSkipped,
   };
+}
+
+
+/* ---------- GOLD / GINA styles (no numbered labels) ----------
+ * GOLD: KEY POINTS boxes of bullets. GINA: statements carrying an
+ * (Evidence A-D) tag, in bullets and body text. Only used when the
+ * labelled extractor found almost nothing, so KDIGO/ATA counts are
+ * unchanged. */
+function chapterOf(section: DocSection): string {
+  const m = section.heading.match(/chapter\s+(\d+)/i) ?? section.heading.match(/^(\d{1,2})[.\s]/);
+  return m?.[1] ?? section.heading.slice(0, 24);
+}
+
+function pushRow(rows: ExtractedRecommendation[], seenStmt: Set<string>,
+  r: ExtractedRecommendation, rejected: { label: string; reason: string }[],
+  source: string): void {
+  const key = normalizeForMatch(r.statement).slice(0, 160);
+  if (seenStmt.has(key)) return;
+  if (r.statement.length < 30) return;
+  if (!quoteMatches(r.quote, source)) { rejected.push({ label: r.label, reason: "quote gate: not in source" }); return; }
+  seenStmt.add(key); rows.push(r);
+}
+
+export function extractKeyPointAndEvidence(sections: DocSection[]): ExtractionResult {
+  const rows: ExtractedRecommendation[] = [];
+  const rejected: { label: string; reason: string }[] = [];
+  const seenStmt = new Set<string>();
+  let kp = 0, ev = 0;
+  sections.forEach((section, sectionOrd) => {
+    if (FRONT_MATTER.test(section.heading) || /table of contents|references|abbreviations/i.test(section.heading)) return;
+    const text = section.text.split("\n").filter((l) => !isWatermark(l)).join("\n");
+    // GINA-style (Evidence X) statements: bullet chunks and sentences.
+    const chunks = text.split(/\n\s*•\s*/);
+    for (const chunk of chunks) {
+      if (!/\(Evidence [A-D]\)/.test(chunk)) continue;
+      const flat = cleanStatement(chunk);
+      // Split into sentences, keep those carrying an evidence tag
+      // (a tag may cover the preceding sentence too).
+      const sentences = flat.match(/[^.!?]+[.!?]+(?:\s*\([^)]*\))?/g) ?? [flat];
+      for (const s of sentences) {
+        const m = s.match(/\(Evidence ([A-D])\)/);
+        if (!m) continue;
+        const statement = s.trim().replace(/^[^A-Za-z]+/, "");
+        if (/^(see|box|table|figure)\b/i.test(statement)) continue;
+        ev++;
+        pushRow(rows, seenStmt, {
+          kind: "graded", label: `E${ev}`, chapter: chapterOf(section),
+          statement, grade: `Evidence ${m[1]}`, population: populationOf(statement),
+          thresholds: extractThresholds(statement), quote: statement.slice(0, 220),
+          page: pageAt(section, Math.max(0, text.indexOf(chunk.slice(0, 40)))),
+          sectionOrd, sectionHeading: section.heading,
+          method: "deterministic", confidence: "medium",
+        }, rejected, text);
+      }
+    }
+    // GOLD-style KEY POINTS bullets.
+    const kpIdx = text.search(/\bKEY POINTS:?\s*\n/);
+    if (kpIdx < 0) return;
+    const after = text.slice(kpIdx);
+    const bullets = after.split(/\n\s*•\s*/).slice(1);
+    for (const b of bullets) {
+      // Bullet ends at a short subheading line followed by non-bullet
+      // body, or at a blank-ish break; take lines until a line that
+      // looks like a heading and is not a continuation.
+      const lines = b.split("\n");
+      const kept: string[] = [];
+      for (const line of lines) {
+        const l = line.trim();
+        if (!l || /^\[\[page:\d+\]\]$/.test(l)) continue;
+        if (kept.length && l.length < 60 && !/[.!?:;,]$/.test(l) &&
+            /^[A-Z][A-Za-z ,\-/&()]+$/.test(l) && !/^\d/.test(l)) break;
+        kept.push(l);
+        if (kept.join(" ").length > 900) break;
+      }
+      const statement = cleanStatement(kept.join("\n"));
+      if (statement.length < 40 || statement.length > 1400) continue;
+      kp++;
+      pushRow(rows, seenStmt, {
+        kind: "practice-point", label: `KP${kp}`, chapter: chapterOf(section),
+        statement, grade: statement.match(/\(Evidence ([A-D])\)/) ? `Evidence ${statement.match(/\(Evidence ([A-D])\)/)?.[1]}` : null,
+        population: populationOf(statement), thresholds: extractThresholds(statement),
+        quote: statement.slice(0, 220),
+        page: pageAt(section, kpIdx), sectionOrd, sectionHeading: section.heading,
+        method: "deterministic", confidence: "medium",
+      }, rejected, text);
+    }
+  });
+  return { rows, graded: rows.filter((r) => r.kind === "graded").length,
+    practicePoints: rows.filter((r) => r.kind === "practice-point").length,
+    rejected, duplicatesSkipped: 0 };
+}
+
+/* ---------- LLM extraction for unstructured guidelines ---------- */
+export interface LlmRow { statement: string; grade?: string | null; quote: string; population?: string | null }
+export function buildLlmExtractionPrompt(chunk: string, heading: string): string {
+  return [
+    `Extract clinical recommendations from this guideline section ("${heading}").`,
+    'Reply ONLY JSON array: [{"statement":"...","grade":"Evidence A or null","population":"... or null","quote":"verbatim substring"}].',
+    "Rules: only explicit recommendations/key points; quote copied verbatim from the text; no invented thresholds; skip background, epidemiology, references. No patient data.",
+    chunk.slice(0, 7000),
+  ].join("\n");
+}
+export function parseLlmRows(text: string): LlmRow[] {
+  const a = text.indexOf("["), b = text.lastIndexOf("]");
+  if (a < 0 || b <= a) return [];
+  try { const v = JSON.parse(text.slice(a, b + 1)) as unknown;
+    return Array.isArray(v) ? v.filter((x): x is LlmRow => !!x && typeof x === "object" &&
+      typeof (x as LlmRow).statement === "string" && typeof (x as LlmRow).quote === "string") : [];
+  } catch { return []; }
+}
+/** Quote-gate LLM rows against their source chunk. */
+export function llmRowsToRecommendations(rows: LlmRow[], section: DocSection,
+  sectionOrd: number, startLabel: number): { rows: ExtractedRecommendation[]; rejected: number } {
+  const out: ExtractedRecommendation[] = []; let rejected = 0;
+  rows.forEach((r, i) => {
+    const statement = cleanStatement(r.statement);
+    if (statement.length < 30 || !quoteMatches(r.quote, section.text) ||
+        !quoteMatches(r.quote, statement + " " + r.quote)) { rejected++; return; }
+    out.push({ kind: r.grade ? "graded" : "practice-point",
+      label: `L${startLabel + i + 1}`, chapter: chapterOf(section), statement,
+      grade: r.grade?.slice(0, 40) ?? null, population: r.population ?? populationOf(statement),
+      thresholds: extractThresholds(statement), quote: r.quote.slice(0, 400),
+      page: section.pageStart, sectionOrd, sectionHeading: section.heading,
+      method: "llm", confidence: "verify" });
+  });
+  return { rows: out, rejected };
 }
 
 /* ---------- LLM structured-field assist (quote-gated) ---------- */
