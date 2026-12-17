@@ -25,10 +25,8 @@ import { useFilesSync } from "./app/use-files-sync";
 import { CaptureForm } from "./features/inbox/capture-form";
 import { shareParamsFromSearch, sharePrefill } from "./features/capture/share-params";
 import { folderPaths } from "./features/files/ops";
-import { CopilotPanel } from "./features/copilot/copilot-panel";
 import type { InsertMode } from "./features/copilot/openrouter";
 import { useCopilot } from "./features/copilot/use-copilot";
-import { GithubPanel } from "./features/settings/github-panel";
 import { useBasket } from "./features/evidence/basket-store";
 import {
   type PendingGroup,
@@ -59,6 +57,8 @@ import {
   parseRightPanelWidth,
 } from "./app/desktop-panel";
 import { AppDrawerNav, AppRibbon, AppShell, AppStatusBar, type NavItem } from "./ui/app-shell";
+import { useLocation, useNavigate } from "react-router";
+import { parseRoute, routePath } from "./app/routing";
 
 /* Heavy surfaces load on first use, not at shell start: Evidence
  * (engine + landmark registry + cited-source scan), Files (tree/ops/
@@ -105,6 +105,16 @@ const BasketPanel = lazy(() =>
 const EvidenceView = lazy(() =>
   import("./features/evidence/evidence-view").then((m) => ({
     default: m.EvidenceView,
+  })),
+);
+const CopilotPanel = lazy(() =>
+  import("./features/copilot/copilot-panel").then((m) => ({
+    default: m.CopilotPanel,
+  })),
+);
+const GithubPanel = lazy(() =>
+  import("./features/settings/github-panel").then((m) => ({
+    default: m.GithubPanel,
   })),
 );
 
@@ -509,6 +519,47 @@ const topNote = topEntry
         }
       : undefined))
   : undefined;
+/* URL <-> navigation sync (react-router): deep links and refresh
+ * restore mode + open note; browser back/forward drive the same
+ * state. Settings keeps the note internally (right panel hidden)
+ * so Back returns to it. */
+const location = useLocation();
+const navigate = useNavigate();
+const routeInitRef = useRef(true);
+useEffect(() => {
+  const parsed = parseRoute(location.pathname);
+  if (!parsed) {
+    navigate("/review", { replace: true });
+    return;
+  }
+  const currentSlug = mode === "github" ? null : (topEntry?.slug ?? null);
+  if (parsed.mode === mode && parsed.slug === currentSlug) return;
+  setMode(parsed.mode);
+  if (parsed.mode !== "github") setLastMainMode(parsed.mode);
+  if (parsed.slug) {
+    setNoteStack([
+      {
+        id: ++stackIdRef.current,
+        slug: parsed.slug,
+        study: parsed.mode === "study" ? true : undefined,
+        scrollY: 0,
+      },
+    ]);
+  } else if (parsed.mode !== "github") {
+    closeNote();
+  }
+  // location is the trigger; mode/topEntry read at change time.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [location.pathname]);
+useEffect(() => {
+  if (routeInitRef.current) {
+    routeInitRef.current = false;
+    return;
+  }
+  const path = routePath(mode, topEntry?.slug ?? null);
+  if (path !== location.pathname) navigate(path);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [mode, topEntry?.slug]);
 const studyRemaining = review.weekRemaining;
 /* Per-note Evidence lazy latch: the sidebar Evidence section mounts
  * only once it is expanded AND the sidebar is actually visible for
@@ -1706,6 +1757,7 @@ const wordCount = topNote
             </div>
           )}
           {mode === "github" && (
+            <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
             <GithubPanel
               status={ghStatus}
               connection={connected ? connection : null}
@@ -1719,6 +1771,7 @@ const wordCount = topNote
               copilotSettings={copilot.settings}
               onCopilotSettingsChange={copilot.setSettings}
             />
+            </Suspense>
           )}
         {mode !== "github" && topEntry && topNote && (
           <div
@@ -1858,11 +1911,13 @@ const wordCount = topNote
               }
               copilotContent={
                 topNote ? (
+                  <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
                   <CopilotPanel
                     copilot={copilot}
                     noteTitle={topNote.title}
                     onInsert={insertCopilotText}
                   />
+                  </Suspense>
                 ) : null
               }
               basketCount={basket.items.length}

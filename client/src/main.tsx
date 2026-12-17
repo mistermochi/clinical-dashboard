@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import "./theme.css";
 
 const queryClient = new QueryClient({
@@ -21,7 +22,12 @@ createRoot(rootEl).render(
       {/* Class kept from the Muse space: theme.css safe-area rules
           select on it. */}
       <div className="hatch-space-root" data-hatch-space-root>
-        <App />
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Navigate to="/review" replace />} />
+            <Route path="/*" element={<App />} />
+          </Routes>
+        </BrowserRouter>
       </div>
     </QueryClientProvider>
   </StrictMode>,
