@@ -128,7 +128,8 @@ src/actions.ts     server actions on D1
 src/access.ts      optional Cloudflare Access JWT verification
 src/seed-data.ts   the 12 endo pilot notes
 migrations/        D1 schema
-scripts/build.ts   static client build (Bun + Tailwind -> dist/)
+vite.config.ts     Vite build (React + Tailwind v4 -> dist/, code-split)
+client/src/app/routing.ts  URL routes: /review /notes/:slug /evidence /inbox /settings
 tests/             worker action tests (D1 shim over bun:sqlite)
 wrangler.toml      Worker + assets + D1 binding config
 ```
