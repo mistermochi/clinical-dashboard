@@ -1,7 +1,7 @@
 /* Shell composition (refactor Pass 2): navigation, vault, inbox and
    capture state live in app/ hooks; screens live in features/. */
 import { api } from "./api";
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GH_REPO, type GithubConnection } from "./github";
 import { type CaptureInput, type CaptureResult, type DisplayNote, type Notice, type Outcome } from "./app/types";
@@ -423,6 +423,8 @@ export function App() {
   const listDetailRef = useRef<HTMLDivElement>(null);
   const listPaneRef = useRef<HTMLDivElement>(null);
   const detailPaneRef = useRef<HTMLDivElement>(null);
+  const mainPaneRef = useRef<HTMLElement>(null);
+  const rightSidebarBodyRef = useRef<HTMLDivElement>(null);
   const panelDragRef = useRef(false);
   const [notesVisited, setNotesVisited] = useState(false);
   useEffect(() => {
@@ -665,6 +667,7 @@ const selectNote = useCallback(
   ) => {
     setDrawerOpen(false);
     if (isPhone) {
+      (document.activeElement as HTMLElement | null)?.blur?.();
       openNote(slug, opts);
       return;
     }
@@ -694,11 +697,29 @@ const selectNote = useCallback(
  * starts at the top for a fresh selection; heading/search-match
  * entries leave scrolling to the note page's own scrollIntoView. */
 const detailScrollRef = useRef(new Map<number, number>());
+/* The scroller is .main-pane (detail-pane is plain content inside
+ * it) on every viewport — resetting detailPane.scrollTop was a
+ * no-op, so notes opened at the previous note's scroll offset. */
+useLayoutEffect(() => {
+  const pane = mainPaneRef.current;
+  if (!pane) return;
+  if (mode === "github" || !topEntry) { pane.scrollTop = 0; return; }
+  if (topEntry.heading || topEntry.query) return;
+  pane.scrollTop = detailScrollRef.current.get(topEntry.id) ?? 0;
+}, [mode, topEntry]);
+/* Right sidebar starts at top for each note (Actions first). */
+useLayoutEffect(() => {
+  if (rightSidebarBodyRef.current) rightSidebarBodyRef.current.scrollTop = 0;
+}, [topEntry?.slug]);
+/* Keep the selected row visible in the left list (wikilink/back
+ * navigation can land on a row scrolled out of view). */
 useEffect(() => {
-  if (!isDesktop || !topEntry || topEntry.heading || topEntry.query) return;
-  const pane = detailPaneRef.current;
-  if (pane) pane.scrollTop = detailScrollRef.current.get(topEntry.id) ?? 0;
-}, [isDesktop, topEntry]);
+  if (!isDesktop || !topEntry) return;
+  const row = listPaneRef.current?.querySelector<HTMLElement>(
+    `[data-note-row="${CSS.escape(topEntry.slug)}"]`,
+  );
+  row?.scrollIntoView({ block: "nearest" });
+}, [isDesktop, topEntry?.slug]);
 
 /* Left-panel scroll is remembered per tab/segment, so switching
  * Review <-> Notes <-> Folders returns each list where it was left. */
@@ -1693,7 +1714,14 @@ const wordCount = topNote
             else if (e.key === "ArrowRight") { e.preventDefault(); setLeftPanelW((w) => clampLeftPanelWidth(w + step)); }
           }}
         />
-        <main className="main-pane">
+        <main
+          className="main-pane"
+          ref={mainPaneRef}
+          onScroll={(e) => {
+            if (topEntry && mode !== "github")
+              detailScrollRef.current.set(topEntry.id, e.currentTarget.scrollTop);
+          }}
+        >
         {notice && (
           <NoticeBanner role="status">
             <span>
@@ -1777,13 +1805,6 @@ const wordCount = topNote
           <div
             ref={detailPaneRef}
             className="detail-pane"
-            onScroll={(e) => {
-              if (isDesktop && topEntry)
-                detailScrollRef.current.set(
-                  topEntry.id,
-                  e.currentTarget.scrollTop,
-                );
-            }}
           >
           <NotePage
             key={topEntry.id}
@@ -1884,7 +1905,7 @@ const wordCount = topNote
               {IconPanelRight}
             </IconButton>
           </div>
-          <div className="right-sidebar-body">
+          <div className="right-sidebar-body" ref={rightSidebarBodyRef}>
             <div ref={setNoteSidebarSlot} className="note-sidebar-slot" />
             <NoteDetails
               note={topNote ?? null}
