@@ -1,6 +1,6 @@
 /* Client-side PDF parse (spec Phase 2, option B): pdf.js lazy chunk,
  * text grouped into lines by y-coordinate, page anchors preserved. */
-import { classifyParseFailure, sectionPages, type DocSection, type PageText } from "./sectioning";
+import { classifyParseFailure, pageTextFromItems, sectionPages, type DocSection, type PageText } from "./sectioning";
 
 export interface ParsedPdf {
   title: string; pageCount: number; sections: DocSection[]; totalChars: number;
@@ -26,16 +26,8 @@ export async function parsePdf(file: File, onProgress?: (page: number, total: nu
     onProgress?.(n, doc.numPages);
     const page = await doc.getPage(n);
     const tc = await page.getTextContent();
-    const lines = new Map<number, string[]>();
-    for (const item of tc.items) {
-      if (!("str" in item)) continue;
-      const y = Math.round(item.transform[5] ?? 0);
-      const arr = lines.get(y) ?? [];
-      arr.push(item.str);
-      lines.set(y, arr);
-    }
-    const text = [...lines.entries()].sort((a, b) => b[0] - a[0])
-      .map(([, parts]) => parts.join(" ")).join("\n");
+    const text = pageTextFromItems(tc.items.flatMap((item) =>
+      "str" in item ? [{ str: item.str, x: item.transform[4] ?? 0, y: item.transform[5] ?? 0 }] : []));
     pages.push({ page: n, text });
   }
   const totalChars = pages.reduce((a, p) => a + p.text.length, 0);
