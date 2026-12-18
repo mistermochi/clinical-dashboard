@@ -54,8 +54,10 @@ export function OriginalBody({
             </a>
           </p>
         </>
+      ) : bodyLoading || !note.bodyLoaded ? (
+        <p className="body-loading">Loading…</p>
       ) : (
-        <p className="body-loading">{bodyLoading ? "Loading…" : "Loading…"}</p>
+        <p className="body-loading">This note is empty.</p>
       )}
     </div>
   );

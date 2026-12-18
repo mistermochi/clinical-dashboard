@@ -17,6 +17,7 @@ import { useBasketSessionTracking, useReviewState, type ReviewOutcome, type Revi
 import { frontmatterOverridesFor } from "./features/editor/merge";
 import { useReviewSync } from "./app/use-review-sync";
 import { NotePage } from "./features/note/note-page";
+import { ErrorBoundary } from "./ui/error-boundary";
 import { DETAILS_SECTIONS_STORAGE, NoteDetails, parseOpenSections, type DetailsSection } from "./features/note/note-details";
 import { headingSlug } from "./markdown";
 import { Inbox } from "./features/inbox/inbox";
@@ -1806,6 +1807,11 @@ const wordCount = topNote
             ref={detailPaneRef}
             className="detail-pane"
           >
+          <ErrorBoundary
+            resetKey={String(topEntry.id)}
+            onBack={closeNote}
+            backLabel="Back to notes"
+          >
           <NotePage
             key={topEntry.id}
             note={topNote}
@@ -1840,11 +1846,21 @@ const wordCount = topNote
             sidebarSlot={noteSidebarSlot}
             onCloseSidebar={closeNoteSidebar}
           />
+          </ErrorBoundary>
           </div>
         )}
-        {topEntry && !topNote && state && (
-          <div className="detail-pane">
-            <p className="state-msg">Note not found.</p>
+        {topEntry && !topNote && (
+          <div className="detail-pane" role="alert">
+            <p className="state-msg">
+              {state
+                ? "Note not found — it may be staged, renamed, or not indexed yet."
+                : "Loading…"}
+            </p>
+            <p className="state-msg">
+              <Button variant="text" type="button" onClick={closeNote}>
+                Back to notes
+              </Button>
+            </p>
           </div>
         )}
         {!topEntry && mode !== "evidence" && mode !== "github" && (
