@@ -8,14 +8,28 @@ import MdxEditor from "./features/editor/mdx-editor";
 import "./theme.css";
 const SAMPLE = `# Acne vulgaris
 
+Intro paragraph with **bold**, *italic* and \`inline code\`.
+
 ## Assessment
 - Comedones, papules and pustules in seborrhoeic distribution
-- Severity: mild / moderate / severe; check scarring and pigmentation
-- Threshold example: lesions <5 mm, Hb <= 11.5 g/dL parses as text
+- Severity: mild / moderate / severe
+\t- Check scarring and pigmentation
+\t- Threshold example: lesions <5 mm, Hb <= 11.5 g/dL parses as text
+- Family history
+
+### Differentials
+- Rosacea
+- Perioral dermatitis
 
 ## Management
 1. Topical retinoid nightly; benzoyl peroxide in the morning
-2. Review in 6-8 weeks; escalate if no improvement
+2. Review in 6-8 weeks
+\t1. Escalate if no improvement
+\t2. Refer if scarring
+3. Maintenance therapy
+
+- [ ] Baseline photos
+- [x] Counsel on adherence
 
 | Agent | Use | Caution |
 |---|---|---|
@@ -23,6 +37,10 @@ const SAMPLE = `# Acne vulgaris
 | Oral isotretinoin | Severe / scarring | Teratogenic |
 
 > Counsel on adherence: visible change takes weeks, not days.
+
+\`\`\`
+dose = weight * 0.5  # mg/kg
+\`\`\`
 `;
 function Preview() {
   const [value, setValue] = useState(SAMPLE);
