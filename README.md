@@ -95,17 +95,28 @@ The URL is guessable, so treat Access as required, not optional:
 
 ## Local development
 
+Develop and preview locally first; open a PR only after the change
+has been seen working in a browser (light and dark, phone width for
+UI changes).
+
 ```sh
 bun install
-bun run db:migrate:local   # local D1 (SQLite under .wrangler/)
-bun run dev                # build + wrangler dev on http://localhost:8787
-bun run test               # 353 tests: panel + worker actions
+bun run dev                # Vite dev server (client only)
+bun run test
 bun run typecheck
+bun run build
 ```
 
-`wrangler dev` uses a local D1 simulation — no Cloudflare account
-needed, and GitHub/Evidence/Copilot calls work from localhost exactly
-as deployed.
+- Full app: `bun run dev`, then open the printed localhost URL.
+  GitHub/Evidence/Copilot calls work from localhost exactly as
+  deployed (your PAT/key stay in that browser's localStorage).
+- Editor harness: with the dev server running, open
+  `/preview.html` — the visual (MDXEditor) editor over a sample
+  note, no GitHub connection needed. Dev-only: it is not part of
+  the production build.
+- Worker + local D1: `bun run db:migrate:local` once, then
+  `bun run build && bun x wrangler dev` (local D1 simulation, no
+  Cloudflare account needed).
 
 ## Data notes
 
