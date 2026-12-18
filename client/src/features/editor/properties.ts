@@ -78,10 +78,35 @@ export function splitFrontmatter(rawInput: string): FrontmatterSplit {
   };
 }
 
+/**
+ * YAML forbids tabs as indentation, but vault templates/notes use
+ * tab-indented lists (aliases especially). Expand leading tabs in
+ * frontmatter to two spaces each so generated/saved notes parse.
+ * Body text is never touched — tab lists are vault dialect there.
+ */
+export function detabFrontmatterInner(inner: string): string {
+  return inner
+    .split("\n")
+    .map((line) =>
+      line.replace(/^[ \t]+/, (indent) => indent.replace(/\t/g, "  ")),
+    )
+    .join("\n");
+}
+
+/** Detab only the frontmatter block of a full note, if present. */
+export function detabNoteFrontmatter(rawInput: string): string {
+  const raw = normalise(rawInput);
+  const match = raw.match(/^---\n([\s\S]*?)\n---[ \t]*(\n|$)/);
+  if (!match) return rawInput;
+  const inner = detabFrontmatterInner(match[1] ?? "");
+  if (inner === (match[1] ?? "")) return rawInput;
+  return `---\n${inner}\n---${match[2] ?? ""}${raw.slice(match[0].length)}`;
+}
+
 /** Compose a full note from frontmatter inner text + body. */
 export function composeNote(inner: string | null, body: string): string {
   if (inner === null || inner.trim() === "") return body;
-  return `---\n${inner.replace(/\n+$/, "")}\n---\n\n${body.replace(/^\n+/, "")}`;
+  return `---\n${detabFrontmatterInner(inner).replace(/\n+$/, "")}\n---\n\n${body.replace(/^\n+/, "")}`;
 }
 
 function stripQuotes(value: string): string {

@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import {
   type StagedOp,
   applyStagedOps,
+  applyTemplate,
   blankNoteContent,
   buildTreeEntries,
   countInboundLinks,
@@ -18,6 +19,10 @@ import {
   validateName,
 } from "./ops";
 import { committedMerged } from "./staged";
+import {
+  getField,
+  splitFrontmatter,
+} from "../editor/properties";
 import { type RepoFile } from "./tree";
 
 const f = (path: string): RepoFile => ({ path, sha: `sha-${path}`, size: 100 });
@@ -265,6 +270,29 @@ describe("templates, duplicate names, folders, remap", () => {
   test("template discovery prefers condition template", () => {
     expect(findTemplateFile(BASE)?.path).toBe("Template/Condition template.md");
     expect(findTemplateFile([f("a/b.md")])).toBeNull();
+  });
+  test("condition template with tab-indented aliases yields valid YAML", () => {
+    const template = [
+      "---",
+      "type: condition",
+      "status: to-review",
+      "aliases:",
+      "\t- {{title}}",
+      "\t- GORD",
+      "---",
+      "",
+      "# {{title}}",
+      "\t- body tab list stays",
+      "",
+    ].join("\n");
+    const note = applyTemplate(template, "GERD");
+    const split = splitFrontmatter(note);
+    expect(split.malformed).toBeNull();
+    expect(split.inner).not.toContain("\t");
+    expect(getField(split.inner, "type")?.scalar).toBe("condition");
+    expect(getField(split.inner, "status")?.scalar).toBe("to-review");
+    expect(getField(split.inner, "aliases")?.list).toEqual(["GERD", "GORD"]);
+    expect(note).toContain("\n\t- body tab list stays");
   });
   test("duplicateName uniquifies", () => {
     expect(duplicateName("a/Note.md", ["Note.md"])).toBe("Note copy.md");
