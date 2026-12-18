@@ -24,7 +24,7 @@ createRoot(rootEl).render(
       <div className="hatch-space-root" data-hatch-space-root>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<Navigate to="/review" replace />} />
+            <Route path="/" element={<Navigate to="/notes" replace />} />
             <Route path="/*" element={<App />} />
           </Routes>
         </BrowserRouter>
