@@ -199,3 +199,16 @@ describe("malformed and schema-less", () => {
     });
   });
 });
+
+describe("tab-indented frontmatter", () => {
+  test("composeNote detabs frontmatter lists, body untouched", () => {
+    const note = composeNote(
+      "type: condition\nstatus: to-review\naliases:\n\t- GERD",
+      "\t- body item\n",
+    );
+    const split = splitFrontmatter(note);
+    expect(split.malformed).toBeNull();
+    expect(getField(split.inner, "aliases")?.list).toEqual(["GERD"]);
+    expect(note).toContain("\n\t- body item");
+  });
+});

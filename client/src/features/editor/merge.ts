@@ -17,6 +17,7 @@
  * (verifyCleanMerge). Conflicts resolve only by explicit choice;
  * nothing here picks a side on its own. Pure and unit-tested. */
 import { diff3Merge } from "node-diff3";
+import { detabNoteFrontmatter } from "./properties";
 
 export type MergeChoice = "mine" | "theirs" | "both";
 
@@ -729,7 +730,9 @@ export function applyFrontmatterOverrides(
     chosen,
     order,
   );
-  return frontmatter ? `${frontmatter}${parsed.body}` : parsed.body;
+  return frontmatter
+    ? detabNoteFrontmatter(`${frontmatter}${parsed.body}`)
+    : parsed.body;
 }
 
 /**

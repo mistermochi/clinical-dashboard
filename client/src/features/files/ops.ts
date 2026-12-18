@@ -16,6 +16,7 @@
  * trash-then-recreate replaces in place.
  */
 import { type RepoFile, displayName, fileKind } from "./tree";
+import { detabNoteFrontmatter } from "../editor/properties";
 
 export type StagedOp =
   | { id: string; kind: "create-note"; path: string; content: string }
@@ -809,9 +810,13 @@ export function findTemplateFile(files: RepoFile[]): RepoFile | null {
 }
 
 export function applyTemplate(raw: string, title: string): string {
-  return raw
-    .replace(/\{\{\s*title\s*\}\}/gi, title)
-    .replace(/\{\{\s*date\s*\}\}/gi, new Date().toISOString().slice(0, 10));
+  // Vault templates may carry tab-indented frontmatter lists (invalid
+  // YAML); detab the frontmatter so the new note passes validation.
+  return detabNoteFrontmatter(
+    raw
+      .replace(/\{\{\s*title\s*\}\}/gi, title)
+      .replace(/\{\{\s*date\s*\}\}/gi, new Date().toISOString().slice(0, 10)),
+  );
 }
 
 /** Unique "X copy" / "X copy 2" sibling name for Duplicate. */
