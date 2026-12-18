@@ -314,3 +314,25 @@ describe("worker fetch routing", () => {
     expect(health.status).toBe(200);
   });
 });
+
+describe("asset fallback", () => {
+  test("missing hashed chunk 404s instead of SPA HTML", async () => {
+    const env = {
+      DB: makeDb(),
+      ASSETS: {
+        fetch: async () =>
+          new Response("<html>shell</html>", {
+            headers: { "content-type": "text/html" },
+          }),
+      },
+    } as never;
+    const res = await worker.fetch(
+      new Request("https://x/assets/mdx-editor-OLD.js"),
+      env,
+      {} as never,
+    );
+    expect(res.status).toBe(404);
+    const nav = await worker.fetch(new Request("https://x/notes/acne"), env, {} as never);
+    expect(nav.status).toBe(200);
+  });
+});

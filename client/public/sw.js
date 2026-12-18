@@ -3,7 +3,7 @@
    - Hashed build assets: cache-first (immutable by name).
    - /api/* and cross-origin (GitHub, PubMed, OpenRouter…): network only,
      never cached — clinical queue data must not sit in a cache. */
-const CACHE = "clinical-notes-v2";
+const CACHE = "clinical-notes-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -44,7 +44,13 @@ self.addEventListener("fetch", (event) => {
       (hit) =>
         hit ??
         fetch(event.request).then((res) => {
-          if (res.ok) {
+          if (
+            res.ok &&
+            !(
+              url.pathname.startsWith("/assets/") &&
+              (res.headers.get("content-type") ?? "").includes("text/html")
+            )
+          ) {
             const copy = res.clone();
             void caches.open(CACHE).then((c) => c.put(event.request, copy));
           }

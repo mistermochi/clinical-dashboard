@@ -5,11 +5,54 @@
 import { Button } from "../../ui/primitives";
 import { type PendingImage } from "./draft-store";
 import { type EditorSession } from "./use-editor-session";
-import { Suspense, lazy, useState } from "react";
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { storageGet, storageSet } from "../../storage";
 
 const CodeMirrorEditor = lazy(() => import("./codemirror-editor"));
 const MdxEditor = lazy(() => import("./mdx-editor"));
+
+/** Lazy-chunk failure (e.g. redeploy changed chunk hashes while the
+ *  tab was open) must never leave "Loading editor…" forever. */
+export class EditorLoadBoundary extends Component<
+  { children: ReactNode; onUseSource: () => void },
+  { error: Error | null }
+> {
+  override state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  override render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div role="alert">
+        <p className="md-editor-loading">
+          Editor failed to load — the app may have updated.{" "}
+          <button type="button" onClick={() => location.reload()}>Reload</button>{" "}
+          <button type="button" onClick={this.props.onUseSource}>
+            Use source editor
+          </button>
+        </p>
+      </div>
+    );
+  }
+}
+
+function LoadingWithTimeout() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 10000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <p className="md-editor-loading" role="status">
+      Loading editor…
+      {slow && (
+        <>
+          {" "}Taking long —{" "}
+          <button type="button" onClick={() => location.reload()}>Reload</button>
+        </>
+      )}
+    </p>
+  );
+}
 export const EDITOR_ENGINE_KEY = "clinical-notes.editor-engine";
 
 export function MarkdownEditor(props: {
@@ -44,19 +87,21 @@ export function MarkdownEditor(props: {
           {engine === "mdx" ? "Use source editor" : "Try visual editor"}
         </button>
       </div>
-      <Suspense
-        fallback={
-          <p className="md-editor-loading" role="status">
-            Loading editor…
-          </p>
-        }
+      <EditorLoadBoundary
+        key={engine}
+        onUseSource={() => {
+          storageSet(EDITOR_ENGINE_KEY, "codemirror");
+          setEngine("codemirror");
+        }}
       >
-        {engine === "mdx" ? (
-          <MdxEditor key={props.value.slice(0, 0)} {...props} />
-        ) : (
-          <CodeMirrorEditor {...props} />
-        )}
-      </Suspense>
+        <Suspense fallback={<LoadingWithTimeout />}>
+          {engine === "mdx" ? (
+            <MdxEditor {...props} />
+          ) : (
+            <CodeMirrorEditor {...props} />
+          )}
+        </Suspense>
+      </EditorLoadBoundary>
     </>
   );
 }
