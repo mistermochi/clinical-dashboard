@@ -167,7 +167,18 @@ export default {
       }
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    // SPA fallback returns index.html (200) for missing hashed chunks;
+    // a dynamic import then dies inside Suspense ("Loading editor…"
+    // forever after a redeploy changes chunk hashes). 404 instead so
+    // the client error boundary can offer retry / source editor.
+    if (
+      url.pathname.startsWith("/assets/") &&
+      (assetRes.headers.get("content-type") ?? "").includes("text/html")
+    ) {
+      return new Response("Asset not found", { status: 404 });
+    }
+    return assetRes;
   },
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
     await runSurveillance(env.DB);
