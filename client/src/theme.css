@@ -3102,8 +3102,77 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   .right-sidebar, .app-shell.details-open .right-sidebar { transition: none; }
 }
 
-/* MDXEditor prototype: inherit app type, minimal chrome */
+/* MDXEditor prototype: inherit app type, minimal chrome.
+ * MDXEditor ships its own Radix slate/blue scales, switched only by a
+ * .dark-theme class we never set — so in dark mode it rendered
+ * near-black text on the app's dark background with a light toolbar.
+ * Map its variables onto the app tokens instead: the tokens already
+ * switch with prefers-color-scheme, so both modes stay cohesive.
+ * Specificity (two classes) beats its hashed single-class root rule
+ * regardless of stylesheet order. */
 .md-editor-engine-toggle { display: flex; justify-content: flex-end; padding: 2px 0; }
 .md-editor-engine-toggle button { color: var(--dim); font-size: var(--fs-13, 13px); background: none; border: none; cursor: pointer; }
 .mdx-editor { flex: 1; min-height: 0; overflow-y: auto; }
 .mdx-editor [contenteditable] { outline: none; }
+.mdx-editor .mdxeditor,
+.mdxeditor.mdx-editor-theme {
+  --basePageBg: var(--bg);
+  --baseBase: var(--bg);
+  --baseBgSubtle: var(--panel-bg);
+  --baseBg: var(--panel-bg);
+  --baseBgHover: var(--hover);
+  --baseBgActive: var(--panel-active);
+  --baseLine: var(--border);
+  --baseBorder: var(--border);
+  --baseBorderHover: var(--border-strong);
+  --baseSolid: var(--dim);
+  --baseSolidHover: var(--text);
+  --baseText: var(--dim);
+  --baseTextContrast: var(--text);
+  --accentBase: var(--bg);
+  --accentBgSubtle: var(--panel-active);
+  --accentBg: var(--panel-active);
+  --accentBgHover: var(--hover);
+  --accentBgActive: var(--panel-active);
+  --accentLine: var(--border-strong);
+  --accentBorder: var(--border-strong);
+  --accentBorderHover: var(--accent);
+  --accentSolid: var(--accent);
+  --accentSolidHover: var(--accent);
+  --accentText: var(--md-link);
+  --accentTextContrast: var(--text);
+  /* Scales referenced directly by some MDXEditor rules (popups,
+     table tools, select) — remap so nothing stays light in dark. */
+  --slate-1: var(--bg); --slate-2: var(--panel-bg); --slate-3: var(--panel-bg);
+  --slate-4: var(--hover); --slate-5: var(--hover); --slate-6: var(--border);
+  --slate-7: var(--border-strong); --slate-8: var(--dim); --slate-9: var(--dim);
+  --slate-10: var(--dim); --slate-11: var(--dim); --slate-12: var(--text);
+  --blue-1: var(--bg); --blue-2: var(--panel-active); --blue-3: var(--panel-active);
+  --blue-4: var(--panel-active); --blue-5: var(--hover); --blue-6: var(--border-strong);
+  --blue-7: var(--accent); --blue-8: var(--accent); --blue-9: var(--accent);
+  --blue-10: var(--accent); --blue-11: var(--md-link); --blue-12: var(--text);
+  color: var(--text);
+  background: transparent;
+  font-family: inherit;
+}
+.mdx-editor .mdxeditor-toolbar {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: none;
+  color: var(--text);
+}
+.mdx-editor .mdx-editor-content,
+.mdx-editor [contenteditable] {
+  color: var(--text);
+  caret-color: var(--accent);
+  font-family: inherit;
+  font-size: var(--fs-16);
+  line-height: 1.5;
+}
+.mdx-editor [contenteditable] a { color: var(--md-link); }
+.mdx-editor [contenteditable] code { background: var(--md-code-bg); color: var(--text); }
+.mdx-editor [contenteditable] blockquote { border-left-color: var(--border-strong); color: var(--dim); }
+.mdx-editor [contenteditable] th,
+.mdx-editor [contenteditable] td { border-color: var(--border); color: var(--text); }
+.mdx-editor [contenteditable] th { background: var(--panel-bg); }

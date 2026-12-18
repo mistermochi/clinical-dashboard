@@ -74,6 +74,8 @@ export default function MdxEditor(props: {
   return (
     <div className="mdx-editor" aria-label={props.ariaLabel}>
       <MDXEditor
+        className="mdx-editor-theme"
+        contentEditableClassName="mdx-editor-content"
         ref={ref}
         markdown={props.value}
         suppressHtmlProcessing
