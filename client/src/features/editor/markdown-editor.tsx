@@ -75,9 +75,19 @@ export function PendingImagesBar({
   );
 }
 
+export function draftTimeLabel(updatedAt: number): string {
+  return new Date(updatedAt).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function EditorBanner({ session }: { session: EditorSession }) {
   const showRestored = session.restored;
   if (
+    session.pendingDraftUpdatedAt === null &&
     !showRestored &&
     !session.snapshotNote &&
     !session.draftWarning &&
@@ -111,9 +121,27 @@ export function EditorBanner({ session }: { session: EditorSession }) {
         </p>
       )}
       {session.restoreError && <p role="alert">{session.restoreError}</p>}
+      {session.pendingDraftUpdatedAt !== null && (
+        <p role="status">
+          Unsaved draft from {draftTimeLabel(session.pendingDraftUpdatedAt)}{" "}
+          <Button variant="text" type="button" onClick={session.restoreDraft}>
+            Restore
+          </Button>{" "}
+          <Button
+            variant="text"
+            type="button"
+            onClick={session.discardPendingDraft}
+          >
+            Discard
+          </Button>
+        </p>
+      )}
       {showRestored && (
         <p role="status">
           Draft restored
+          {session.draftSavedAt
+            ? ` from ${draftTimeLabel(session.draftSavedAt)}`
+            : ""}
           {session.baseChanged
             ? " — the note changed on GitHub since this draft started. Review carefully before submitting."
             : "."}{" "}

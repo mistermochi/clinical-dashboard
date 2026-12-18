@@ -5,8 +5,8 @@
  * Open: connected, the note is fetched at the base-branch head and the
  * snapshot SHAs recorded; disconnected, the saved/cached body is
  * edited and that state is named. Any existing draft for the path is
- * restored quietly (never clobbered by the snapshot fetch) with
- * Discard available. Typing autosaves the draft to IndexedDB
+ * offered via a Restore/Discard banner with its timestamp; it is
+ * never overwritten before that choice. Typing autosaves the draft to IndexedDB
  * (500ms debounce, flushed on visibilitychange/pagehide); a save
  * failure is named and never blocks typing. Reverting to the original
  * text deletes the draft. */
@@ -26,6 +26,7 @@ import {
   loadDraft,
   requestPersistentStorage,
   saveDraft,
+  type EditorDraft,
 } from "./draft-store";
 import { referencedPending } from "./image-pipeline";
 import {
@@ -70,6 +71,10 @@ export interface EditorSession {
   /** Epoch ms of the last successful draft save, if any. */
   draftSavedAt: number | null;
   discardDraft: () => void;
+  /** Unsaved draft found on open, awaiting Restore/Discard choice. */
+  pendingDraftUpdatedAt: number | null;
+  restoreDraft: () => void;
+  discardPendingDraft: () => void;
   /** Write any pending draft now. */
   flushDraft: () => Promise<void>;
   /** Delete the draft (after a successful update submission). */
@@ -171,6 +176,9 @@ export function useEditorSession({
   );
   const [draftWarning, setDraftWarning] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [pendingDraftUpdatedAt, setPendingDraftUpdatedAt] =
+    useState<number | null>(null);
+  const pendingDraftRef = useRef<EditorDraft | null>(null);
   const [snapshotMeta, setSnapshotMeta] = useState<SnapshotMeta>({
     baseCommitSha: null,
     blobSha: note.sha ?? null,
@@ -254,6 +262,9 @@ export function useEditorSession({
   );
 
   const persistDraft = useCallback(async (): Promise<void> => {
+    // A found draft awaiting Restore/Discard is never overwritten by
+    // typing in the current text before the choice is made.
+    if (pendingDraftRef.current) return;
     const original = originalRef.current;
     if (
       original === null &&
@@ -333,6 +344,8 @@ export function useEditorSession({
   }, [persistDraft]);
 
   const clearDraft = useCallback(async () => {
+    pendingDraftRef.current = null;
+    setPendingDraftUpdatedAt(null);
     pendingRef.current = [];
     setPendingImages([]);
     if (saveTimer.current) {
@@ -442,6 +455,94 @@ export function useEditorSession({
       });
   }, [github, closedPrOffer, path, applyMeta, applyOriginal, applyRawBase, applyText, applyFrontmatter, persistDraft]);
 
+  const applyDraft = useCallback(
+    (draft: EditorDraft) => {
+      const draftPending = (draft.pendingImages ?? []).filter(
+        (i) => i && typeof i.path === "string" && i.blob instanceof Blob,
+      );
+      restoredRef.current = true;
+      editedRef.current = true;
+      applyMeta({
+        baseCommitSha: draft.baseCommitSha,
+        blobSha: draft.blobSha,
+        mainBlobSha:
+          draft.mainBlobSha ?? (draft.branch ? null : draft.blobSha),
+        branch: draft.branch ?? null,
+        prNumber: draft.prNumber ?? null,
+        prUrl: draft.prUrl ?? null,
+      });
+      if (draft.branch && draft.prNumber && draft.prUrl)
+        setOpenPr({
+          number: draft.prNumber,
+          url: draft.prUrl,
+          branch: draft.branch,
+        });
+      applyRawBase(draft.originalRaw ?? null, draft.ancestorRaw ?? null);
+      pendingRef.current = draftPending;
+      setPendingImages(draftPending);
+      applyOriginal(draft.originalText);
+      applyText(draft.draftText);
+      if (
+        draft.draftFrontmatter !== undefined ||
+        draft.originalFrontmatter !== undefined
+      ) {
+        const fetchedInner = fetchedRef.current
+          ? splitFrontmatter(fetchedRef.current.raw).inner
+          : null;
+        if (fetchedRef.current) {
+          // Rebase property edits onto the real snapshot: only the
+          // fields the draft changed carry over.
+          const overrides = propertyOverridesBetween(
+            draft.originalFrontmatter ?? null,
+            draft.draftFrontmatter ?? null,
+          );
+          applyFrontmatter(
+            overrides
+              ? applyOverridesToInner(fetchedInner, overrides)
+              : (draft.draftFrontmatter ?? null) ===
+                  (draft.originalFrontmatter ?? null)
+                ? fetchedInner
+                : (draft.draftFrontmatter ?? null),
+            fetchedInner,
+            true,
+          );
+        } else {
+          applyFrontmatter(
+            draft.draftFrontmatter ?? null,
+            draft.originalFrontmatter ?? null,
+            false,
+          );
+        }
+      }
+      setRestored(true);
+      setDraftSavedAt(draft.updatedAt);
+      const fetched = fetchedRef.current;
+      if (
+        fetched &&
+        draft.originalText !== null &&
+        fetched.body.trim() !== draft.originalText.trim()
+      )
+        setBaseChanged(true);
+    },
+    [applyMeta, applyOriginal, applyRawBase, applyText, applyFrontmatter],
+  );
+
+  const restoreDraft = useCallback(() => {
+    const draft = pendingDraftRef.current;
+    if (!draft) return;
+    pendingDraftRef.current = null;
+    setPendingDraftUpdatedAt(null);
+    applyDraft(draft);
+  }, [applyDraft]);
+
+  const discardPendingDraft = useCallback(() => {
+    if (!pendingDraftRef.current) return;
+    pendingDraftRef.current = null;
+    setPendingDraftUpdatedAt(null);
+    void deleteDraft(path).catch(() => {});
+    scheduleSave();
+  }, [path, scheduleSave]);
+
   // Restore any existing draft; it wins over the snapshot fetch.
   useEffect(() => {
     requestPersistentStorage();
@@ -462,70 +563,8 @@ export function useEditorSession({
           void deleteDraft(path).catch(() => {});
           return;
         }
-        if (editedRef.current) return; // already typing; never clobber
-        restoredRef.current = true;
-        editedRef.current = true;
-        applyMeta({
-          baseCommitSha: draft.baseCommitSha,
-          blobSha: draft.blobSha,
-          mainBlobSha:
-            draft.mainBlobSha ?? (draft.branch ? null : draft.blobSha),
-          branch: draft.branch ?? null,
-          prNumber: draft.prNumber ?? null,
-          prUrl: draft.prUrl ?? null,
-        });
-        if (draft.branch && draft.prNumber && draft.prUrl)
-          setOpenPr({
-            number: draft.prNumber,
-            url: draft.prUrl,
-            branch: draft.branch,
-          });
-        applyRawBase(draft.originalRaw ?? null, draft.ancestorRaw ?? null);
-        pendingRef.current = draftPending;
-        setPendingImages(draftPending);
-        applyOriginal(draft.originalText);
-        applyText(draft.draftText);
-        if (
-          draft.draftFrontmatter !== undefined ||
-          draft.originalFrontmatter !== undefined
-        ) {
-          const fetchedInner = fetchedRef.current
-            ? splitFrontmatter(fetchedRef.current.raw).inner
-            : null;
-          if (fetchedRef.current) {
-            // Rebase property edits onto the real snapshot: only the
-            // fields the draft changed carry over.
-            const overrides = propertyOverridesBetween(
-              draft.originalFrontmatter ?? null,
-              draft.draftFrontmatter ?? null,
-            );
-            applyFrontmatter(
-              overrides
-                ? applyOverridesToInner(fetchedInner, overrides)
-                : (draft.draftFrontmatter ?? null) ===
-                    (draft.originalFrontmatter ?? null)
-                  ? fetchedInner
-                  : (draft.draftFrontmatter ?? null),
-              fetchedInner,
-              true,
-            );
-          } else {
-            applyFrontmatter(
-              draft.draftFrontmatter ?? null,
-              draft.originalFrontmatter ?? null,
-              false,
-            );
-          }
-        }
-        setRestored(true);
-        setDraftSavedAt(draft.updatedAt);
-        const fetched = fetchedRef.current;
-        if (
-          fetched &&
-          draft.originalText !== null &&
-          fetched.body.trim() !== draft.originalText.trim()
-        )
-          setBaseChanged(true);
+        pendingDraftRef.current = draft;
+        setPendingDraftUpdatedAt(draft.updatedAt);
       })
       .catch((e) => {
         if (!cancelled) setRestoreSettled(true);
@@ -718,6 +757,9 @@ export function useEditorSession({
     draftWarning,
     draftSavedAt,
     discardDraft,
+    pendingDraftUpdatedAt,
+    restoreDraft,
+    discardPendingDraft,
     flushDraft,
     clearDraft,
     snapshotMeta: {
