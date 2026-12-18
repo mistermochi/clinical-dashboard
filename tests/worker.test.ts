@@ -329,10 +329,9 @@ describe("asset fallback", () => {
     const res = await worker.fetch(
       new Request("https://x/assets/mdx-editor-OLD.js"),
       env,
-      {} as never,
     );
     expect(res.status).toBe(404);
-    const nav = await worker.fetch(new Request("https://x/notes/acne"), env, {} as never);
+    const nav = await worker.fetch(new Request("https://x/notes/acne"), env);
     expect(nav.status).toBe(200);
   });
 });
