@@ -210,10 +210,7 @@ export function NoteDetails({
   const outline = useMemo(
     () =>
       note
-        ? outlineFromBody(
-            note.body ??
-              note.summary.map(([head]) => `## ${head}`).join("\n"),
-          )
+        ? outlineFromBody(note.body ?? "")
         : [],
     [note],
   );

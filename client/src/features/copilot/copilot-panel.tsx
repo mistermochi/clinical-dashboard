@@ -156,7 +156,7 @@ export function CopilotPanel({
       >
         {chip(
           "note",
-          context?.noteBody ? "Note (full text)" : "Note (summary only)",
+          context?.noteBody ? "Note (full text)" : "Note (not loaded)",
         )}
         {chip(
           "selection",

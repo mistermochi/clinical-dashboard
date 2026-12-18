@@ -13,10 +13,9 @@ import {
   type ReviewStateApi,
 } from "../review/review-state";
 import { CaptureForm } from "../inbox/capture-form";
-import { searchNote } from "../lookup/search";
 import { FlagBanner, Meta } from "./flag-banner";
 import { RelatedNotes } from "./related";
-import { OriginalBody, Summary } from "./summary";
+import { OriginalBody } from "./original-body";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -80,16 +79,6 @@ export function NotePage({
   onCloseSidebar: () => void;
 }) {
   const queryClient = useQueryClient();
-  const hasSummary = note.summary.length > 0;
-  const result = query?.trim() ? searchNote(note, query) : null;
-  /* No view switch: the summary (when the note has one) shows
-   * first and the original expands inline below it. Heading links
-   * and original-only search matches start with it expanded, so
-   * the scroll target is visible. */
-  const originalStartsOpen =
-    !hasSummary ||
-    Boolean(heading) ||
-    Boolean(result?.matchedOriginal && !result.matchedSummary);
   const [showCapture, setShowCapture] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
@@ -103,7 +92,7 @@ export function NotePage({
   // Land on the linked heading, or the first search match, once readable.
   useEffect(() => {
     if (scrolledRef.current) return;
-    if (heading && note.vault && !note.bodyLoaded && !note.excerpt.length)
+    if (heading && note.vault && !note.bodyLoaded)
       return;
     const timer = setTimeout(() => {
       const target = heading
@@ -379,36 +368,15 @@ export function NotePage({
       </h1>
       <FlagBanner note={note} github={github} onNotice={onNotice} />
       <div className="note-page-body">
-        {hasSummary ? (
-          <>
-            <Summary note={note} query={query} allNotes={allNotes} onOpenNote={onOpenNote} />
-            <details
-              className="note-original-details"
-              open={originalStartsOpen || undefined}
-            >
-              <summary>Original note</summary>
-              <OriginalBody
-                note={note}
-                query={query}
-                allNotes={allNotes}
-                onOpenNote={onOpenNote}
-                bodyLoading={bodyLoading}
-                bodyError={bodyError}
-                onRetryBody={() => ensureBody(note, true)}
-              />
-            </details>
-          </>
-        ) : (
-          <OriginalBody
-            note={note}
-            query={query}
-            allNotes={allNotes}
-            onOpenNote={onOpenNote}
-            bodyLoading={bodyLoading}
-            bodyError={bodyError}
-            onRetryBody={() => ensureBody(note, true)}
-          />
-        )}
+        <OriginalBody
+          note={note}
+          query={query}
+          allNotes={allNotes}
+          onOpenNote={onOpenNote}
+          bodyLoading={bodyLoading}
+          bodyError={bodyError}
+          onRetryBody={() => ensureBody(note, true)}
+        />
       </div>
       {note.uncertainties.length > 0 && (
         <div className="logged">

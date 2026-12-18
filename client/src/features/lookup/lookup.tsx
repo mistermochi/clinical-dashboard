@@ -95,7 +95,6 @@ export function Lookup({
           note,
           score: 0,
           snippets: [],
-          matchedSummary: false,
           matchedOriginal: false,
         }));
     return filtered

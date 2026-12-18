@@ -25,7 +25,7 @@ export function savedDisplay(note: Note): DisplayNote {
  * Merge the vault index with saved pilot notes and whichever bodies are
  * loaded/cached so far. Every vault entry is searchable by title/folder
  * immediately; a body (frontmatter, aliases, full text) joins when loaded.
- * Saved pilot notes keep their summary, flag, outcome and slug. Duplicate
+ * Saved notes keep their flag, outcome and slug. Duplicate
  * titles across folders get disambiguated slugs; wikilinks still resolve
  * by title, first match winning as in Obsidian.
  */
@@ -86,8 +86,6 @@ export function mergeNotes(
         evidenceSources: currentBody?.evidenceSources ?? [],
         keywords: "",
         aliases: currentBody?.aliases ?? [],
-        excerpt: [],
-        summary: [],
         repoPath: entry.path,
         outcome: null,
         outcomeAt: null,

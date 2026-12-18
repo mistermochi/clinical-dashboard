@@ -531,7 +531,7 @@ const routeInitRef = useRef(true);
 useEffect(() => {
   const parsed = parseRoute(location.pathname);
   if (!parsed) {
-    navigate("/review", { replace: true });
+    navigate("/notes", { replace: true });
     return;
   }
   const currentSlug = mode === "github" ? null : (topEntry?.slug ?? null);
@@ -588,7 +588,7 @@ const copilot = useCopilot({
   basketItems: basket.items,
 });
 /* Opening Copilot loads the full note body so the Note chip can
- * send full text instead of the summary. */
+ * send the full live note text. */
 useEffect(() => {
   if (topNote && openSections.has("copilot") && rightVisible)
     ensureBody(topNote);
@@ -1017,7 +1017,7 @@ const settingsItem: NavItem = {
   onClick: () => switchMode("github"),
 };
 const wordCount = topNote
-  ? (topNote.body ?? topNote.summary.flatMap(([, lines]) => lines).join(" "))
+  ? (topNote.body ?? "")
       .split(/\s+/)
       .filter(Boolean).length
   : 0;
@@ -1949,12 +1949,6 @@ const wordCount = topNote
                 handleOpenNote(slug);
               }}
               onOutline={(heading) => {
-                /* Headings live in the original, which may sit in
-                 * the collapsed inline disclosure under a summary. */
-                const original = document.querySelector<HTMLDetailsElement>(
-                  ".note-original-details",
-                );
-                if (original) original.open = true;
                 const target = document.querySelector(
                   `[data-md-heading="${headingSlug(heading)}"]`,
                 );

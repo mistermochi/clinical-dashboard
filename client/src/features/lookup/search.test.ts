@@ -20,8 +20,6 @@ function note(overrides: Partial<DisplayNote>): DisplayNote {
     evidenceSources: [],
     keywords: "",
     aliases: ["HTN"],
-    excerpt: [],
-    summary: [["Management", ["- Start ACE inhibitor for hypertension"]]],
     repoPath: "clinical/condition/cardio/Hypertension.md",
     outcome: null,
     outcomeAt: null,
@@ -47,7 +45,6 @@ describe("searchNote snippet split", () => {
     });
     expect(full).not.toBeNull();
     expect(scored?.score).toBe(full?.score);
-    expect(scored?.matchedSummary).toBe(full?.matchedSummary);
     expect(scored?.matchedOriginal).toBe(full?.matchedOriginal);
     expect(scored?.snippets).toEqual([]);
     expect(searchSnippets(n, "hypertension management")).toEqual(
