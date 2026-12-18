@@ -1825,11 +1825,10 @@ select.ui-field { min-height: var(--touch); }
 }
 
 
-/* full-page editor */
+/* inline editor: replaces the note body in the usual note pane */
 .note-editor {
-  position: fixed; inset: 0; z-index: 70;
-  height: 100dvh;
   display: flex; flex-direction: column;
+  min-height: 60dvh;
   background: var(--bg); color: var(--text);
 }
 .note-editor-head {
@@ -3102,3 +3101,9 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 @media (prefers-reduced-motion: reduce) {
   .right-sidebar, .app-shell.details-open .right-sidebar { transition: none; }
 }
+
+/* MDXEditor prototype: inherit app type, minimal chrome */
+.md-editor-engine-toggle { display: flex; justify-content: flex-end; padding: 2px 0; }
+.md-editor-engine-toggle button { color: var(--dim); font-size: var(--fs-13, 13px); background: none; border: none; cursor: pointer; }
+.mdx-editor { flex: 1; min-height: 0; overflow-y: auto; }
+.mdx-editor [contenteditable] { outline: none; }
