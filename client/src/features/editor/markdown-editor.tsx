@@ -5,9 +5,12 @@
 import { Button } from "../../ui/primitives";
 import { type PendingImage } from "./draft-store";
 import { type EditorSession } from "./use-editor-session";
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useState } from "react";
+import { storageGet, storageSet } from "../../storage";
 
 const CodeMirrorEditor = lazy(() => import("./codemirror-editor"));
+const MdxEditor = lazy(() => import("./mdx-editor"));
+export const EDITOR_ENGINE_KEY = "clinical-notes.editor-engine";
 
 export function MarkdownEditor(props: {
   value: string;
@@ -26,16 +29,35 @@ export function MarkdownEditor(props: {
   onAddPendingImages?: (images: PendingImage[]) => void;
   onCursorChange?: (offset: number) => void;
 }) {
+  const [engine, setEngine] = useState<"codemirror" | "mdx">(() =>
+    storageGet(EDITOR_ENGINE_KEY) === "mdx" ? "mdx" : "codemirror",
+  );
+  const toggle = () => {
+    const next = engine === "mdx" ? "codemirror" : "mdx";
+    storageSet(EDITOR_ENGINE_KEY, next);
+    setEngine(next);
+  };
   return (
-    <Suspense
-      fallback={
-        <p className="md-editor-loading" role="status">
-          Loading editor…
-        </p>
-      }
-    >
-      <CodeMirrorEditor {...props} />
-    </Suspense>
+    <>
+      <div className="md-editor-engine-toggle">
+        <button type="button" onClick={toggle}>
+          {engine === "mdx" ? "Use source editor" : "Try visual editor"}
+        </button>
+      </div>
+      <Suspense
+        fallback={
+          <p className="md-editor-loading" role="status">
+            Loading editor…
+          </p>
+        }
+      >
+        {engine === "mdx" ? (
+          <MdxEditor key={props.value.slice(0, 0)} {...props} />
+        ) : (
+          <CodeMirrorEditor {...props} />
+        )}
+      </Suspense>
+    </>
   );
 }
 
@@ -75,9 +97,19 @@ export function PendingImagesBar({
   );
 }
 
+export function draftTimeLabel(updatedAt: number): string {
+  return new Date(updatedAt).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function EditorBanner({ session }: { session: EditorSession }) {
   const showRestored = session.restored;
   if (
+    session.pendingDraftUpdatedAt === null &&
     !showRestored &&
     !session.snapshotNote &&
     !session.draftWarning &&
@@ -111,9 +143,27 @@ export function EditorBanner({ session }: { session: EditorSession }) {
         </p>
       )}
       {session.restoreError && <p role="alert">{session.restoreError}</p>}
+      {session.pendingDraftUpdatedAt !== null && (
+        <p role="status">
+          Unsaved draft from {draftTimeLabel(session.pendingDraftUpdatedAt)}{" "}
+          <Button variant="text" type="button" onClick={session.restoreDraft}>
+            Restore
+          </Button>{" "}
+          <Button
+            variant="text"
+            type="button"
+            onClick={session.discardPendingDraft}
+          >
+            Discard
+          </Button>
+        </p>
+      )}
       {showRestored && (
         <p role="status">
           Draft restored
+          {session.draftSavedAt
+            ? ` from ${draftTimeLabel(session.draftSavedAt)}`
+            : ""}
           {session.baseChanged
             ? " — the note changed on GitHub since this draft started. Review carefully before submitting."
             : "."}{" "}
