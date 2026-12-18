@@ -46,8 +46,8 @@ export function backSingleNote(state: SingleNoteState): SingleNoteState {
 }
 
 export function useNoteStack() {
-  const [mode, setMode] = useState<Mode>("study");
-  const [lastMainMode, setLastMainMode] = useState<Mode>("study");
+  const [mode, setMode] = useState<Mode>("notes");
+  const [lastMainMode, setLastMainMode] = useState<Mode>("notes");
   const [batchIdx, setBatchIdx] = useState(0);
   const [single, setSingle] = useState<SingleNoteState>({
     current: null,

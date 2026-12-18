@@ -395,8 +395,6 @@ export function Files({
       evidenceSources: [],
       keywords: "",
       aliases: [],
-      excerpt: [],
-      summary: [],
       repoPath: file.path,
       outcome: null,
       outcomeAt: null,

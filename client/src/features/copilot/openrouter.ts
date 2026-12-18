@@ -73,9 +73,8 @@ export interface LinkedContextNote {
 
 export interface CopilotContext {
   noteTitle: string;
-  /** Full body when loaded; null when only the summary is on device. */
+  /** Full live body when loaded; null until it loads from GitHub. */
   noteBody: string | null;
-  noteSummary: string;
   selection: string;
   basket: BasketContextItem[];
   linked: LinkedContextNote[];
@@ -102,7 +101,7 @@ export function contextSummary(
     parts.push(
       context.noteBody
         ? `note “${context.noteTitle}” (full text)`
-        : `note “${context.noteTitle}” (summary only — full text not loaded)`,
+        : `note “${context.noteTitle}” (full text not loaded yet)`,
     );
   if (toggles.selection && context.selection.trim())
     parts.push(`selection (${context.selection.trim().length} chars)`);
@@ -141,7 +140,7 @@ export function buildSystemMessage(
     blocks.push(
       context.noteBody
         ? `## Open note: ${context.noteTitle}\n\n${clip(context.noteBody, MAX_NOTE_CHARS)}`
-        : `## Open note: ${context.noteTitle} (summary only — full text not loaded)\n\n${clip(context.noteSummary, MAX_NOTE_CHARS)}`,
+        : `## Open note: ${context.noteTitle} (full text not loaded yet — do not invent its contents)`,
     );
   }
   if (toggles.selection && context.selection.trim()) {

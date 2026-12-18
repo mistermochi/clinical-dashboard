@@ -144,12 +144,6 @@ h1.note-title { font-size: var(--fs-40); line-height: 1.15; font-weight: 700; le
 .flag-actions { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 10px; }
 
 
-.sum-sec { margin-bottom: 26px; }
-.sum-sec h3 { font-size: var(--fs-15); font-weight: 600; margin: 0 0 6px; }
-.sum-sec p { margin: 0 0 8px; max-width: var(--reading); }
-.sum-sec ul { margin: 0; padding-left: 20px; max-width: var(--reading); }
-.sum-sec li { margin-bottom: 4px; }
-.sum-sec li::marker { color: var(--text-faint); }
 
 
 .logged { margin-top: 28px; color: var(--dim); font-size: var(--fs-14-5); }
@@ -513,8 +507,6 @@ details.md-callout[open] > summary.md-callout-head::after { transform: rotate(22
 .md-footnotes li { margin-bottom: 6px; scroll-margin-top: 24px; }
 .md-fn-back { color: var(--md-link); text-decoration: none; margin-left: 4px; }
 
-/* summary sections now render through .md; keep the section rhythm */
-.sum-sec .md { font-size: var(--fs-16); }
 
 
 @media (max-width: 760px) {
@@ -755,7 +747,6 @@ ol.md-list ol.md-list { list-style: lower-alpha; }
 
 .note-page-body { font-size: var(--fs-17); }
 .note-page-body .md { font-size: var(--fs-17); line-height: 1.75; }
-.note-page-body .sum-sec .md { font-size: var(--fs-16-5); }
 .note-page .flag { margin-bottom: 24px; }
 .note-path {
   display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
@@ -763,10 +754,6 @@ ol.md-list ol.md-list { list-style: lower-alpha; }
 }
 .note-path a { color: var(--dim); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; }
 .note-path a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.excerpt { background: var(--hover); border-radius: var(--radius-10); padding: 18px 22px; }
-.excerpt ul { margin: 0; padding-left: 20px; }
-.excerpt li { margin-bottom: 4px; }
-.excerpt li::marker { color: var(--text-faint); }
 
 /* capture sheet */
 
@@ -2804,7 +2791,6 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .note-page h1.note-title { margin-bottom: 12px; }
 .note-meta { font-size: var(--fs-12-5); margin-bottom: 4px; }
 .note-page-body, .note-page-body .md, .md { font-size: 15px; line-height: 1.45; }
-.note-page-body .sum-sec .md { font-size: 15px; }
 .md-p { margin-bottom: 9px; }
 .md-list { margin-bottom: 9px; padding-left: 22px; }
 .md-list li { margin-bottom: 2px; }
@@ -2816,10 +2802,7 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .md-table { font-size: var(--fs-13); line-height: 1.4; }
 .md-table th, .md-table td { padding: 5px 8px; }
 .md-codeblock { border-radius: 6px; padding: 10px 12px; font-size: var(--fs-12-5); line-height: 1.45; }
-.sum-sec { margin-bottom: 16px; }
-.sum-sec h3 { font-size: var(--fs-14); margin-bottom: 4px; }
 .flag { border-radius: 6px; padding: 10px 12px; margin-bottom: 16px; }
-.excerpt { border-radius: 6px; padding: 12px 14px; }
 .related { margin-top: 24px; padding-top: 14px; }
 .related-list { gap: 6px; }
 .ui-btn.related-btn { min-height: 32px; padding: 4px 10px; font-size: var(--fs-13); border-radius: 6px; }
@@ -2882,7 +2865,6 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   .search-row .ui-field { font-size: 16px; }
   h1.note-title, .note-page h1.note-title { font-size: 25px; }
   .note-page-body, .note-page-body .md, .md { font-size: 16px; line-height: 1.5; }
-  .note-page-body .sum-sec .md { font-size: 16px; }
   .md-h1 { font-size: 21px; } .md-h2 { font-size: 18px; } .md-h3 { font-size: 16px; }
   .continue-btn { min-height: 48px; }
   .evidence-home-form .ui-field, .evidence-home-form .ui-btn { min-height: 46px; }
@@ -3051,13 +3033,6 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 }
 .note-ops-label { margin: 12px 2px 6px; }
 .note-ops-label:first-child { margin-top: 2px; }
-/* Summary first, original expandable inline below it. */
-.note-original-details { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 4px; }
-.note-original-details > summary {
-  cursor: pointer; min-height: 36px; display: flex; align-items: center;
-  font-weight: 650; font-size: var(--fs-13-5); color: var(--dim);
-}
-.note-original-details > summary:hover { color: var(--text); }
 .note-ops-primary { display: flex; gap: 8px; }
 .note-ops-primary .ui-btn {
   flex: 1 1 0; justify-content: center; min-height: 38px; white-space: nowrap;
@@ -3118,7 +3093,6 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   .right-sidebar .side-head h2 { font-size: var(--fs-15); }
   .right-sidebar .side-head .ui-icon-btn { width: 44px; height: 44px; }
   .right-sidebar-body { padding: 14px 16px 24px; }
-  .note-original-details > summary { min-height: 44px; }
   .note-ops-primary .ui-btn { min-height: 48px; }
   .note-op-row { min-height: 52px; padding: 9px 10px; justify-content: center; }
   .note-op-row-title { font-size: var(--fs-14-5); }

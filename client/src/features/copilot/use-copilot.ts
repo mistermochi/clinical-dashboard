@@ -104,9 +104,6 @@ export function useCopilot({
     return {
       noteTitle: note.title,
       noteBody: note.bodyLoaded && note.body ? note.body : null,
-      noteSummary: note.summary
-        .map(([head, lines]) => `## ${head}\n${lines.join("\n")}`)
-        .join("\n\n"),
       selection: selection.slug === note.slug ? selection.text : "",
       basket: basketItems.map((item) => ({
         title: item.title,

@@ -17,7 +17,6 @@ import { describe, expect, test } from "bun:test";
 const context: CopilotContext = {
   noteTitle: "Asthma",
   noteBody: "## Assessment\n\nWheeze.",
-  noteSummary: "## Summary\n\nAsthma summary.",
   selection: "Wheeze.",
   basket: [
     {
@@ -60,12 +59,12 @@ describe("context chips", () => {
     expect(contextSummary(context, allOff)).toEqual([]);
   });
 
-  test("body not loaded: summary sent and labelled as such", () => {
+  test("body not loaded: no note content sent, labelled as such", () => {
     const noBody = { ...context, noteBody: null };
     const system = buildSystemMessage(noBody, allOn);
-    expect(system).toContain("summary only");
-    expect(system).toContain("Asthma summary.");
-    expect(contextSummary(noBody, allOn)[0]).toContain("summary only");
+    expect(system).toContain("full text not loaded yet");
+    expect(system).not.toContain("## Assessment");
+    expect(contextSummary(noBody, allOn)[0]).toContain("not loaded yet");
   });
 
   test("messages: system, history, question in order", () => {

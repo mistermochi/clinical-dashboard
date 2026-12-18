@@ -67,8 +67,9 @@ deploy from your machine after `wrangler login`.)
 
 ### 4. First open
 
-Open the workers.dev URL. The 12 endo pilot notes seed themselves on
-first load. Connect GitHub in Settings with your fine-grained PAT —
+Open the workers.dev URL — it lands on Notes search. Notes come solely
+from live GitHub data (no hardcoded seed notes or summaries). Connect
+GitHub in Settings with your fine-grained PAT —
 each browser needs its own paste, same as before. On phone/desktop,
 use "Add to Home Screen" / "Install app" for the PWA.
 
@@ -126,7 +127,6 @@ shared/actions.ts  zod contract shared by client (types) and Worker
 src/index.ts       Worker entry: /api routing + asset serving
 src/actions.ts     server actions on D1
 src/access.ts      optional Cloudflare Access JWT verification
-src/seed-data.ts   the 12 endo pilot notes
 migrations/        D1 schema
 vite.config.ts     Vite build (React + Tailwind v4 -> dist/, code-split)
 client/src/app/routing.ts  URL routes: /review /notes/:slug /evidence /inbox /settings

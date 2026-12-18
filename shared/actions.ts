@@ -27,8 +27,6 @@ export const noteOut = z.object({
   evidenceSources: z.array(z.string()),
   keywords: z.string(),
   aliases: z.array(z.string()),
-  excerpt: z.array(z.string()),
-  summary: z.array(z.tuple([z.string(), z.array(z.string())])),
   repoPath: z.string(),
   outcome: z.string().nullable(),
   outcomeAt: z.string().nullable(),
@@ -68,10 +66,6 @@ export const actionSchemas = {
   getState: {
     request: z.object({}),
     response: stateResponse,
-  },
-  seedNotes: {
-    request: z.object({}),
-    response: z.object({ seeded: z.number(), alreadyPresent: z.boolean() }),
   },
   recordOutcome: {
     request: z.object({
@@ -231,13 +225,6 @@ export const actionSchemas = {
             evidenceSources: z.array(z.string().max(300)).max(50).optional(),
             keywords: z.string().max(2000).optional(),
             aliases: z.array(z.string().max(200)).max(30).optional(),
-            excerpt: z.array(z.string().max(4000)).max(100).optional(),
-            summary: z
-              .array(
-                z.tuple([z.string().max(300), z.array(z.string().max(8000)).max(50)]),
-              )
-              .max(30)
-              .optional(),
             repoPath: z.string().min(1).max(500),
           }),
         )

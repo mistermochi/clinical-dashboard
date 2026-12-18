@@ -1,7 +1,7 @@
 /**
  * Worker action tests against a D1 shim over bun:sqlite, using the
  * real migration SQL. Covers the ported server actions end to end:
- * seed-on-first-getState, outcomes, queueing, sync marking, flags,
+ * empty-state (no hardcoded seed notes), outcomes, queueing, flags,
  * search misses, upserts, and request validation.
  */
 import { Database } from "bun:sqlite";
@@ -42,26 +42,50 @@ function makeDb(): D1Database {
   return { prepare } as unknown as D1Database;
 }
 
+
+/** Test fixture: two review-state rows via the real upsert action
+ * (the app itself seeds nothing; notes come from live GitHub). */
+async function fixtureNotes(db: D1Database) {
+  await runAction(db, "upsertNotes", {
+    notes: [
+      { slug: "t1dm", title: "T1DM", specialty: "endo", volatility: "high",
+        depth: "core", status: "active", reviewDue: "2027-01-04",
+        aliases: ["T1D"], repoPath: "clinical/condition/endo/T1DM.md" },
+      { slug: "graves-disease", title: "Graves' disease", specialty: "endo",
+        volatility: "medium", depth: "core", status: "active",
+        reviewDue: "2027-01-11",
+        repoPath: "clinical/condition/endo/Graves' disease.md" },
+    ],
+  });
+  const state = (await runAction(db, "getState", {})) as {
+    notes: { id: number; slug: string }[];
+  };
+  const graves = state.notes.find((n) => n.slug === "graves-disease")!;
+  await db.prepare(
+    "INSERT INTO flags (note_id, reason, source, flagged_on, status) VALUES (?, ?, ?, ?, 'pending_verification')",
+  ).bind(graves.id, "Check RAI guidance", "test", "2026-12-17").run();
+  return runAction(db, "getState", {});
+}
+
 describe("worker actions on D1", () => {
-  test("getState seeds the 12 pilot notes once, with flags", async () => {
+  test("getState starts empty: no hardcoded seed notes", async () => {
     const db = makeDb();
-    const state = (await runAction(db, "getState", {})) as {
+    const empty = (await runAction(db, "getState", {})) as {
+      notes: unknown[]; pendingCount: number;
+    };
+    expect(empty.notes.length).toBe(0);
+    expect(empty.pendingCount).toBe(0);
+    const state = (await fixtureNotes(db)) as {
       notes: { slug: string; flag: unknown; aliases: string[] }[];
-      pendingCount: number;
     };
-    expect(state.notes.length).toBe(12);
-    expect(state.notes.filter((n) => n.flag).length).toBe(3);
+    expect(state.notes.length).toBe(2);
+    expect(state.notes.filter((n) => n.flag).length).toBe(1);
     expect(state.notes.find((n) => n.slug === "t1dm")?.aliases).toContain("T1D");
-    expect(state.pendingCount).toBe(0);
-    const again = (await runAction(db, "seedNotes", {})) as {
-      alreadyPresent: boolean;
-    };
-    expect(again.alreadyPresent).toBe(true);
   });
 
   test("recordOutcome done advances review due and queues sync", async () => {
     const db = makeDb();
-    const state = (await runAction(db, "getState", {})) as {
+    const state = (await fixtureNotes(db)) as {
       notes: { id: number; volatility: string }[];
     };
     const note = state.notes[0]!;
@@ -94,7 +118,7 @@ describe("worker actions on D1", () => {
 
   test("uncertain requires text; captures and search misses queue once", async () => {
     const db = makeDb();
-    const state = (await runAction(db, "getState", {})) as {
+    const state = (await fixtureNotes(db)) as {
       notes: { id: number }[];
     };
     await expect(
@@ -170,7 +194,7 @@ describe("worker actions on D1", () => {
 
   test("decideFlag, clearBatchOutcomes, upsertNotes, refreshDaily", async () => {
     const db = makeDb();
-    const state = (await runAction(db, "getState", {})) as {
+    const state = (await fixtureNotes(db)) as {
       notes: { id: number; batchDue: string; flag: { id: number } | null }[];
     };
     const flagged = state.notes.find((n) => n.flag)!;
@@ -212,8 +236,8 @@ describe("worker actions on D1", () => {
       flagsPending: number;
       pendingKinds: Record<string, number>;
     };
-    expect(daily.notesTotal).toBe(13);
-    expect(daily.flagsPending).toBe(2);
+    expect(daily.notesTotal).toBe(3);
+    expect(daily.flagsPending).toBe(0);
     expect(daily.pendingKinds.flag_dismissed).toBe(1);
   });
 
@@ -253,7 +277,7 @@ describe("worker fetch routing", () => {
       e,
     );
     const body = (await res.json()) as { result: { notes: unknown[] } };
-    expect(body.result.notes.length).toBe(12);
+    expect(body.result.notes.length).toBe(0);
 
     const unknown = await worker.fetch(
       new Request("https://x.example/api/actions/nope", {

@@ -12,10 +12,7 @@ import {
   type ActionRequest,
   type ActionResponse,
 } from "../shared/actions";
-import { SEED_NOTES } from "./seed-data";
 import { runSurveillance } from "./surveillance";
-
-const REPO_DIR = "clinical/condition/endo";
 
 interface NoteRow {
   id: number;
@@ -31,8 +28,6 @@ interface NoteRow {
   evidence_sources: string;
   keywords: string;
   aliases: string;
-  excerpt: string;
-  summary: string;
   repo_path: string;
   outcome: string | null;
   outcome_at: number | null;
@@ -112,8 +107,6 @@ async function loadState(db: D1Database): Promise<ActionResponse<"getState">> {
         evidenceSources: parseJson<string[]>(n.evidence_sources, []),
         keywords: n.keywords,
         aliases: parseJson<string[]>(n.aliases, []),
-        excerpt: parseJson<string[]>(n.excerpt, []),
-        summary: parseJson<[string, string[]][]>(n.summary, []),
         repoPath: n.repo_path,
         outcome: n.outcome,
         outcomeAt: iso(n.outcome_at),
@@ -192,58 +185,6 @@ async function insertOutbox(
   return Number(res.meta.last_row_id ?? 0);
 }
 
-async function seedNotes(
-  db: D1Database,
-): Promise<ActionResponse<"seedNotes">> {
-  const existing = await db
-    .prepare("SELECT id FROM notes LIMIT 1")
-    .first<{ id: number }>();
-  if (existing) return { seeded: 0, alreadyPresent: true };
-  const now = Date.now();
-  let seeded = 0;
-  for (const n of SEED_NOTES) {
-    const res = await db
-      .prepare(
-        `INSERT INTO notes (slug, title, specialty, volatility, depth, status,
-           review_due, batch_due, evidence_last_checked, evidence_sources,
-           keywords, aliases, excerpt, summary, repo_path, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, '[]', ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        n.slug,
-        n.title,
-        n.specialty,
-        n.volatility,
-        n.depth,
-        n.status,
-        n.reviewDue,
-        n.reviewDue,
-        n.keywords,
-        JSON.stringify("aliases" in n ? (n.aliases ?? []) : []),
-        JSON.stringify(n.excerpt),
-        JSON.stringify(n.summary),
-        `${REPO_DIR}/${n.title}.md`,
-        now,
-      )
-      .run();
-    if (n.flag) {
-      await db
-        .prepare(
-          "INSERT INTO flags (note_id, reason, source, flagged_on, status) VALUES (?, ?, ?, ?, 'pending_verification')",
-        )
-        .bind(
-          Number(res.meta.last_row_id),
-          n.flag.reason,
-          n.flag.source,
-          n.flag.flaggedOn,
-        )
-        .run();
-    }
-    seeded++;
-  }
-  return { seeded, alreadyPresent: false };
-}
-
 type Handler<N extends ActionName> = (
   db: D1Database,
   args: ActionRequest<N>,
@@ -251,17 +192,10 @@ type Handler<N extends ActionName> = (
 
 const handlers: { [N in ActionName]: Handler<N> } = {
   async getState(db) {
-    // First run on a fresh D1: seed the 12 endo pilot notes so the
-    // panel is usable before GitHub connects (the Muse space seeded
-    // these via a one-time post-submit action).
-    const any = await db
-      .prepare("SELECT id FROM notes LIMIT 1")
-      .first<{ id: number }>();
-    if (!any) await seedNotes(db);
+    // Notes come solely from live GitHub data (vault index + bodies);
+    // D1 only holds review state for notes the user has interacted with.
     return loadState(db);
   },
-
-  seedNotes,
 
   async recordOutcome(db, args) {
     const note = await getNote(db, args.noteId);
@@ -632,8 +566,6 @@ const handlers: { [N in ActionName]: Handler<N> } = {
         JSON.stringify(n.evidenceSources ?? []),
         n.keywords ?? "",
         n.aliases ? JSON.stringify(n.aliases) : (existing?.aliases ?? "[]"),
-        JSON.stringify(n.excerpt ?? []),
-        JSON.stringify(n.summary ?? []),
         n.repoPath,
         now,
       ];
@@ -642,8 +574,8 @@ const handlers: { [N in ActionName]: Handler<N> } = {
           .prepare(
             `UPDATE notes SET title = ?, specialty = ?, volatility = ?, depth = ?,
                status = ?, review_due = ?, evidence_last_checked = ?,
-               evidence_sources = ?, keywords = ?, aliases = ?, excerpt = ?,
-               summary = ?, repo_path = ?, updated_at = ? WHERE id = ?`,
+               evidence_sources = ?, keywords = ?, aliases = ?,
+               repo_path = ?, updated_at = ? WHERE id = ?`,
           )
           .bind(...values, existing.id)
           .run();
@@ -653,9 +585,9 @@ const handlers: { [N in ActionName]: Handler<N> } = {
           .prepare(
             `INSERT INTO notes (slug, batch_due, title, specialty, volatility,
                depth, status, review_due, evidence_last_checked,
-               evidence_sources, keywords, aliases, excerpt, summary,
+               evidence_sources, keywords, aliases,
                repo_path, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(n.slug, n.reviewDue, ...values)
           .run();

@@ -34,7 +34,7 @@ export function routePath(mode: Mode, slug: string | null): string {
   return `${base}/${encodeURIComponent(slug)}`;
 }
 
-/** Null for "/" and unknown paths (caller redirects to /review). */
+/** Null for "/" and unknown paths (caller redirects to /notes). */
 export function parseRoute(pathname: string): RouteState | null {
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length === 0 || parts.length > 2) return null;

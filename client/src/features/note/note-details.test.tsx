@@ -29,8 +29,6 @@ const note = (partial: Partial<DisplayNote>): DisplayNote =>
     evidenceSources: [],
     keywords: "",
     aliases: [],
-    excerpt: [],
-    summary: [],
     repoPath: "clinical/condition/respiratory/Asthma.md",
     outcome: null,
     outcomeAt: null,
