@@ -1165,6 +1165,28 @@ function parseBlocks(lines: string[], ctx: Ctx, keyPrefix: string, depth = 0): R
       const cleaned = joined
         .replace(/<(script|style|iframe|object|form|noscript)[\s\S]*?<\/\1\s*>/gi, "")
         .replace(/<\/?(details|summary|div|span|table|thead|tbody|tr|td|th|p|section|article)[^>]*>/gi, "\n");
+      // No-progress guard: a line starting with an unstripped tag or
+      // angle-bracket placeholder (the condition template's
+      // "<Textbook first: …>" guidance lines, a lone <br>/<img>) cleans
+      // to itself — recursing on it never terminates. Render it as a
+      // paragraph instead; inline parsing drops unknown tags and
+      // keeps the text. Depth cap is the same guard for nesting.
+      if (cleaned.trim() === joined.trim() || depth >= 12) {
+        // Angle-bracket placeholders ("<Textbook first: …>") are
+        // guidance text, not tags: keep them visible with guillemets
+        // instead of inline parsing swallowing them as one tag.
+        const text = buf
+          .map((l) => l.trim())
+          .join(" ")
+          .replace(/^<(?=[A-Za-z][^>]*\s)/, "‹")
+          .replace(/>$/, "›");
+        out.push(
+          <p key={key()} className="md-p">
+            {parseInline(text, ctx, key())}
+          </p>,
+        );
+        continue;
+      }
       const inner = parseBlocks(cleaned.split("\n"), ctx, key(), depth + 1);
       out.push(...inner);
       continue;

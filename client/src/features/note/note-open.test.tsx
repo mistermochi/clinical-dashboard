@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import { OriginalBody } from "./original-body";
+import { Markdown } from "../../markdown";
 import { ErrorBoundary } from "../../ui/error-boundary";
 import type { DisplayNote } from "../../app/types";
 
@@ -60,6 +61,41 @@ describe("new note open", () => {
       />,
     );
     expect(html).toContain("Loading");
+  });
+
+  test("condition-template placeholder lines do not recurse forever", () => {
+    // Regression: template guidance lines start with "<…>", hit the
+    // HTML-block branch, cleaned to themselves, and parseBlocks
+    // recursed until "Maximum call stack size exceeded" on open.
+    const body = [
+      "### Definition",
+      "",
+      "<Textbook first: the definition the source uses, its scope, and",
+      "any operational criteria. Cite: Surname [edition] Ch.N.>",
+      "",
+      "<br>",
+      "",
+      "Real content.",
+    ].join("\n");
+    const html = renderToString(
+      <OriginalBody
+        note={{ ...stagedShell, body, bodyLoaded: true }}
+        allNotes={[stagedShell]}
+        onOpenNote={() => {}}
+        bodyLoading={false}
+        bodyError={null}
+      />,
+    );
+    expect(html).toContain("Definition");
+    expect(html).toContain("Textbook first");
+    expect(html).toContain("Real content.");
+  });
+
+  test("unstripped HTML block tags render instead of recursing", () => {
+    const html = renderToString(
+      <Markdown source={"<sup>2</sup> and <foo>bar</foo>"} />,
+    );
+    expect(html).toContain("bar");
   });
 
   test("error boundary fallback replaces blank screen", () => {
