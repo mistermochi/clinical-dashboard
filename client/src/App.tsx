@@ -498,9 +498,15 @@ export function App() {
       const content = filesSync.stagedContentAt(note.repoPath);
       if (content !== null)
         setStagedEdit({ path: note.repoPath, content });
-      else setEditorNote({ note, reviewContext });
+      else {
+        // Inline edit lives in the note pane: open the note first
+        // when Edit was tapped from a list (Review queue, tray).
+        if (noteStack[0]?.slug !== note.slug)
+          openNote(note.slug, { study: reviewContext });
+        setEditorNote({ note, reviewContext });
+      }
     },
-    [filesSync],
+    [filesSync, noteStack, openNote],
   );
   const disconnect = useCallback(() => {
     vault.disconnect();
@@ -1493,28 +1499,6 @@ const wordCount = topNote
               </Suspense>
             </Sheet>
           )}
-          {editorNote && (
-            <Suspense
-              fallback={<p className="state-msg" role="status">Loading editor…</p>}
-            >
-            <UpdateEditor
-              key={editorNote.note.repoPath}
-              note={notes.find((n) => n.repoPath === editorNote.note.repoPath) ?? editorNote.note}
-              allNotes={notes}
-              github={connected ? connection : null}
-              reviewContext={editorNote.reviewContext}
-              issues={inboxIssues}
-              review={review}
-              onNotice={setNotice}
-              onClose={() => setEditorNote(null)}
-              onDone={(outcome) => advanceAfterEditor(editorNote.note, outcome)}
-              onInboxChanged={() => void refreshInbox()}
-              ensureBody={ensureBody}
-              bodyLoading={bodyLoadingPaths.has(editorNote.note.repoPath)}
-              initialInsert={editorNote.initialInsert ?? null}
-            />
-            </Suspense>
-          )}
         </>
       }
     >
@@ -1812,6 +1796,28 @@ const wordCount = topNote
             onBack={closeNote}
             backLabel="Back to notes"
           >
+          {editorNote && editorNote.note.repoPath === topNote.repoPath ? (
+            <Suspense
+              fallback={<p className="state-msg" role="status">Loading editor…</p>}
+            >
+            <UpdateEditor
+              key={editorNote.note.repoPath}
+              note={topNote}
+              allNotes={notes}
+              github={connected ? connection : null}
+              reviewContext={editorNote.reviewContext}
+              issues={inboxIssues}
+              review={review}
+              onNotice={setNotice}
+              onClose={() => setEditorNote(null)}
+              onDone={(outcome) => advanceAfterEditor(editorNote.note, outcome)}
+              onInboxChanged={() => void refreshInbox()}
+              ensureBody={ensureBody}
+              bodyLoading={bodyLoadingPaths.has(editorNote.note.repoPath)}
+              initialInsert={editorNote.initialInsert ?? null}
+            />
+            </Suspense>
+          ) : (
           <NotePage
             key={topEntry.id}
             note={topNote}
@@ -1846,6 +1852,7 @@ const wordCount = topNote
             sidebarSlot={noteSidebarSlot}
             onCloseSidebar={closeNoteSidebar}
           />
+          )}
           </ErrorBoundary>
           </div>
         )}

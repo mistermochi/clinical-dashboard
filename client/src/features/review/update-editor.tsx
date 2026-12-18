@@ -167,22 +167,6 @@ export function UpdateEditor({
     | { kind: "ok"; raw: string }
     | { kind: "error"; message: string }
   >({ kind: "unknown" });
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
-
-  // Size the page to the visual viewport so the editor toolbar stays
-  // pinned directly above the on-screen keyboard.
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const update = () => setViewportHeight(vv.height);
-    update();
-    vv.addEventListener("resize", update);
-    vv.addEventListener("scroll", update);
-    return () => {
-      vv.removeEventListener("resize", update);
-      vv.removeEventListener("scroll", update);
-    };
-  }, []);
 
   // Editor session: snapshot at the base-branch head (connected) or the
   // saved copy (disconnected), draft restore + autosave on this device.
@@ -728,26 +712,25 @@ export function UpdateEditor({
     (showContext || editor.changed);
 
   return (
-    <div
-      className="note-editor"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Edit ${note.title}`}
-      style={viewportHeight ? { height: viewportHeight } : undefined}
-    >
+    <div className="note-editor note-editor--inline" aria-label={`Edit ${note.title}`}>
       <div className="note-editor-head">
-        <IconButton
-          type="button"
-          aria-label={step === "edit" ? "Back to note" : "Back to editing"}
-          onClick={() => (step === "edit" ? onClose() : backToEditing())}
-        >
-          {IconBack}
-        </IconButton>
+        {step !== "edit" && (
+          <IconButton
+            type="button"
+            aria-label="Back to editing"
+            onClick={backToEditing}
+          >
+            {IconBack}
+          </IconButton>
+        )}
+        <Button variant="text" type="button" onClick={onClose}>
+          Cancel
+        </Button>
         <h2>{note.title}</h2>
         <span className="note-editor-status" role="status">
           {editor.changed
             ? editor.draftSavedAt
-              ? "Draft saved"
+              ? `Draft saved ${new Date(editor.draftSavedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
               : "Editing…"
             : ""}
         </span>
@@ -758,7 +741,7 @@ export function UpdateEditor({
             disabled={!canReview}
             onClick={() => setStep("preview")}
           >
-            Review
+            Done
           </Button>
         )}
       </div>
