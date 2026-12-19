@@ -7,6 +7,7 @@ import { type PendingImage } from "./draft-store";
 import { type EditorSession } from "./use-editor-session";
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { storageGet, storageSet } from "../../storage";
+import { preloadEditorChunk } from "./preload";
 
 const CodeMirrorEditor = lazy(() => import("./codemirror-editor"));
 const MdxEditor = lazy(() => import("./mdx-editor"));
@@ -83,7 +84,7 @@ export function MarkdownEditor(props: {
   return (
     <>
       <div className="md-editor-engine-toggle">
-        <button type="button" onClick={toggle}>
+        <button type="button" onClick={toggle} onPointerEnter={() => preloadEditorChunk(engine === "mdx" ? "codemirror" : "mdx")} onFocus={() => preloadEditorChunk(engine === "mdx" ? "codemirror" : "mdx")}>
           {engine === "mdx" ? "Use source editor" : "Try visual editor"}
         </button>
       </div>
