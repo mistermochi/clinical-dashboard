@@ -132,6 +132,7 @@ export function useReviewSync({
         evidenceSourceAdditions: item.evidenceSourceAdditions,
         practiceChange: item.practiceChange,
         checkedDate,
+        bumpReviewDates: item.bumpReviewDates,
         reviewDue:
           item.reviewDueEdited && item.reviewDue
             ? item.reviewDue

@@ -34,6 +34,9 @@ export interface QueuedUpdate {
   practiceChange: string;
   reviewDue: string;
   reviewDueEdited: boolean;
+  /** False for plain edits/captures: sync must not bump the dates.
+   *  Rows queued before the flag default true (review outcomes). */
+  bumpReviewDates: boolean;
   volatility: string;
   depth: string;
   specialty: string;
@@ -107,6 +110,7 @@ export function queuedUpdate(p: PendingRow): QueuedUpdate | null {
       typeof u.practiceChange === "string" ? u.practiceChange : "",
     reviewDue: typeof u.reviewDue === "string" ? u.reviewDue : "",
     reviewDueEdited: u.reviewDueEdited === true,
+    bumpReviewDates: u.bumpReviewDates !== false,
     volatility: typeof u.volatility === "string" ? u.volatility : "medium",
     depth: typeof u.depth === "string" ? u.depth : "core",
     specialty: typeof u.specialty === "string" ? u.specialty : "",

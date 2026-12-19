@@ -359,6 +359,7 @@ const handlers: { [N in ActionName]: Handler<N> } = {
           practiceChange: args.practiceChange,
           reviewDue: args.reviewDue,
           reviewDueEdited: args.reviewDueEdited,
+          bumpReviewDates: args.bumpReviewDates ?? true,
           volatility: args.volatility,
           depth: args.depth,
           specialty: args.specialty,

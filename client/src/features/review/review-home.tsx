@@ -15,7 +15,7 @@ import { Study } from "../study/study";
 import { type StudyBatch } from "../study/batches";
 import { type QueueEntry, type QueueLens, lensEntries } from "./queue";
 import { type ReviewStateApi, type WeekItem } from "./review-state";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 const LENSES: { id: QueueLens; label: string }[] = [
   { id: "all", label: "All" },
@@ -77,6 +77,7 @@ export function ReviewHome({
   batches,
   batchIdx,
   activeSlug,
+  sessionComplete,
   onBatchIdx,
   onOpenNote,
   onEvidence,
@@ -99,6 +100,8 @@ export function ReviewHome({
   batchIdx: number;
   /** Slug open in the desktop right panel, highlighted in the queue. */
   activeSlug?: string | null;
+  /** Week session just exhausted: land on the completion state. */
+  sessionComplete?: boolean;
   onBatchIdx: (idx: number) => void;
   onOpenNote: (note: DisplayNote) => void;
   onEvidence: (note: DisplayNote) => void;
@@ -107,6 +110,9 @@ export function ReviewHome({
   goGithub: () => void;
 }) {
   const [view, setView] = useState<"week" | "queue">("week");
+  useEffect(() => {
+    if (sessionComplete) setView("week");
+  }, [sessionComplete]);
   const [lens, setLens] = useState<QueueLens>("all");
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -291,7 +297,7 @@ export function ReviewHome({
             </Button>
           </div>
         ) : !nextWeekNote ? (
-          <div className="review-calm-empty">
+          <div className="review-calm-empty" role="status">
             <p>Done for this week.</p>
             <Button variant="text" quiet type="button" onClick={() => setView("queue")}>
               See queue

@@ -215,7 +215,8 @@ export function CaptureSheet({
       evidenceSourceAdditions: [evidenceSourceLabel(item)],
       practiceChange: "",
       checkedDate: today,
-      // Capture is not a review: keep the note's review date.
+      // Capture is not a review: keep the note's dates as they are.
+      bumpReviewDates: false,
       reviewDue: /^\d{4}-\d{2}-\d{2}$/.test(note.reviewDue)
         ? note.reviewDue
         : addMonths(today, reviewMonthsFor(volatility)),
@@ -293,6 +294,7 @@ export function CaptureSheet({
           practiceChange: "",
           reviewDue: updateInput.reviewDue,
           reviewDueEdited: false,
+          bumpReviewDates: false,
           volatility: updateInput.volatility as "high" | "medium" | "low",
           depth: updateInput.depth as "stub" | "core",
           specialty: updateInput.specialty,

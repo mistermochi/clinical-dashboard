@@ -48,7 +48,13 @@ import {
   type LexicalEditor,
   type LexicalNode,
 } from "lexical";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { buildAssetIndex, resolveImageRef } from "../../image-resolve";
 import {
   loadVaultImageObjectUrl,
@@ -57,7 +63,9 @@ import {
 import {
   collectTags,
   completionItems,
+  completionPopupPosition,
   detectCompletion,
+  type PopupPosition,
   type CompletionItem,
   type CompletionKind,
 } from "./completion";
@@ -177,6 +185,11 @@ export default function MdxEditor(props: {
   const lastEmittedRef = useRef(props.value);
   const pendingExternalRef = useRef<string | null>(null);
   const [autocomplete, setAutocomplete] = useState<AutocompleteState | null>(null);
+  /* Completion popup is fixed-positioned against the caret and
+   * clamped/flipped into the visual viewport (audit P0-5); the old
+   * absolute-at-container-bottom placement ran off-screen. */
+  const [popupPos, setPopupPos] = useState<PopupPosition | null>(null);
+  const popupRef = useRef<HTMLDivElement | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const vaultImages = useVaultImageContext();
   const propsRef = useRef(props);
@@ -185,6 +198,62 @@ export default function MdxEditor(props: {
   vaultRef.current = vaultImages;
   const autocompleteRef = useRef(autocomplete);
   autocompleteRef.current = autocomplete;
+
+  useLayoutEffect(() => {
+    if (!autocomplete) {
+      setPopupPos((prev) => (prev ? null : prev));
+      return;
+    }
+    const measure = () => {
+      const selection = window.getSelection();
+      const range =
+        selection && selection.rangeCount > 0
+          ? selection.getRangeAt(0)
+          : null;
+      let caret = range?.getBoundingClientRect();
+      if (!caret || (caret.top === 0 && caret.bottom === 0)) {
+        const anchorEl =
+          selection?.anchorNode instanceof Element
+            ? selection.anchorNode
+            : selection?.anchorNode?.parentElement;
+        caret = anchorEl?.getBoundingClientRect();
+      }
+      if (!caret) return;
+      const popup = popupRef.current;
+      const naturalHeight = popup
+        ? Math.min(360, popup.scrollHeight)
+        : Math.min(360, autocomplete.items.length * 44 + 8);
+      const vv = window.visualViewport;
+      setPopupPos(
+        completionPopupPosition(
+          { left: caret.left, top: caret.top, bottom: caret.bottom },
+          { width: 520, height: naturalHeight },
+          vv
+            ? {
+                width: vv.width,
+                height: vv.height,
+                offsetLeft: vv.offsetLeft,
+                offsetTop: vv.offsetTop,
+              }
+            : { width: window.innerWidth, height: window.innerHeight },
+        ),
+      );
+    };
+    measure();
+    /* Caret moves under scroll (editor pane, sheet, page) and the
+     * visual viewport shrinks under the on-screen keyboard: keep
+     * the popup glued to the caret and inside the viewport. */
+    window.addEventListener("scroll", measure, true);
+    window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("scroll", measure);
+    return () => {
+      window.removeEventListener("scroll", measure, true);
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
+    };
+  }, [autocomplete]);
 
   const pendingUrls = useMemo(() => {
     const urls = new Map<string, string>();
@@ -533,7 +602,18 @@ export default function MdxEditor(props: {
         />
         {autocomplete && (
           <div
+            ref={popupRef}
             className="md-completion"
+            style={
+              popupPos
+                ? {
+                    left: popupPos.left,
+                    top: popupPos.top,
+                    width: popupPos.width,
+                    maxHeight: popupPos.maxHeight,
+                  }
+                : { visibility: "hidden" }
+            }
             role="listbox"
             aria-label={
               autocomplete.kind === "asset"

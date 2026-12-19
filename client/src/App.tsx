@@ -20,7 +20,11 @@ import { useInboxSync } from "./app/use-inbox-sync";
 import { useCapture } from "./app/use-capture";
 import { studyBatches } from "./features/study/batches";
 import { scoreQueue } from "./features/review/queue";
-import { useReviewState, type ReviewOutcome } from "./features/review/review-state";
+import {
+  advanceDecision,
+  useReviewState,
+  type ReviewOutcome,
+} from "./features/review/review-state";
 import { useReviewSync } from "./app/use-review-sync";
 import { useFilesSync } from "./app/use-files-sync";
 import { shareParamsFromSearch, sharePrefill } from "./features/capture/share-params";
@@ -53,7 +57,7 @@ import type { ShellState } from "./app/shell-state";
 export function App() {
 
   const nav = useNoteStack();
-  const { mode, setMode, lastMainMode, setLastMainMode, batchIdx, setBatchIdx, noteStack, setNoteStack, canGoBack, quickAdd, setQuickAdd, stackIdRef, goMode, openNote, backNote, closeNote } = nav;
+  const { mode, setMode, lastMainMode, setLastMainMode, batchIdx, setBatchIdx, noteStack, setNoteStack, canGoBack, quickAdd, setQuickAdd, stackIdRef, goMode, openNote, openListNote, reconcileNote, backNote, closeNote } = nav;
   const stateQuery = useServerState();
   const state = stateQuery.data;
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -279,11 +283,11 @@ export function App() {
         // Inline edit lives in the note pane: open the note first
         // when Edit was tapped from a list (Review queue, tray).
         if (noteStack[0]?.slug !== note.slug)
-          openNote(note.slug, { study: reviewContext });
+          openListNote(note.slug, { study: reviewContext });
         setEditorNote({ note, reviewContext });
       }
     },
-    [filesSync, noteStack, openNote],
+    [filesSync, noteStack, openListNote],
   );
   const disconnect = useCallback(() => {
     vault.disconnect();
@@ -307,11 +311,14 @@ const topNote = topEntry
   : undefined;
 
   useRouteSync({
-    mode, setMode, setLastMainMode, setNoteStack, closeNote, stackIdRef,
+    mode, setMode, setLastMainMode, reconcileNote, closeNote,
     topSlug: topEntry?.slug ?? null,
   });
 
 const studyRemaining = review.weekRemaining;
+/* Set when a week session exhausts its set: Review home shows the
+ * completion state instead of silently advancing elsewhere. */
+const [reviewComplete, setReviewComplete] = useState(false);
 /* Per-note Evidence lazy latch: the sidebar Evidence section mounts
  * only once it is expanded AND the sidebar is actually visible for
  * this note — opening notes never pays the evidence cost. Once
@@ -395,6 +402,7 @@ const pendingUpdatePaths = useMemo(
  * by a fresh callback identity on every App render. */
 const handleOpenNote = useCallback(
   (slug: string, heading?: string) => {
+    setReviewComplete(false);
     setDrawerOpen(false);
     setDetailsOpen(false);
     openNote(slug, { heading });
@@ -414,12 +422,10 @@ const selectNote = useCallback(
       evidence?: boolean;
     },
   ) => {
+    setReviewComplete(false);
     setDrawerOpen(false);
-    if (isPhone) {
+    if (isPhone)
       (document.activeElement as HTMLElement | null)?.blur?.();
-      openNote(slug, opts);
-      return;
-    }
     if (
       topEntry?.slug === slug &&
       topEntry.query === opts?.query &&
@@ -427,18 +433,11 @@ const selectNote = useCallback(
       Boolean(topEntry.study) === Boolean(opts?.study)
     )
       return;
-    setNoteStack([
-      {
-        id: ++stackIdRef.current,
-        slug,
-        query: opts?.query,
-        study: opts?.study,
-        evidence: opts?.evidence,
-        scrollY: 0,
-      },
-    ]);
+    /* List selection resets Back history on phone and desktop
+       alike: Back returns to the list, not a previous note. */
+    openListNote(slug, opts);
   },
-  [isPhone, openNote, setNoteStack, stackIdRef, topEntry],
+  [isPhone, openListNote, topEntry],
 );
 
 
@@ -526,52 +525,46 @@ const handlePendingDiscard = useCallback(
   [basket, filesSync.staged],
 );
 
-/** Review outcome saved: next pending note this week, else the pilot
- * batch, else back to the Review home. */
+/** Review outcome saved: next pending note this week, else the
+ *  session ends on the completion state. Pilot-batch advance only
+ *  for a batch note outside the week set — never a silent
+ *  fall-through when the week runs out (audit P0-6). */
 const advanceStudy = useCallback(
   (note: DisplayNote, outcome: Outcome) => {
-    const week = review.state.weekSet;
-    const currentIdx = week.findIndex((i) => i.path === note.repoPath);
-    let nextNote: DisplayNote | undefined;
-    for (let step = 1; step <= week.length; step++) {
-      const item = week[(currentIdx + step + week.length) % week.length];
-      if (item && item.status === "pending" && item.path !== note.repoPath) {
-        nextNote = notes.find((n) => n.repoPath === item.path);
-        if (nextNote) break;
-      }
-    }
-    if (!nextNote) {
-      const batch = batches[batchIdx];
-      const items = (batch?.items ?? []).map((n) =>
+    const batch = batches[batchIdx];
+    const decision = advanceDecision({
+      weekSet: review.state.weekSet,
+      batchItems: (batch?.items ?? []).map((n) =>
         n.slug === note.slug ? { ...n, outcome } : n,
-      );
-      const idx = items.findIndex((n) => n.slug === note.slug);
-      for (let step = 1; step <= items.length; step++) {
-        const cand = items[(idx + step) % items.length];
-        if (cand && !cand.outcome && cand.slug !== note.slug) {
-          nextNote = cand;
-          break;
-        }
-      }
-    }
-    if (nextNote) {
-      const slug = nextNote.slug;
+      ),
+      notePath: note.repoPath,
+      noteSlug: note.slug,
+    });
+    const nextSlug =
+      decision.kind === "next-week"
+        ? notes.find((n) => n.repoPath === decision.path)?.slug
+        : decision.kind === "next-batch"
+          ? decision.slug
+          : undefined;
+    if (nextSlug) {
+      setReviewComplete(false);
       setNoteStack((prev) =>
         prev.map((entry, i) =>
           i === prev.length - 1
-            ? { ...entry, id: ++stackIdRef.current, slug, heading: undefined, query: undefined, evidence: undefined, scrollY: 0 }
+            ? { ...entry, id: ++stackIdRef.current, slug: nextSlug, heading: undefined, query: undefined, evidence: undefined, scrollY: 0 }
             : entry,
         ),
       );
       requestAnimationFrame(() => window.scrollTo({ top: 0 }));
     } else {
+      setReviewComplete(decision.kind === "week-complete");
       setNoteStack([]);
       setMode("study");
       setLastMainMode("study");
       requestAnimationFrame(() => window.scrollTo({ top: 0 }));
     }
   },
-  [batches, batchIdx, notes, review.state.weekSet],
+  [batches, batchIdx, notes, review.state.weekSet, setNoteStack, stackIdRef],
 );
 
 const advanceAfterEditor = useCallback(
@@ -646,7 +639,7 @@ const wordCount = topNote
   const shell: ShellState = {
     panels, scroll, vault, inbox, filesSync, reviewSync, review, basket,
     copilot, stateQuery, state, mode, lastMainMode, topEntry, topNote,
-    canGoBack, notes, visibleNotes, notice, setNotice, pendingCount,
+    canGoBack, reviewComplete, notes, visibleNotes, notice, setNotice, pendingCount,
     pendingModel, pendingDrafts, pendingUpdatePaths, queueEntries, batches,
     batchIdx, setBatchIdx, notesVisited, foldersVisited, evidenceVisited,
     notesSegment, chooseNotesSegment, setNotesSegment, revealPath,

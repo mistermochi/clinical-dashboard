@@ -24,8 +24,8 @@ import type { useNoteStack } from "./use-note-stack";
 type Nav = ReturnType<typeof useNoteStack>;
 
 export function useRouteSync({
-  mode, setMode, setLastMainMode, setNoteStack, closeNote, stackIdRef, topSlug,
-}: Pick<Nav, "mode" | "setMode" | "setLastMainMode" | "setNoteStack" | "closeNote" | "stackIdRef"> & {
+  mode, setMode, setLastMainMode, reconcileNote, closeNote, topSlug,
+}: Pick<Nav, "mode" | "setMode" | "setLastMainMode" | "reconcileNote" | "closeNote"> & {
   topSlug: string | null | undefined;
 }) {
   const pathname = usePathname();
@@ -41,14 +41,11 @@ export function useRouteSync({
     setMode(parsed.mode);
     if (parsed.mode !== "github") setLastMainMode(parsed.mode);
     if (parsed.slug) {
-      setNoteStack([
-        {
-          id: ++stackIdRef.current,
-          slug: parsed.slug,
-          study: parsed.mode === "study" ? true : undefined,
-          scrollY: 0,
-        },
-      ]);
+      /* Popstate: pop/push internal history to match the browser,
+       * never leave a stale entry for app Back to land on. */
+      reconcileNote(parsed.slug, {
+        study: parsed.mode === "study" ? true : undefined,
+      });
     } else if (parsed.mode !== "github") {
       closeNote();
     }

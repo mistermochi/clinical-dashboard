@@ -44,6 +44,8 @@ export interface ShellState {
   topEntry: NoteStackEntry | undefined;
   topNote: DisplayNote | undefined;
   canGoBack: boolean;
+  /** Week session just exhausted: show the completion state. */
+  reviewComplete: boolean;
   notes: DisplayNote[];
   visibleNotes: DisplayNote[];
   notice: Notice | null;

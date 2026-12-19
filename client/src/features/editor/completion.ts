@@ -195,3 +195,66 @@ export function applyCompletion(
     cursor: from + item.insert.length,
   };
 }
+
+export interface PopupRect {
+  left: number;
+  top: number;
+  bottom: number;
+}
+export interface PopupViewport {
+  width: number;
+  height: number;
+  /** visualViewport offset (on-screen keyboard / pinch zoom). */
+  offsetLeft?: number;
+  offsetTop?: number;
+}
+export interface PopupPosition {
+  left: number;
+  top: number;
+  width: number;
+  maxHeight: number;
+  placement: "below" | "above";
+}
+
+/**
+ * Place the completion popup against the caret, always inside the
+ * (visual) viewport: below the caret when it fits, flipped above
+ * when below is too tight, clamped horizontally, and capped to the
+ * space on the chosen side so it scrolls internally instead of
+ * running off-screen (audit P0-5 — the old absolute-at-container-
+ * bottom popup landed at y=877–931 on a 915px phone, and at
+ * y=−471 in the sheet variant).
+ */
+export function completionPopupPosition(
+  caret: PopupRect,
+  popup: { width: number; height: number },
+  viewport: PopupViewport,
+  margin = 8,
+  gap = 6,
+): PopupPosition {
+  const viewLeft = viewport.offsetLeft ?? 0;
+  const viewTop = viewport.offsetTop ?? 0;
+  const viewRight = viewLeft + viewport.width;
+  const viewBottom = viewTop + viewport.height;
+  const width = Math.max(
+    0,
+    Math.min(popup.width, viewport.width - margin * 2),
+  );
+  const left = Math.min(
+    Math.max(caret.left, viewLeft + margin),
+    Math.max(viewLeft + margin, viewRight - margin - width),
+  );
+  const spaceBelow = viewBottom - margin - (caret.bottom + gap);
+  const spaceAbove = caret.top - gap - (viewTop + margin);
+  const placement =
+    popup.height <= spaceBelow || spaceBelow >= spaceAbove
+      ? "below"
+      : "above";
+  const available = placement === "below" ? spaceBelow : spaceAbove;
+  const maxHeight = Math.max(0, Math.min(popup.height, available));
+  const top =
+    placement === "below"
+      ? caret.bottom + gap
+      : caret.top - gap - maxHeight;
+  return { left, top, width, maxHeight, placement };
+}

@@ -72,7 +72,10 @@ import {
 import { PropertiesEditor } from "../editor/properties-editor";
 import { savePanelPr } from "../editor/pr-record";
 import { useEditorSession } from "../editor/use-editor-session";
-import { editorShowsContext } from "./editor-context";
+import {
+  editorBumpsReviewDates,
+  editorShowsContext,
+} from "./editor-context";
 import { inferDepth } from "./queue";
 import { type ReviewOutcome, type ReviewStateApi } from "./review-state";
 import { invalidateServerState } from "../../app/server-state";
@@ -237,6 +240,9 @@ export function UpdateEditor({
    * only when this edit is part of a review or references are waiting
    * in the basket; a plain edit stays a plain edit. */
   const showContext = editorShowsContext(reviewContext, basket.items.length);
+  /* Dates bump only on a Review outcome — a plain edit's diff must
+   * show the body change and nothing else (audit P0-4). */
+  const bumpReviewDates = editorBumpsReviewDates(reviewContext, outcome);
   const bodyKnown = editor.bodyKnown;
   const selectedItems = basket.items.filter((i) => selectedKeys.has(i.key));
   const flaggedSelected = selectedItems.filter(
@@ -398,8 +404,8 @@ export function UpdateEditor({
             : note.evidenceSources,
           outcome === "updated" ? sourceAdditions : [],
         ),
-        evidenceLastChecked: today,
-        reviewDue,
+        evidenceLastChecked: bumpReviewDates ? today : undefined,
+        reviewDue: bumpReviewDates ? reviewDue : undefined,
       },
     });
     const builtWithOverrides = mergeOverlay
@@ -439,7 +445,7 @@ export function UpdateEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     previewRaw, mergeOverlay, note, bodyKnown, baseBody, editedBody, outcome, depth, volatility,
-    setActive, today, reviewDue, selectedKeys, basket.items,
+    setActive, today, reviewDue, bumpReviewDates, selectedKeys, basket.items,
     malformedExact, propertyOverrides, editor.frontmatterText,
   ]);
 
@@ -447,11 +453,15 @@ export function UpdateEditor({
     // The edited body was submitted (PR or queued); the draft is done.
     // Other outcomes keep it — nothing was submitted for the body.
     if (reviewOutcome === "updated") void editor.clearDraft();
-    review.recordOutcome(note, reviewOutcome, {
-      prUrl,
-      basketKeysUsed:
-        reviewOutcome === "updated" ? [...selectedKeys] : undefined,
-    });
+    /* A plain edit is not a review: it must not mark the week item
+     * done or stamp the reviewed map. Context edits (Review, or
+     * basket references waiting) record as before. */
+    if (showContext)
+      review.recordOutcome(note, reviewOutcome, {
+        prUrl,
+        basketKeysUsed:
+          reviewOutcome === "updated" ? [...selectedKeys] : undefined,
+      });
     onClose();
     onDone(reviewOutcome);
   };
@@ -581,6 +591,7 @@ export function UpdateEditor({
           practiceChange: practiceChange.trim(),
           checkedDate: today,
           reviewDue,
+          bumpReviewDates,
           volatility,
           depth,
           specialty: note.folderSpecialty || note.specialty,
@@ -650,6 +661,7 @@ export function UpdateEditor({
           practiceChange: practiceChange.trim(),
           reviewDue,
           reviewDueEdited: dueTouched.current,
+          bumpReviewDates,
           volatility: (volatility === "high" || volatility === "low"
             ? volatility
             : "medium") as "high" | "medium" | "low",

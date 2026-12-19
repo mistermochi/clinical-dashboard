@@ -4,6 +4,7 @@ import {
   applyCompletion,
   collectTags,
   completionItems,
+  completionPopupPosition,
   detectCompletion,
 } from "./completion";
 import {
@@ -197,5 +198,64 @@ describe("image pipeline", () => {
     expect(removeEmbedReference("keep ![[b-2.png]]\n", "a-1.jpg")).toBe(
       "keep ![[b-2.png]]\n",
     );
+  });
+});
+
+describe("completionPopupPosition (audit P0-5)", () => {
+  const phone = { width: 412, height: 915 };
+
+  test("below the caret when it fits", () => {
+    const pos = completionPopupPosition(
+      { left: 40, top: 200, bottom: 224 },
+      { width: 360, height: 180 },
+      phone,
+    );
+    expect(pos).toEqual({
+      left: 40, top: 230, width: 360, maxHeight: 180, placement: "below",
+    });
+  });
+
+  test("flips above at the note end instead of running off-screen", () => {
+    // Audit repro: caret near the bottom of a 915px viewport.
+    const pos = completionPopupPosition(
+      { left: 26, top: 860, bottom: 886 },
+      { width: 360, height: 180 },
+      phone,
+    );
+    expect(pos.placement).toBe("above");
+    expect(pos.top + pos.maxHeight).toBeLessThanOrEqual(915 - 8);
+    expect(pos.top).toBeGreaterThanOrEqual(8);
+  });
+
+  test("clamps horizontally and caps width to the viewport", () => {
+    const pos = completionPopupPosition(
+      { left: 390, top: 200, bottom: 224 },
+      { width: 520, height: 120 },
+      phone,
+    );
+    expect(pos.width).toBe(412 - 16);
+    expect(pos.left).toBe(8);
+    expect(pos.left + pos.width).toBeLessThanOrEqual(412 - 8);
+  });
+
+  test("keyboard-shrunk visual viewport: capped, internally scrollable", () => {
+    const pos = completionPopupPosition(
+      { left: 20, top: 430, bottom: 454 },
+      { width: 360, height: 360 },
+      { width: 412, height: 500, offsetTop: 0 },
+    );
+    expect(pos.placement).toBe("above");
+    expect(pos.top).toBeGreaterThanOrEqual(8);
+    expect(pos.top + pos.maxHeight).toBeLessThanOrEqual(500 - 8);
+  });
+
+  test("visualViewport offset is honoured", () => {
+    const pos = completionPopupPosition(
+      { left: 20, top: 320, bottom: 344 },
+      { width: 300, height: 100 },
+      { width: 412, height: 500, offsetLeft: 0, offsetTop: 120 },
+    );
+    expect(pos.top).toBeGreaterThanOrEqual(128);
+    expect(pos.top + pos.maxHeight).toBeLessThanOrEqual(620 - 8);
   });
 });

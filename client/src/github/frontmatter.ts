@@ -69,8 +69,10 @@ export interface ReviewFrontmatterInput {
   /** Null/undefined leaves any existing status untouched. */
   status?: string | null;
   evidenceSources?: string[];
-  evidenceLastChecked: string;
-  reviewDue: string;
+  /** Undefined leaves the existing value untouched (plain edits and
+   *  captures are not a review, so they must not bump the dates). */
+  evidenceLastChecked?: string;
+  reviewDue?: string;
 }
 
 const FRONTMATTER_ORDER = [

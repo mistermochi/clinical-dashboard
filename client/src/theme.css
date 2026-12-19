@@ -903,10 +903,10 @@ select.ui-field { min-height: var(--touch); }
   margin: 0 0 8px;
 }
 .md-editor-banner .ui-btn { min-height: var(--touch); padding: 4px 8px; }
-/* completion popup: clear of the keyboard */
+/* completion popup: fixed against the caret, flipped/clamped into
+   the visual viewport by completionPopupPosition (audit P0-5) */
 .md-completion {
-  position: absolute; left: 8px; right: 8px; bottom: 56px; z-index: 30;
-  max-width: 520px;
+  position: fixed; z-index: 80;
   background: var(--surface); border: 1px solid var(--border-strong);
   border-radius: var(--radius-14); box-shadow: var(--shadow-pop);
   padding: 4px; max-height: min(46dvh, 360px); overflow-y: auto;
@@ -970,12 +970,29 @@ select.ui-field { min-height: var(--touch); }
   font-weight: 600; color: var(--danger);
 }
 .note-editor-images { color: var(--dim); font-size: var(--fs-14); line-height: 1.6; overflow-wrap: anywhere; }
-/* inline editor: replaces the note body in the usual note pane */
+/* inline editor: replaces the note body in the usual note pane.
+   Viewport-height with its own scroll (audit P0-5): the head
+   (Cancel/Done) never scrolls away and the MDXEditor toolbar —
+   already sticky in its own CSS — sticks inside .mdx-editor
+   instead of scrolling off with a page-height editor. */
+.detail-pane:has(.note-editor) {
+  height: 100%; padding-bottom: 16px;
+}
 .note-editor {
   display: flex; flex-direction: column;
-  min-height: 60dvh;
+  height: 100%; min-height: 0;
   background: var(--bg); color: var(--text);
 }
+.note-editor-head { flex: 0 0 auto; }
+/* Expanded Properties scroll within their slice instead of
+   squeezing the editor body to nothing. */
+.note-editor .md-frontmatter {
+  flex: 0 1 auto; min-height: 0; max-height: 45%;
+  overflow-y: auto; scrollbar-width: thin;
+}
+.note-editor .md-editor-banner,
+.note-editor .md-pending-images,
+.note-editor-error { flex: 0 0 auto; }
 .note-editor-head {
   display: flex; align-items: center; gap: 8px;
   padding: 8px 14px;
@@ -1719,6 +1736,39 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   flex: 1 1 0; justify-content: center; min-height: 38px; white-space: nowrap;
 }
 .note-ops-list { display: flex; flex-direction: column; margin-top: 6px; }
+/* Review outcome bar (audit P0-6): phone only — desktop decides in
+   the visible sidebar. Sticky at the note foot so Done/Uncertain/
+   Skip + "1 of 3" are reachable without opening the panel. */
+.study-outcome-bar { display: none; }
+@media (max-width: 767px) {
+  .detail-pane:has(.study-outcome-bar) { padding-bottom: 0; }
+  .note-page:has(.study-outcome-bar) {
+    display: flex; flex-direction: column;
+    min-height: calc(100dvh - 50px - 14px);
+  }
+  .study-outcome-bar {
+    display: block; position: sticky; bottom: 0; z-index: 20;
+    margin-top: auto;
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg); border-top: 1px solid var(--border);
+  }
+  .study-outcome-actions {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .study-outcome-actions .ui-btn {
+    flex: 1 1 0; justify-content: center; min-height: 48px;
+    white-space: nowrap;
+  }
+  .study-progress {
+    flex: 0 0 auto; color: var(--dim);
+    font-size: var(--fs-13-5); font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .study-outcome-error {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin: 0 0 8px; color: var(--danger); font-size: var(--fs-13-5);
+  }
+}
 .note-op-row {
   appearance: none; border: none; background: none; cursor: pointer;
   font: inherit; text-align: left; width: 100%;
@@ -1791,7 +1841,7 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
  * regardless of stylesheet order. */
 .mdx-editor { position: relative; flex: 1; min-height: 0; overflow-y: auto; }
 .mdx-editor--sheet { height: min(46dvh, 520px); margin-top: 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-10); padding: 8px; }
-.mdx-editor .md-completion { bottom: 12px; }
+.mdx-editor--sheet .mdxeditor-toolbar { top: -8px; }
 .mdx-editor [contenteditable] { outline: none; }
 .mdx-editor .mdxeditor,
 .mdxeditor.mdx-editor-theme {
@@ -1835,6 +1885,7 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   font-family: inherit;
 }
 .mdx-editor .mdxeditor-toolbar {
+  position: sticky; top: 0; z-index: 20;
   overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap;
   background: var(--panel-bg);
   border: 1px solid var(--border);
