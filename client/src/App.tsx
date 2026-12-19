@@ -1036,7 +1036,7 @@ const wordCount = topNote
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const typing = Boolean(
-        target?.closest("input, textarea, select, [contenteditable], .cm-editor"),
+        target?.closest("input, textarea, select, [contenteditable]"),
       );
       if (e.key === "Escape") {
         if (quickAddMenu) setQuickAddMenu(false);
@@ -1815,6 +1815,7 @@ const wordCount = topNote
               ensureBody={ensureBody}
               bodyLoading={bodyLoadingPaths.has(editorNote.note.repoPath)}
               initialInsert={editorNote.initialInsert ?? null}
+              onOpenNote={handleOpenNote}
             />
             </Suspense>
           ) : (

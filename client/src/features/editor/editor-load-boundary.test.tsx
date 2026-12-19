@@ -3,12 +3,12 @@ import { renderToString } from "react-dom/server";
 import { EditorLoadBoundary } from "./markdown-editor";
 
 describe("EditorLoadBoundary", () => {
-  test("chunk failure offers reload + source editor, not stuck loading", () => {
-    const b = new EditorLoadBoundary({ children: null, onUseSource: () => {} });
+  test("chunk failure offers reload, not stuck loading", () => {
+    const b = new EditorLoadBoundary({ children: null });
     b.state = EditorLoadBoundary.getDerivedStateFromError(new Error("chunk"));
     const html = renderToString(b.render() as never);
     expect(html).toContain("Editor failed to load");
-    expect(html).toContain("Use source editor");
+    expect(html).not.toContain("Use source editor");
     expect(html).toContain("Reload");
   });
 });
