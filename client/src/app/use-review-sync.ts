@@ -26,7 +26,7 @@ import {
   todayLocal,
 } from "../github";
 import { type Notice, type State } from "./types";
-import { useQueryClient } from "@tanstack/react-query";
+import { invalidateServerState } from "./server-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export interface QueuedMergeNeeded {
@@ -55,7 +55,6 @@ export function useReviewSync({
   review: ReviewStateApi;
   setNotice: (notice: Notice) => void;
 }) {
-  const queryClient = useQueryClient();
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [mergeNeeded, setMergeNeeded] = useState<QueuedMergeNeeded | null>(
@@ -227,10 +226,10 @@ export function useReviewSync({
       } finally {
         runningRef.current = false;
         setSyncing(false);
-        await queryClient.invalidateQueries({ queryKey: ["state"] });
+        await invalidateServerState();
       }
     },
-    [queued, queryClient, setNotice, connectionRef, submitQueued],
+    [queued, setNotice, connectionRef, submitQueued],
   );
 
   /** Save the reviewed combined version for the paused queued update,
@@ -265,12 +264,12 @@ export function useReviewSync({
       } finally {
         runningRef.current = false;
         setSyncing(false);
-        await queryClient.invalidateQueries({ queryKey: ["state"] });
+        await invalidateServerState();
       }
       // Continue with any remaining queued updates.
       void syncQueuedUpdates(false);
     },
-    [connectionRef, mergeNeeded, queryClient, submitQueued, syncQueuedUpdates],
+    [connectionRef, mergeNeeded, submitQueued, syncQueuedUpdates],
   );
 
   useEffect(() => {

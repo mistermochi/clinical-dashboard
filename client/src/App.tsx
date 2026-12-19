@@ -1,8 +1,7 @@
 /* Shell composition (refactor Pass 2): navigation, vault, inbox and
    capture state live in app/ hooks; screens live in features/. */
-import { api } from "./api";
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useServerState } from "./app/server-state";
 import { GH_REPO, type GithubConnection } from "./github";
 import { type CaptureInput, type CaptureResult, type DisplayNote, type Notice, type Outcome } from "./app/types";
 import { useNoteStack } from "./app/use-note-stack";
@@ -10,9 +9,8 @@ import { useVaultConnection } from "./app/use-vault-connection";
 import { VaultImageProvider } from "./vault-image";
 import { useInboxSync } from "./app/use-inbox-sync";
 import { useCapture } from "./app/use-capture";
-import { studyBatches } from "./features/study/study";
+import { studyBatches } from "./features/study/batches";
 import { scoreQueue } from "./features/review/queue";
-import { ReviewHome } from "./features/review/review-home";
 import { useBasketSessionTracking, useReviewState, type ReviewOutcome, type ReviewStateApi } from "./features/review/review-state";
 import { frontmatterOverridesFor } from "./features/editor/merge";
 import { useReviewSync } from "./app/use-review-sync";
@@ -20,10 +18,8 @@ import { NotePage } from "./features/note/note-page";
 import { ErrorBoundary } from "./ui/error-boundary";
 import { DETAILS_SECTIONS_STORAGE, NoteDetails, parseOpenSections, type DetailsSection } from "./features/note/note-details";
 import { headingSlug } from "./markdown";
-import { Inbox } from "./features/inbox/inbox";
 import { Lookup } from "./features/lookup/lookup";
 import { useFilesSync } from "./app/use-files-sync";
-import { CaptureForm } from "./features/inbox/capture-form";
 import { shareParamsFromSearch, sharePrefill } from "./features/capture/share-params";
 import { folderPaths } from "./features/files/ops";
 import type { InsertMode } from "./features/copilot/openrouter";
@@ -58,8 +54,7 @@ import {
   parseRightPanelWidth,
 } from "./app/desktop-panel";
 import { AppDrawerNav, AppRibbon, AppShell, AppStatusBar, type NavItem } from "./ui/app-shell";
-import { useLocation, useNavigate } from "react-router";
-import { parseRoute, routePath } from "./app/routing";
+import { navigatePath, parseRoute, routePath, usePathname } from "./app/routing";
 
 /* Heavy surfaces load on first use, not at shell start: Evidence
  * (engine + landmark registry + cited-source scan), Files (tree/ops/
@@ -118,6 +113,23 @@ const GithubPanel = lazy(() =>
     default: m.GithubPanel,
   })),
 );
+/* Review (+ Study inside it), Inbox and the quick-add CaptureForm
+ * are not the default /notes route: lazy like Evidence/Files.
+ * They already unmounted on mode switch, so behaviour is unchanged
+ * apart from a first-visit Loading… in the list pane. */
+const ReviewHome = lazy(() =>
+  import("./features/review/review-home").then((m) => ({
+    default: m.ReviewHome,
+  })),
+);
+const Inbox = lazy(() =>
+  import("./features/inbox/inbox").then((m) => ({ default: m.Inbox })),
+);
+const CaptureForm = lazy(() =>
+  import("./features/inbox/capture-form").then((m) => ({
+    default: m.CaptureForm,
+  })),
+);
 
 /** Sidebar Evidence for one note, with the review-session stamps
  *  the old Evidence view carried: evidence-opened time and basket
@@ -165,10 +177,7 @@ export function App() {
 
   const nav = useNoteStack();
   const { mode, setMode, lastMainMode, setLastMainMode, batchIdx, setBatchIdx, noteStack, setNoteStack, canGoBack, quickAdd, setQuickAdd, stackIdRef, goMode, openNote, backNote, closeNote } = nav;
-  const stateQuery = useQuery({
-    queryKey: ["state"],
-    queryFn: () => api.getState({}),
-  });
+  const stateQuery = useServerState();
   const state = stateQuery.data;
   const [notice, setNotice] = useState<Notice | null>(null);
   const vault = useVaultConnection({ state, goMode });
@@ -528,15 +537,15 @@ const topNote = topEntry
         }
       : undefined))
   : undefined;
-/* URL <-> navigation sync (react-router): deep links and refresh
+/* URL <-> navigation sync (app/routing.ts history): deep links and refresh
  * restore mode + open note; browser back/forward drive the same
  * state. Settings keeps the note internally (right panel hidden)
  * so Back returns to it. */
-const location = useLocation();
-const navigate = useNavigate();
+const pathname = usePathname();
+const navigate = navigatePath;
 const routeInitRef = useRef(true);
 useEffect(() => {
-  const parsed = parseRoute(location.pathname);
+  const parsed = parseRoute(pathname);
   if (!parsed) {
     navigate("/notes", { replace: true });
     return;
@@ -559,14 +568,14 @@ useEffect(() => {
   }
   // location is the trigger; mode/topEntry read at change time.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [location.pathname]);
+}, [pathname]);
 useEffect(() => {
   if (routeInitRef.current) {
     routeInitRef.current = false;
     return;
   }
   const path = routePath(mode, topEntry?.slug ?? null);
-  if (path !== location.pathname) navigate(path);
+  if (path !== pathname) navigate(path);
   // eslint-disable-next-line react-hooks/exhaustive-deps
 }, [mode, topEntry?.slug]);
 const studyRemaining = review.weekRemaining;
@@ -1448,6 +1457,7 @@ const wordCount = topNote
           )}
           {quickAdd && (
             <Sheet label="Quick add" onClose={() => setQuickAdd(false)}>
+              <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
               <CaptureForm
                 note={null}
                 connected={connected}
@@ -1456,6 +1466,7 @@ const wordCount = topNote
                 onAppend={appendCapture}
                 onCancel={() => setQuickAdd(false)}
               />
+              </Suspense>
             </Sheet>
           )}
           {stagedEdit && (
@@ -1546,6 +1557,7 @@ const wordCount = topNote
           }}
         >
           {state && mode === "study" && (
+            <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
             <ReviewHome
               entries={queueEntries}
               review={review}
@@ -1571,6 +1583,7 @@ const wordCount = topNote
               goNotes={() => goNotes("search")}
               goGithub={() => goMode("github")}
             />
+            </Suspense>
           )}
           {state && (mode === "notes" || notesVisited) && (
             <div hidden={mode !== "notes"}>
@@ -1637,6 +1650,7 @@ const wordCount = topNote
             </div>
           )}
           {state && mode === "inbox" && (
+            <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
             <Inbox
               notes={notes}
               github={connected ? connection : null}
@@ -1656,6 +1670,7 @@ const wordCount = topNote
               goGithub={() => goMode("github")}
               onOpenPending={() => setPendingTrayOpen(true)}
             />
+            </Suspense>
           )}
         </div>
           {mode === "evidence" && (

@@ -3,7 +3,6 @@
  * offered with Restore/Discard + timestamp, never auto-applied. */
 import { describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { EditorBanner } from "./markdown-editor";
 import type { EditorSession } from "./use-editor-session";
 import { UpdateEditor } from "../review/update-editor";
@@ -62,7 +61,6 @@ describe("draft restore banner", () => {
 describe("inline editor", () => {
   test("renders in-pane with Cancel/Done, not a modal dialog", () => {
     const html = renderToString(
-      <QueryClientProvider client={new QueryClient()}>
         <UpdateEditor
           note={note}
           allNotes={[note]}
@@ -77,7 +75,7 @@ describe("inline editor", () => {
           ensureBody={() => {}}
           bodyLoading={false}
         />
-      </QueryClientProvider>,
+      ,
     );
     expect(html).toContain("note-editor--inline");
     expect(html).toContain("Cancel");

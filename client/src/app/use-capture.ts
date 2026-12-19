@@ -3,7 +3,7 @@ import { api } from "../api";
 import { type GithubConnection, type InboxIssue, PRIORITY_LABEL, addIssueComment, addIssueLabels, captureCommentBody, createInboxIssue, todayLocal } from "../github";
 import { normText } from "./helpers";
 import { type CaptureInput, type CaptureResult, type Notice, draftFromCapture } from "./types";
-import { useQueryClient } from "@tanstack/react-query";
+import { invalidateServerState } from "./server-state";
 import { useCallback } from "react";
 
 export function useCapture({ connected, connection, inboxIssues, refreshInbox, setNotice }: {
@@ -13,7 +13,6 @@ export function useCapture({ connected, connection, inboxIssues, refreshInbox, s
   refreshInbox: () => Promise<void>;
   setNotice: (notice: Notice) => void;
 }) {
-  const queryClient = useQueryClient();
 const queueCapture = useCallback(
   async (input: CaptureInput): Promise<void> => {
     if (input.note && input.note.id > 0 && input.kind !== "search-miss") {
@@ -36,9 +35,9 @@ const queueCapture = useCallback(
           input.note?.folderSpecialty || input.note?.specialty || undefined,
       });
     }
-    await queryClient.invalidateQueries({ queryKey: ["state"] });
+    await invalidateServerState();
   },
-  [queryClient],
+  [],
 );
 
 /**
@@ -63,7 +62,7 @@ const submitCapture = useCallback(
               queueOutbox: false,
             })
             .catch(() => {});
-          await queryClient.invalidateQueries({ queryKey: ["state"] });
+          await invalidateServerState();
         }
         setNotice({
           text: "Added to Inbox.",
@@ -86,7 +85,7 @@ const submitCapture = useCallback(
     });
     return { status: "queued" };
   },
-  [connected, connection, queueCapture, queryClient, refreshInbox],
+  [connected, connection, queueCapture, refreshInbox],
 );
 
 /** Duplicate hint: append the capture to a similar open issue instead. */
@@ -112,7 +111,7 @@ const appendCapture = useCallback(
           queueOutbox: false,
         })
         .catch(() => {});
-      await queryClient.invalidateQueries({ queryKey: ["state"] });
+      await invalidateServerState();
     }
     setNotice({
       text: "Appended to open item.",
@@ -122,7 +121,7 @@ const appendCapture = useCallback(
     void refreshInbox();
     return { status: "appended", issue };
   },
-  [connected, connection, queryClient, refreshInbox],
+  [connected, connection, refreshInbox],
 );
 
 /** Search misses route to the Inbox as search-miss issues. */
@@ -161,7 +160,7 @@ const submitSearchMiss = useCallback(
       }
     }
     const result = await api.logSearchMiss({ query });
-    await queryClient.invalidateQueries({ queryKey: ["state"] });
+    await invalidateServerState();
     setNotice({
       text: result.alreadyLogged
         ? `“${query}” already queued.`
@@ -169,7 +168,7 @@ const submitSearchMiss = useCallback(
     });
     return { status: "queued" };
   },
-  [connected, connection, inboxIssues, queryClient, refreshInbox],
+  [connected, connection, inboxIssues, refreshInbox],
 );
 
 /**

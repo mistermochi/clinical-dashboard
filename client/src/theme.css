@@ -1191,7 +1191,7 @@ select.ui-field { min-height: var(--touch); }
 
 .ui-btn:focus-visible, .ui-chip:focus-visible, .ui-icon-btn:focus-visible,
 .ui-list-row:focus-visible, .ui-segmented button:focus-visible,
-.app-nav-btn:focus-visible, .status-pill:focus-visible, .quick-add-option:focus-visible {
+.status-pill:focus-visible, .quick-add-option:focus-visible {
   outline: 2px solid var(--text); outline-offset: 2px;
 }
 .ui-list-row:focus-visible { outline-offset: -2px; }
@@ -1200,30 +1200,8 @@ select.ui-field { min-height: var(--touch); }
   .ui-progress > span { transition: none; }
 }
 
-/* ---------- responsive shell: desktop sidebar (>=1024px) ---------- */
-.app-sidebar { display: none; }
+/* ---------- responsive shell: desktop frame (>=1024px) ---------- */
 @media (min-width: 1024px) {
-  :root { --sidebar-w: 208px; }
-  .app-sidebar {
-    position: fixed; left: 0; top: 0; bottom: 0; width: var(--sidebar-w);
-    z-index: 40; background: var(--bg);
-    display: flex; flex-direction: column; gap: var(--space-1);
-    padding: 16px 10px; border-right: 1px solid var(--border);
-    overflow-y: auto;
-  }
-  .app-nav { display: flex; flex-direction: column; gap: var(--space-1); }
-  .app-nav-spacer { flex: 1; }
-  .app-nav-btn {
-    appearance: none; border: none; background: none; cursor: pointer;
-    min-height: 42px; padding: 8px 10px; border-radius: var(--radius-8);
-    display: flex; align-items: center; gap: 10px; text-align: left;
-    color: var(--dim); font-size: var(--fs-14-5); font-weight: 600;
-    font-family: inherit; position: relative;
-  }
-  .app-nav-btn svg { width: 22px; height: 22px; }
-  .app-nav-btn:hover { color: var(--text); background: var(--hover); }
-  .app-nav-btn[aria-current="page"] { color: var(--text); background: var(--hover); }
-  .app-nav-badge { position: static; margin-left: auto; }
   .app-header-inner { max-width: none; padding-left: 18px; padding-right: 14px; }
   /* Full-height workspace frame: panes below scroll independently,
      the page itself does not. Notices take their own row above. */

@@ -39,7 +39,7 @@ import {
   todayLocal,
 } from "../github";
 import { type Notice, type State } from "./types";
-import { useQueryClient } from "@tanstack/react-query";
+import { invalidateServerState } from "./server-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export function useFilesSync({
@@ -67,7 +67,6 @@ export function useFilesSync({
   /** Refresh the vault tree/bodies after main moved under a scan. */
   onVaultMoved: () => void;
 }) {
-  const queryClient = useQueryClient();
   const staged = useStagedFiles();
   const attemptedRef = useRef(new Set<number>());
   const runningRef = useRef(false);
@@ -256,7 +255,7 @@ export function useFilesSync({
           ops: ops as unknown as Record<string, unknown>[],
         });
         staged.markCommitted(null, queuedRow.id, linkRewriteOps);
-        await queryClient.invalidateQueries({ queryKey: ["state"] });
+        await invalidateServerState();
         setNotice({
           text: "Queued — opens as one files PR when GitHub connects.",
         });
@@ -281,7 +280,7 @@ export function useFilesSync({
         urlLabel: `PR #${pr.number}`,
       });
     },
-    [staged, baseFiles, bodies, connectionRef, queryClient, setNotice, onVaultMoved],
+    [staged, baseFiles, bodies, connectionRef, setNotice, onVaultMoved],
   );
 
   /* Offline-queued batches sync on connect, same atomic path.
@@ -330,9 +329,9 @@ export function useFilesSync({
       setNotice({ text: message });
     } finally {
       runningRef.current = false;
-      await queryClient.invalidateQueries({ queryKey: ["state"] });
+      await invalidateServerState();
     }
-  }, [queued, connectionRef, queryClient, setNotice, staged]);
+  }, [queued, connectionRef, setNotice, staged]);
 
   useEffect(() => {
     if (connected && queued.length) void syncQueued();
@@ -347,10 +346,10 @@ export function useFilesSync({
       ).catch(() => {});
       void api
         .remapPendingPath({ from, to, folder })
-        .then(() => queryClient.invalidateQueries({ queryKey: ["state"] }))
+        .then(() => invalidateServerState())
         .catch(() => {});
     },
-    [review, queryClient],
+    [review],
   );
 
   /** Staged-created note content at a path, for the note-page Edit. */

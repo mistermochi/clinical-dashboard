@@ -520,15 +520,6 @@ const handlers: { [N in ActionName]: Handler<N> } = {
     return { ok: true };
   },
 
-  async getSyncQueue(db) {
-    const state = await loadState(db);
-    return {
-      pending: state.pending,
-      pendingCount: state.pendingCount,
-      lastSyncedAt: state.lastSyncedAt,
-    };
-  },
-
   async markSynced(db, args) {
     const now = Date.now();
     let marked = 0;
@@ -546,80 +537,6 @@ const handlers: { [N in ActionName]: Handler<N> } = {
     return { marked, lastSyncedAt: new Date(now).toISOString() };
   },
 
-  async upsertNotes(db, args) {
-    const now = Date.now();
-    let inserted = 0;
-    let updated = 0;
-    for (const n of args.notes) {
-      const existing = await db
-        .prepare("SELECT * FROM notes WHERE slug = ?")
-        .bind(n.slug)
-        .first<NoteRow>();
-      const values = [
-        n.title,
-        n.specialty,
-        n.volatility,
-        n.depth,
-        n.status,
-        n.reviewDue,
-        n.evidenceLastChecked ?? null,
-        JSON.stringify(n.evidenceSources ?? []),
-        n.keywords ?? "",
-        n.aliases ? JSON.stringify(n.aliases) : (existing?.aliases ?? "[]"),
-        n.repoPath,
-        now,
-      ];
-      if (existing) {
-        await db
-          .prepare(
-            `UPDATE notes SET title = ?, specialty = ?, volatility = ?, depth = ?,
-               status = ?, review_due = ?, evidence_last_checked = ?,
-               evidence_sources = ?, keywords = ?, aliases = ?,
-               repo_path = ?, updated_at = ? WHERE id = ?`,
-          )
-          .bind(...values, existing.id)
-          .run();
-        updated++;
-      } else {
-        await db
-          .prepare(
-            `INSERT INTO notes (slug, batch_due, title, specialty, volatility,
-               depth, status, review_due, evidence_last_checked,
-               evidence_sources, keywords, aliases,
-               repo_path, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .bind(n.slug, n.reviewDue, ...values)
-          .run();
-        inserted++;
-      }
-    }
-    await db
-      .prepare("UPDATE sync_state SET last_synced_at = ? WHERE id = 1")
-      .bind(now)
-      .run();
-    return { inserted, updated };
-  },
-
-  async refreshDaily(db) {
-    const now = Date.now();
-    await db
-      .prepare("UPDATE sync_state SET last_refresh_at = ? WHERE id = 1")
-      .bind(now)
-      .run();
-    const state = await loadState(db);
-    const pendingKinds: Record<string, number> = {};
-    for (const p of state.pending)
-      pendingKinds[p.kind] = (pendingKinds[p.kind] ?? 0) + 1;
-    return {
-      pendingCount: state.pendingCount,
-      pendingKinds,
-      notesTotal: state.notes.length,
-      flagsPending: state.notes.filter((n) => n.flag).length,
-      lastSyncedAt: state.lastSyncedAt,
-      refreshedAt: new Date(now).toISOString(),
-    };
-  },
   async listEvidenceInbox(db) {
     const { results } = await db.prepare(
       `SELECT e.*, w.label AS source_label, w.hierarchy_tier AS tier

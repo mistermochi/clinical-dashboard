@@ -37,9 +37,9 @@ const MAX_PDF_BYTES = 50 * 1024 * 1024;
 async function ingestDocument(request: Request, env: Env): Promise<Response> {
   if (!env.DOCS) return json({ error: "R2 document store is not bound yet." }, 503);
   const form = await request.formData().catch(() => null);
-  const pdf = form?.get("pdf");
+  const pdf = form?.get("pdf") as File | string | null | undefined;
   const metaRaw = form?.get("meta");
-  if (!(pdf instanceof File) || typeof metaRaw !== "string")
+  if (!pdf || typeof pdf === "string" || typeof metaRaw !== "string")
     return json({ error: "Expected multipart pdf + meta." }, 400);
   if (pdf.size > MAX_PDF_BYTES) return json({ error: "PDF over 50MB limit." }, 413);
   if (pdf.type && !pdf.type.includes("pdf"))

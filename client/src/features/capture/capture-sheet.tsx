@@ -34,7 +34,7 @@ import {
   suggestNotes,
   type CaptureMetadata,
 } from "./capture";
-import { useQueryClient } from "@tanstack/react-query";
+import { invalidateServerState } from "../../app/server-state";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Step = "input" | "target" | "review";
@@ -71,7 +71,6 @@ export function CaptureSheet({
   onNotice: (notice: Notice) => void;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>("input");
   const [input, setInput] = useState(initialInput);
   const [why, setWhy] = useState("");
@@ -298,7 +297,7 @@ export function CaptureSheet({
           specialty: updateInput.specialty,
           setActive: false,
         });
-        await queryClient.invalidateQueries({ queryKey: ["state"] });
+        await invalidateServerState();
         onNotice({
           text: `Capture queued for ${note.title} — opens as a PR when GitHub connects.`,
         });

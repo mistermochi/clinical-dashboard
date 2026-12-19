@@ -1,30 +1,14 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 1085-1249. */
 import { api } from "../../api";
 import { dueLabel } from "../../app/helpers";
-import { type DisplayNote } from "../../app/types";
+
 import { Ic, IconArrow, IconBack, IconCheck, IconChev, IconFlag } from "../../ui/icons";
 import { Button, IconButton, ListRow, ProgressBar } from "../../ui/primitives";
 import { OUTCOME_CLASS, OUTCOME_ICON } from "../note/flag-banner";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateServerState, useAsyncAction } from "../../app/server-state";
 import { useState } from "react";
+import { type StudyBatch } from "./batches";
 
-export interface StudyBatch {
-  due: string;
-  items: DisplayNote[];
-}
-
-export function studyBatches(notes: DisplayNote[]): StudyBatch[] {
-  const map = new Map<string, DisplayNote[]>();
-  // Study queue: saved pilot notes only.
-  for (const n of notes.filter((x) => x.id > 0)) {
-    const list = map.get(n.batchDue) ?? [];
-    list.push(n);
-    map.set(n.batchDue, list);
-  }
-  return [...map.entries()]
-    .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-    .map(([due, items]) => ({ due, items }));
-}
 
 export function Study({
   batches,
@@ -39,11 +23,10 @@ export function Study({
   onOpenNote: (slug: string) => void;
   goNotes: () => void;
 }) {
-  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const redo = useMutation({
+  const redo = useAsyncAction({
     mutationFn: (batchDue: string) => api.clearBatchOutcomes({ batchDue }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["state"] }),
+    onSuccess: () => invalidateServerState(),
     onError: (e) =>
       setError(e instanceof Error ? e.message : "Could not reset. Try again."),
   });

@@ -74,7 +74,7 @@ import { useEditorSession } from "../editor/use-editor-session";
 import { editorShowsContext } from "./editor-context";
 import { inferDepth } from "./queue";
 import { type ReviewOutcome, type ReviewStateApi } from "./review-state";
-import { useQueryClient } from "@tanstack/react-query";
+import { invalidateServerState } from "../../app/server-state";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type EditorOutcome = "updated" | "no-change" | "needs-work";
@@ -144,7 +144,6 @@ export function UpdateEditor({
   /** Follow a wikilink from inside the editor (draft flushed first). */
   onOpenNote?: (slug: string, heading?: string) => void;
 }) {
-  const queryClient = useQueryClient();
   const basket = useBasket();
   const today = todayLocal();
   const [outcome, setOutcome] = useState<EditorOutcome>("updated");
@@ -546,7 +545,7 @@ export function UpdateEditor({
             notePath: note.repoPath,
             specialty: note.folderSpecialty || note.specialty || undefined,
           });
-          await queryClient.invalidateQueries({ queryKey: ["state"] });
+          await invalidateServerState();
           onNotice({ text: "Queued — opens in Inbox when GitHub connects." });
         }
         finish("needs-work");
@@ -658,7 +657,7 @@ export function UpdateEditor({
           setActive,
           pendingImages,
         });
-        await queryClient.invalidateQueries({ queryKey: ["state"] });
+        await invalidateServerState();
         onNotice({
           text: `Update queued for ${note.title} — opens as a PR when GitHub connects.`,
         });

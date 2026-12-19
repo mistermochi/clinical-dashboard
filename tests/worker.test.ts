@@ -2,7 +2,7 @@
  * Worker action tests against a D1 shim over bun:sqlite, using the
  * real migration SQL. Covers the ported server actions end to end:
  * empty-state (no hardcoded seed notes), outcomes, queueing, flags,
- * search misses, upserts, and request validation.
+ * search misses, and request validation.
  */
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
@@ -43,20 +43,22 @@ function makeDb(): D1Database {
 }
 
 
-/** Test fixture: two review-state rows via the real upsert action
- * (the app itself seeds nothing; notes come from live GitHub). */
+/** Test fixture: two review-state rows inserted directly (the app
+ * itself seeds nothing; notes come from live GitHub). */
 async function fixtureNotes(db: D1Database) {
-  await runAction(db, "upsertNotes", {
-    notes: [
-      { slug: "t1dm", title: "T1DM", specialty: "endo", volatility: "high",
-        depth: "core", status: "active", reviewDue: "2027-01-04",
-        aliases: ["T1D"], repoPath: "clinical/condition/endo/T1DM.md" },
-      { slug: "graves-disease", title: "Graves' disease", specialty: "endo",
-        volatility: "medium", depth: "core", status: "active",
-        reviewDue: "2027-01-11",
-        repoPath: "clinical/condition/endo/Graves' disease.md" },
-    ],
-  });
+  const insert =
+    "INSERT INTO notes (slug, title, specialty, volatility, depth, status," +
+    " review_due, batch_due, aliases, repo_path, updated_at)" +
+    " VALUES (?, ?, 'endo', ?, 'core', 'active', ?, ?, ?, ?, ?)";
+  await db.prepare(insert).bind(
+    "t1dm", "T1DM", "high", "2027-01-04", "2027-01-04",
+    JSON.stringify(["T1D"]), "clinical/condition/endo/T1DM.md", Date.now(),
+  ).run();
+  await db.prepare(insert).bind(
+    "graves-disease", "Graves' disease", "medium", "2027-01-11",
+    "2027-01-11", "[]", "clinical/condition/endo/Graves' disease.md",
+    Date.now(),
+  ).run();
   const state = (await runAction(db, "getState", {})) as {
     notes: { id: number; slug: string }[];
   };
@@ -98,7 +100,7 @@ describe("worker actions on D1", () => {
     const months =
       note.volatility === "high" ? "2027-06-17" : "2027-12-17";
     expect(res.reviewDue).toBe(months);
-    const queue = (await runAction(db, "getSyncQueue", {})) as {
+    const queue = (await runAction(db, "getState", {})) as {
       pendingCount: number;
       pending: { kind: string; id: number }[];
     };
@@ -108,7 +110,7 @@ describe("worker actions on D1", () => {
       ids: [queue.pending[0]!.id],
     })) as { marked: number };
     expect(marked.marked).toBe(1);
-    const after = (await runAction(db, "getSyncQueue", {})) as {
+    const after = (await runAction(db, "getState", {})) as {
       pendingCount: number;
       lastSyncedAt: string | null;
     };
@@ -143,7 +145,7 @@ describe("worker actions on D1", () => {
     expect(miss1.alreadyLogged).toBe(false);
     expect(miss2.alreadyLogged).toBe(true);
 
-    const queue = (await runAction(db, "getSyncQueue", {})) as {
+    const queue = (await runAction(db, "getState", {})) as {
       pending: { kind: string; detail: { capture?: { question: string } } }[];
     };
     expect(queue.pending.map((p) => p.kind)).toEqual([
@@ -186,13 +188,13 @@ describe("worker actions on D1", () => {
       folder: false,
     })) as { changed: number };
     expect(remap.changed).toBe(1);
-    const queue = (await runAction(db, "getSyncQueue", {})) as {
+    const queue = (await runAction(db, "getState", {})) as {
       pending: { kind: string; detail: { repoPath?: string } }[];
     };
     expect(queue.pending[0]?.detail.repoPath).toContain("Type 1 diabetes");
   });
 
-  test("decideFlag, clearBatchOutcomes, upsertNotes, refreshDaily", async () => {
+  test("decideFlag and clearBatchOutcomes", async () => {
     const db = makeDb();
     const state = (await fixtureNotes(db)) as {
       notes: { id: number; batchDue: string; flag: { id: number } | null }[];
@@ -202,43 +204,15 @@ describe("worker actions on D1", () => {
       flagId: flagged.flag!.id,
       decision: "dismissed",
     });
-    const up = (await runAction(db, "upsertNotes", {
-      notes: [
-        {
-          slug: "t1dm",
-          title: "T1DM",
-          specialty: "endo",
-          volatility: "high",
-          depth: "core",
-          status: "active",
-          reviewDue: "2027-07-01",
-          repoPath: "clinical/condition/endo/T1DM.md",
-        },
-        {
-          slug: "new-note",
-          title: "New note",
-          specialty: "endo",
-          volatility: "low",
-          depth: "stub",
-          status: "to-review",
-          reviewDue: "2028-01-01",
-          repoPath: "clinical/condition/endo/New note.md",
-        },
-      ],
-    })) as { inserted: number; updated: number };
-    expect(up).toEqual({ inserted: 1, updated: 1 });
-
     await runAction(db, "clearBatchOutcomes", {
       batchDue: state.notes[0]!.batchDue,
     });
-    const daily = (await runAction(db, "refreshDaily", {})) as {
-      notesTotal: number;
-      flagsPending: number;
-      pendingKinds: Record<string, number>;
+    const after = (await runAction(db, "getState", {})) as {
+      notes: { flag: unknown }[];
+      pending: { kind: string }[];
     };
-    expect(daily.notesTotal).toBe(3);
-    expect(daily.flagsPending).toBe(0);
-    expect(daily.pendingKinds.flag_dismissed).toBe(1);
+    expect(after.notes.filter((n) => n.flag).length).toBe(0);
+    expect(after.pending.map((x) => x.kind)).toContain("flag_dismissed");
   });
 
   test("invalid args are rejected with a readable message", async () => {

@@ -5,7 +5,7 @@ import { type DisplayNote, type Notice, typeLabel } from "../../app/types";
 import { type GithubConnection, createIssue, specialtyLabel } from "../../github";
 import { Ic, IconCheck, IconFlag, IconHelp } from "../../ui/icons";
 import { Button } from "../../ui/primitives";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateServerState, useAsyncAction } from "../../app/server-state";
 import { type ReactNode, useState } from "react";
 
 export const OUTCOME_ICON: Record<string, ReactNode> = {
@@ -48,18 +48,17 @@ export function FlagBanner({
   github: GithubConnection | null;
   onNotice: (notice: Notice) => void;
 }) {
-  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
   const [fallback, setFallback] = useState(false);
-  const decide = useMutation({
+  const decide = useAsyncAction({
     mutationFn: (args: { decision: "accepted" | "dismissed"; queueOutbox: boolean }) =>
       api.decideFlag({
         flagId: note.flag?.id ?? 0,
         decision: args.decision,
         queueOutbox: args.queueOutbox,
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["state"] }),
+    onSuccess: () => invalidateServerState(),
     onError: (e) => setError(e instanceof Error ? e.message : "Could not save. Try again."),
   });
   if (!note.flag) return null;
