@@ -1,16 +1,16 @@
-/* Main pane screen composition (moved verbatim from App.tsx,
- * tranche B): notices, Evidence home, Settings, the one open note
- * (reader or inline editor) and the empty states. */
+/* Main pane screen composition: Evidence home, Settings, the one
+ * open note (reader or inline editor) and the empty states.
+ * Notices/errors/loading live in ShellAlerts — phone CSS hides
+ * this pane in list modes, so recovery UI must not live here. */
 import { Suspense } from "react";
 import { NotePage } from "../features/note/note-page";
 import { ErrorBoundary } from "../ui/error-boundary";
-import { IconExt, IconX } from "../ui/icons";
-import { Button, IconButton, Notice as NoticeBanner } from "../ui/primitives";
+import { Button } from "../ui/primitives";
 import { EvidenceHome, GithubPanel, UpdateEditor } from "./lazy-screens";
 import type { ShellState } from "./shell-state";
 
 export function MainPane({ shell }: { shell: ShellState }) {
-  const { panels, scroll, mode, topEntry, topNote, notice, setNotice, vault, inbox, state, stateQuery, evidenceVisited, notes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, notesSegment } = shell;
+  const { panels, scroll, mode, topEntry, topNote, setNotice, vault, inbox, state, evidenceVisited, notes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, notesSegment } = shell;
   const {
     isPhone, isFullDesktop, evidenceSlot, noteSidebarSlot, closeNoteSidebar,
     setLeftCollapsed, setDrawerOpen,
@@ -18,7 +18,7 @@ export function MainPane({ shell }: { shell: ShellState }) {
   const { mainPaneRef, detailPaneRef, detailScrollRef } = scroll;
   const {
     connected, ghStatus, connection, vaultEntries, liveLoadedAt,
-    indexedCount, ghError, setGhError, ensureBody, connect, refreshLive,
+    indexedCount, ghError, ensureBody, connect, refreshLive,
     bodyLoadingPaths, bodyErrors,
   } = vault;
   const { inboxIssues, refreshInbox } = inbox;
@@ -31,48 +31,6 @@ export function MainPane({ shell }: { shell: ShellState }) {
               detailScrollRef.current.set(topEntry.id, e.currentTarget.scrollTop);
           }}
         >
-        {notice && (
-          <NoticeBanner role="status">
-            <span>
-              {notice.text}{" "}
-              {notice.url && (
-                <a href={notice.url} target="_blank" rel="noopener">
-                  {notice.urlLabel ?? "Open"} {IconExt}
-                </a>
-              )}
-            </span>
-            <IconButton
-              type="button"
-             
-              aria-label="Dismiss message"
-              onClick={() => setNotice(null)}
-            >
-              {IconX}
-            </IconButton>
-          </NoticeBanner>
-        )}
-        {ghError && mode !== "github" && (
-          <NoticeBanner tone="error" role="alert">
-            <span>{ghError}</span>
-            <IconButton
-              type="button"
-             
-              aria-label="Dismiss error"
-              onClick={() => setGhError(null)}
-            >
-              {IconX}
-            </IconButton>
-          </NoticeBanner>
-        )}
-        {stateQuery.isPending && <p className="state-msg">Loading…</p>}
-        {stateQuery.isError && (
-          <div className="state-msg">
-            <p>Could not load notes.</p>
-            <Button variant="text" type="button" onClick={() => stateQuery.refetch()}>
-              Retry
-            </Button>
-          </div>
-        )}
           {state && evidenceVisited && (
             <div hidden={mode !== "evidence" || Boolean(topEntry)}>
               <Suspense

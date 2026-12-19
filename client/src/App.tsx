@@ -43,6 +43,7 @@ import { useScrollSync } from "./app/use-scroll-sync";
 import { useAppKeyboard } from "./app/use-app-keyboard";
 import { buildNavItems, PanelResizer, ShellHeader, ShellStatusBar } from "./app/shell-chrome";
 import { ShellOverlays } from "./app/overlays";
+import { ShellAlerts } from "./app/shell-alerts";
 import { LeftPanel } from "./app/left-panel";
 import { MainPane } from "./app/main-pane";
 import { RightSidebar } from "./app/right-sidebar";
@@ -170,15 +171,22 @@ export function App() {
     listDetailRef, panelDragRef, handlePanelDrag,
   } = panels;
 
-  const [notesVisited, setNotesVisited] = useState(false);
+  /* Visited latches start from the cold-load mode too: a deep link
+   * to /evidence must mount Evidence on first paint, not after an
+   * effect flips the latch. */
+  const [notesVisited, setNotesVisited] = useState(() => mode === "notes");
   useEffect(() => {
     if (mode === "notes") setNotesVisited(true);
   }, [mode]);
-  const [evidenceVisited, setEvidenceVisited] = useState(false);
+  const [evidenceVisited, setEvidenceVisited] = useState(
+    () => mode === "evidence",
+  );
   useEffect(() => {
     if (mode === "evidence") setEvidenceVisited(true);
   }, [mode]);
-  const [foldersVisited, setFoldersVisited] = useState(false);
+  const [foldersVisited, setFoldersVisited] = useState(
+    () => mode === "notes" && notesSegment === "folders",
+  );
   useEffect(() => {
     if (mode === "notes" && notesSegment === "folders")
       setFoldersVisited(true);
@@ -634,6 +642,7 @@ const wordCount = topNote
       className={`${isPhone ? "is-phone" : isTablet ? "is-tablet" : "is-desktop"}${isWide ? " is-wide" : ""}${topEntry ? " has-note" : ""}${drawerOpen ? " drawer-open" : ""}${detailsOpen ? " details-open" : ""}`}
       ribbon={<AppRibbon items={navItems} addItem={addItem} settingsItem={settingsItem} />}
       header={<ShellHeader shell={shell} />}
+      alerts={<ShellAlerts shell={shell} />}
       statusbar={!isPhone ? <ShellStatusBar shell={shell} /> : null}
       overlay={<ShellOverlays shell={shell} />}
     >

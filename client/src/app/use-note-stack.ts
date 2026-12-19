@@ -7,6 +7,7 @@
  * `noteStack` is retained as a 0-or-1 array for call-site shape, but
  * the invariant is enforced here: it can never hold two entries. */
 import { type Mode, type NoteStackEntry } from "./vault-merge";
+import { initialNavFromPath } from "./routing";
 import { useCallback, useRef, useState } from "react";
 
 export interface SingleNoteState {
@@ -46,15 +47,32 @@ export function backSingleNote(state: SingleNoteState): SingleNoteState {
 }
 
 export function useNoteStack() {
-  const [mode, setMode] = useState<Mode>("notes");
-  const [lastMainMode, setLastMainMode] = useState<Mode>("notes");
+  /* First render already matches the cold-load URL (deep link /
+   * refresh / PWA relaunch), so route sync has nothing to correct
+   * and cannot oscillate. See initialNavFromPath. */
+  const [initial] = useState(() =>
+    initialNavFromPath(
+      typeof window !== "undefined" ? window.location.pathname : "/notes",
+    ),
+  );
+  const [mode, setMode] = useState<Mode>(initial.mode);
+  const [lastMainMode, setLastMainMode] = useState<Mode>(
+    initial.lastMainMode,
+  );
   const [batchIdx, setBatchIdx] = useState(0);
   const [single, setSingle] = useState<SingleNoteState>({
-    current: null,
+    current: initial.slug
+      ? {
+          id: 1,
+          slug: initial.slug,
+          study: initial.mode === "study" ? true : undefined,
+          scrollY: 0,
+        }
+      : null,
     history: [],
   });
   const [quickAdd, setQuickAdd] = useState(false);
-  const stackIdRef = useRef(0);
+  const stackIdRef = useRef(initial.slug ? 1 : 0);
 
   const noteStack = single.current ? [single.current] : [];
   const canGoBack = single.history.length > 0;

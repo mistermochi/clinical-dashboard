@@ -1,15 +1,25 @@
-/* Last-resort boundary: a render crash in one pane must never blank
- * the whole app (empty screen, URL unchanged). Shows what happened
- * and a way back; resetKey change (new note/mode) retries render. */
+/* Last-resort boundary: a render crash must never blank the whole
+ * app (empty screen, URL unchanged). Two scopes:
+ *  - pane (default): one pane crashed; Back / Try again in place,
+ *    resetKey change (new note/mode) retries render.
+ *  - shell: wraps <App/> in main.tsx, so a crash anywhere —
+ *    including App's own hooks — lands on a full-page Reload /
+ *    Go to Notes instead of an empty root. Reload re-runs the
+ *    current deep link; Go to Notes fresh-loads /notes for when
+ *    the current route itself is what crashes. */
 import { Component, type ReactNode } from "react";
 import { Button } from "./primitives";
 
 interface Props {
   children: ReactNode;
+  variant?: "pane" | "shell";
   /** When this changes, a crashed boundary retries rendering. */
   resetKey?: string;
   onBack?: () => void;
   backLabel?: string;
+  /** Shell variant actions; default to real navigation. */
+  onReload?: () => void;
+  onGoNotes?: () => void;
 }
 
 interface State {
@@ -30,6 +40,35 @@ export class ErrorBoundary extends Component<Props, State> {
 
   override render() {
     if (!this.state.error) return this.props.children;
+    if (this.props.variant === "shell") {
+      return (
+        <div className="shell-error" role="alert">
+          <h1 className="shell-error-title">Something went wrong.</h1>
+          <p className="state-msg mono">{this.state.error.message}</p>
+          <p className="shell-error-actions">
+            <Button
+              variant="primary"
+              type="button"
+              onClick={
+                this.props.onReload ?? (() => window.location.reload())
+              }
+            >
+              Reload
+            </Button>
+            <Button
+              variant="quiet"
+              type="button"
+              onClick={
+                this.props.onGoNotes ??
+                (() => window.location.assign("/notes"))
+              }
+            >
+              Go to Notes
+            </Button>
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="detail-pane" role="alert">
         <p className="state-msg">Something went wrong showing this.</p>
