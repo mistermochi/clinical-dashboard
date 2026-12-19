@@ -1,4 +1,5 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 3117-3368. */
+import "./evidence.css";
 import { storageGet, storageSet } from "../../storage";
 import { type CaptureInput, type CaptureResult, type DisplayNote, type Notice } from "../../app/types";
 import { parseScholarQuery, removeScholarFilter } from "../../evidence";

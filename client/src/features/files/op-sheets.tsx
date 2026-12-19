@@ -4,6 +4,7 @@
  * toggle (off restores the Phase 2 warning + ack); and the
  * staged-note editor. Staging is local — nothing reaches GitHub
  * until Review → Open PR. */
+import "./files.css";
 import {
   type GithubConnection,
   fetchRepoFile,

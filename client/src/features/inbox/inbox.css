@@ -1,0 +1,113 @@
+/* Inbox + capture-form styles, split from theme.css (audit
+ * item 9). Imported by the lazy Inbox/CaptureForm components.
+ * Original relative order preserved. */
+.u-row { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 12px; align-items: center; }
+.queue-empty { color: var(--dim); padding: 8px 0 28px; }
+/* uncertainty inbox */
+.capture-form {
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  padding: 18px; margin: 0 0 28px; background: var(--bg);
+}
+.capture-form > label, .comment-form label, .resolve-form label {
+  display: block; font-weight: 600; font-size: var(--fs-15); margin: 0 0 8px;
+}
+.capture-form textarea, .comment-form textarea, .resolve-form textarea {
+  width: 100%; resize: vertical; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-10); padding: 11px 13px;
+  font-size: var(--fs-16); line-height: 1.55; outline: none; font-family: inherit;
+}
+.capture-form textarea:focus, .comment-form textarea:focus, .resolve-form textarea:focus {
+  border-color: var(--text);
+}
+.capture-form > label.capture-context-label { margin-top: 14px; }
+.capture-context-label .optional { color: var(--text-faint); font-weight: 500; font-size: var(--fs-13); }
+.capture-kind {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px;
+}
+.capture-linked {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--dim); font-size: var(--fs-13-5); font-weight: 600;
+}
+.deid-note {
+  display: flex; align-items: center; gap: 7px;
+  color: var(--dim); font-size: var(--fs-13-5); margin: 10px 0 0;
+}
+.capture-row {
+  display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 14px;
+}
+.priority-chip[aria-pressed="true"] {
+  background: var(--flag-bg); border-color: var(--flag-line); color: var(--flag);
+}
+.dup-hint {
+  border: 1px solid var(--flag-line); background: var(--flag-bg);
+  border-radius: var(--radius-10); padding: 12px 16px; margin-top: 16px; font-size: var(--fs-14-5);
+}
+.dup-hint p { margin: 0 0 6px; font-weight: 600; color: var(--flag); }
+.dup-hint ul { list-style: none; margin: 0; padding: 0; }
+.dup-hint li {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center;
+  padding: 6px 0; border-top: 1px solid var(--flag-line);
+}
+.dup-title { flex: 1 1 220px; overflow-wrap: anywhere; }
+.inbox-list > li:first-child { border-top: 1px solid var(--border); }
+.inbox-row-head { display: flex; align-items: center; }
+.inbox-row-btn { flex: 1; min-width: 0; }
+.inbox-reopen { flex: 0 0 auto; margin-right: 6px; }
+.inbox-row.is-closed .row-title { color: var(--dim); }
+.inbox-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.kind-uncertainty { color: var(--flag); border-color: var(--flag-line); background: var(--flag-bg); }
+.kind-lookup-later { color: var(--callout-info); }
+.kind-search-miss { color: var(--callout-example); }
+.kind-priority { color: var(--danger); border-color: currentColor; }
+.kind-stale { color: var(--flag); }
+.kind-closed { color: var(--done); }
+.inbox-body { padding: 6px 6px 30px; }
+.inbox-body .md { max-width: var(--reading); }
+.inbox-note { color: var(--dim); font-size: var(--fs-14); }
+.inbox-links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 16px; }
+.inbox-comments, .resolve-form { border-top: 1px solid var(--border); margin-top: 26px; padding-top: 18px; }
+.inbox-comments h3 {
+  font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-faint); margin: 0 0 12px; display: flex; align-items: center; gap: 8px;
+}
+.comment-list { list-style: none; margin: 0; padding: 0; }
+.comment-list li { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.comment-list li:last-child { border-bottom: none; }
+.comment-meta { color: var(--text-faint); font-size: var(--fs-13); margin: 0 0 6px; }
+.comment-form, .resolve-form { max-width: var(--reading); }
+.comment-form { margin-top: 16px; }
+.queued-box {
+  border: 1px solid var(--flag-line); background: var(--flag-bg);
+  border-radius: var(--radius); padding: 16px 18px; margin: 0 0 26px;
+}
+.queued-box h2 {
+  font-size: var(--fs-15); font-weight: 700; color: var(--flag); margin: 0 0 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.queued-box ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.queued-box li { padding: 8px 0; border-top: 1px solid var(--flag-line); }
+.queued-box li:first-child { border-top: none; }
+.queued-box .kind-tag { margin-right: 6px; }
+.queued-q { font-weight: 600; overflow-wrap: anywhere; }
+.queued-box .row-meta { margin-top: 2px; }
+.resolved-box { margin-top: 28px; }
+@media (max-width: 760px) {
+  
+  
+  
+  
+  
+  
+  .capture-form { padding: 15px; }
+}
+/* capture sheet */
+.ui-sheet .capture-form { border: none; padding: 0; margin: 0 0 12px; }
+.inbox-bar {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
+  color: var(--dim); font-size: var(--fs-14);
+}
+.inbox-count { font-weight: 600; color: var(--text); }
+.inbox-bar .icon-btn { margin-left: auto; }
+.inbox-bar .pending-count { color: var(--flag); font-weight: 600; }
+.inbox-bar { font-size: var(--fs-13); margin-bottom: 10px; }
+.capture-form { border-radius: 6px; padding: 12px; }

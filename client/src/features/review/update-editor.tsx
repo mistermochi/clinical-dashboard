@@ -6,6 +6,7 @@
  * update PR. Offline: queued in the outbox (update_pr) and synced on
  * connect. Needs more work: uncertainty issue created or updated,
  * note stays queued. */
+import "./review.css";
 import { api } from "../../api";
 import { dueLabel } from "../../app/helpers";
 import { type DisplayNote, type Notice } from "../../app/types";

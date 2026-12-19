@@ -1,0 +1,187 @@
+/* Review + Study + update-editor styles, split from theme.css
+ * (audit item 9). Imported by the lazy Review components.
+ * Original relative order preserved. */
+.session-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+/* study queue */
+.batch-head { display: flex; align-items: center; gap: 2px; margin: 0 -10px 4px; }
+.batch-head-main { flex: 1; display: flex; flex-direction: column; padding-left: 8px; }
+.batch-title { font-size: var(--fs-20); font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
+.batch-sub { color: var(--dim); font-size: var(--fs-13); }
+.batch-next-btn svg { transform: rotate(180deg); }
+.row-state { width: 22px; display: inline-grid; place-items: center; color: var(--text-faint); flex: 0 0 auto; }
+.row-state.done-clear { color: var(--done); }
+.row-state.done-uncertain, .row-state.done-update { color: var(--flag); }
+.ui-list-row.done-clear .row-title, .ui-list-row.done-skipped .row-title { color: var(--dim); }
+.continue-btn { width: 100%; justify-content: center; margin-top: 22px; min-height: 56px; }
+.batch-done { margin-top: 26px; }
+.batch-done-title { font-size: var(--fs-18); font-weight: 700; margin: 0 0 16px; display: flex; align-items: center; gap: 9px; color: var(--done); }
+/* ---------- review loop: queue, this week, update editor ---------- */
+.review-scope {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  color: var(--dim); font-size: var(--fs-13-5); margin: 0 0 18px;
+}
+.review-scope .ui-btn--text { min-height: 32px; padding: 2px 0; font-size: var(--fs-13-5); }
+.review-h { font-size: var(--fs-20); font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.review-week-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  margin-bottom: 10px;
+}
+.review-week-progress { color: var(--dim); font-size: var(--fs-14); font-weight: 600; }
+.review-target {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: var(--dim); font-size: var(--fs-13-5); font-weight: 600;
+}
+/* calm This-week default: one Start, large rows, quiet Queue entry */
+.review-week { padding-top: 10px; }
+.review-week .review-week-head { margin-bottom: 2px; }
+.review-queue-entry { margin-left: auto; }
+.review-week-progress { margin: 0 0 4px; }
+.review-start { margin-top: 18px; margin-bottom: 26px; }
+.review-week-list { margin-top: 0; }
+.review-week-list .ui-list-row { padding: 24px 6px; min-height: 84px; }
+.review-week-list .row-title { font-size: var(--fs-19); }
+.review-week-list .row-meta { font-size: var(--fs-14-5); margin-top: 4px; }
+.review-calm-empty { padding: 26px 0 10px; }
+.review-calm-empty p {
+  font-size: var(--fs-19); font-weight: 600; margin: 0 0 6px;
+}
+/* queue view: week settings + per-row Why disclosure */
+.review-week-settings {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px;
+  margin: 0 0 16px;
+}
+.review-filter-entry { margin-left: auto; }
+.review-row-foot { padding: 0 6px 8px; }
+.review-row-foot .ui-btn--text { min-height: 36px; padding: 2px 0; }
+.review-why { padding: 0 6px 16px; }
+.review-why .review-badges { margin-top: 0; }
+.review-why .review-row-actions { padding: 12px 0 0; }
+.review-week-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+  margin-bottom: 8px;
+}
+.review-week-actions .continue-btn { flex: 1 1 260px; }
+.review-pr-link { margin: 0 0 10px 36px; font-size: var(--fs-13-5); font-weight: 600; }
+.review-pr-link a { color: var(--md-link); text-decoration: none; }
+.review-pr-link a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.review-queue-h { margin-top: 34px; margin-bottom: 12px; }
+.review-filters {
+  display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 10px;
+}
+.review-filters .ui-field { flex: 1 1 200px; min-width: 0; }
+.review-scoring { color: var(--dim); font-size: var(--fs-13-5); margin: 6px 0 4px; }
+.review-scoring summary {
+  cursor: pointer; font-weight: 600; min-height: var(--touch);
+  display: flex; align-items: center;
+}
+.review-scoring p { margin: 0 0 10px; max-width: var(--reading); line-height: 1.6; }
+.review-badges {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px;
+}
+.review-breakdown {
+  display: block; color: var(--text-faint); font-size: var(--fs-12-5);
+  margin-top: 5px;
+}
+.review-row-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 0 6px 14px 6px;
+}
+.review-snooze-options { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.review-pilot { margin-top: 36px; }
+.review-pilot > summary {
+  cursor: pointer; font-weight: 700; font-size: var(--fs-17);
+  min-height: var(--touch); display: flex; align-items: center;
+}
+/* editor review step (outcome, references, practice) */
+.note-editor-review .ui-segmented { position: static; margin: 14px 0 4px; flex-wrap: wrap; }
+.update-head {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
+}
+.update-head h2 {
+  flex: 1; min-width: 0; font-size: var(--fs-20); font-weight: 700;
+  letter-spacing: -0.01em; margin: 0; overflow-wrap: anywhere;
+}
+.update-label {
+  display: block; font-weight: 700; font-size: var(--fs-14);
+  margin: 18px 0 8px;
+}
+.update-body-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+}
+.update-body-head .update-label { margin: 0; }
+.update-body-head .ui-segmented { margin: 0 0 0 auto; }
+.update-body {
+  width: 100%; min-height: 280px; margin-top: 10px;
+  font-size: var(--fs-13-5); line-height: 1.6;
+}
+.update-preview-md {
+  border: 1px solid var(--border); border-radius: var(--radius-10);
+  padding: 14px 16px; margin-top: 10px; max-height: 46dvh; overflow-y: auto;
+}
+.update-refs { list-style: none; margin: 0; padding: 0; }
+.update-refs li {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+.update-refs label {
+  flex: 1; min-width: 0; display: flex; gap: 10px; align-items: flex-start;
+  cursor: pointer; font-size: var(--fs-14-5); line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.update-refs input[type="checkbox"], .update-check input[type="checkbox"] {
+  width: 20px; height: 20px; flex: 0 0 auto; margin-top: 2px;
+  accent-color: var(--text);
+}
+.update-refs a {
+  color: var(--dim); display: inline-grid; place-items: center;
+  width: var(--touch); height: var(--touch); flex: 0 0 auto;
+}
+.update-field {
+  display: block; font-weight: 600; font-size: var(--fs-14);
+  margin-top: 16px;
+}
+.update-field .ui-field { display: block; width: 100%; margin-top: 8px; }
+.update-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0 16px;
+}
+.update-checked span {
+  display: block; margin-top: 8px; padding: 11px 0;
+  color: var(--dim); font-weight: 500;
+}
+.update-check {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  font-size: var(--fs-14-5); font-weight: 600; margin-top: 16px;
+  min-height: var(--touch);
+}
+.update-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  margin-top: 24px; padding-bottom: 8px;
+}
+.update-summary { margin: 14px 0 0; padding-left: 20px; font-size: var(--fs-14-5); line-height: 1.65; }
+.update-summary li { overflow-wrap: anywhere; }
+.update-diff-details { margin-top: 12px; }
+.update-diff-details summary {
+  cursor: pointer; font-weight: 600; min-height: var(--touch);
+  display: flex; align-items: center;
+}
+.update-diff {
+  border: 1px solid var(--border); border-radius: var(--radius-10);
+  background: var(--hover); padding: 12px 14px; margin: 8px 0 0;
+  font-size: var(--fs-12-5); line-height: 1.55;
+  overflow-x: auto; white-space: pre; max-height: 52dvh; overflow-y: auto;
+}
+@media (max-width: 760px) {
+  .note-editor-review .ui-segmented button { padding: 8px 12px; font-size: var(--fs-13-5); }
+}
+/* review calm default, tighter */
+.review-h { font-size: var(--fs-15); }
+.review-week-head { margin-bottom: 4px; }
+.continue-btn { min-height: 38px; margin-top: 12px; }
+.review-start { margin: 10px 0 12px; }
+.batch-title { font-size: var(--fs-16); }
+.review-scope, .review-week-progress { font-size: var(--fs-12-5); }
+.review-queue-h, .review-pilot { margin-top: 18px; }
+@media (max-width: 767px) {
+  .continue-btn { min-height: 48px; }
+}

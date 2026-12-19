@@ -4,6 +4,7 @@
  * also-check, tangential, queries/settings) lives in a bottom sheet
  * on phone and the left rail on desktop Evidence tab. Presentation
  * only: search state and engine are use-evidence-search, unchanged. */
+import "./evidence.css";
 import { storageSet } from "../../storage";
 import { dueLabel } from "../../app/helpers";
 import { ageLabel } from "../../app/types";

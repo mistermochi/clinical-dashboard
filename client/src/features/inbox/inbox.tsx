@@ -1,4 +1,5 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 4195-4785. */
+import "./inbox.css";
 import { REPO, instantLabel, normText } from "../../app/helpers";
 import { type DisplayNote, KIND_LABEL_UI, type Notice, ageDays, ageLabel } from "../../app/types";
 import { type GithubConnection, type InboxIssue, type InboxKind, type IssueComment, addIssueComment, closeIssue, displayIssueBody, listIssueComments, reopenIssue, sortInboxIssues } from "../../github";

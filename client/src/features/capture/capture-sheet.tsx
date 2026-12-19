@@ -4,6 +4,7 @@
  * connected: one atomic PR on the note's panel branch; offline: the
  * same update_pr outbox queue the review loop uses. Create-new goes
  * through Files staged ops, so it joins the next files PR. */
+import "./capture.css";
 import { api } from "../../api";
 import { type DisplayNote, type Notice } from "../../app/types";
 import { type EvidenceItem } from "../../evidence";
