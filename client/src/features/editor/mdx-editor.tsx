@@ -12,6 +12,7 @@ import {
   imagePlugin,
   tablePlugin,
   codeBlockPlugin,
+  codeMirrorPlugin,
   markdownShortcutPlugin,
   searchPlugin,
   realmPlugin,
@@ -130,12 +131,8 @@ export default function MdxEditor(props: {
             },
           }),
           tablePlugin(),
-          codeBlockPlugin({
-            defaultCodeBlockLanguage: "",
-            codeBlockEditorDescriptors: [
-              { priority: -10, match: () => true, Editor: PlainCodeBlockEditor },
-            ],
-          }),
+          codeBlockPlugin({ defaultCodeBlockLanguage: "" }),
+          codeMirrorPlugin({ codeBlockLanguages: { "": "Plain text" } }),
           markdownShortcutPlugin(),
           searchPlugin(),
           toolbarPlugin({

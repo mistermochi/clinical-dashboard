@@ -3213,6 +3213,7 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .mdx-editor [contenteditable] th,
 .mdx-editor [contenteditable] td { padding: 8px 12px; text-align: left; vertical-align: top; }
 .mdx-editor [contenteditable] strong { font-weight: 700; }
-.mdx-code-block { background: var(--panel-bg); border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 14px; }
-.mdx-code-block-lang { color: var(--dim); font-size: var(--fs-12, 12px); padding: 6px 12px 0; }
-.mdx-code-block textarea { width: 100%; box-sizing: border-box; background: transparent; border: none; outline: none; resize: vertical; color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-14, 14px); line-height: 1.55; padding: 10px 12px; }
+.mdx-editor .cm-editor { background: var(--panel-bg); color: var(--text); }
+.mdx-editor .cm-editor .cm-gutters { background: var(--panel-bg); color: var(--text-faint); border-right-color: var(--border); }
+.mdx-editor .cm-editor .cm-activeLine,
+.mdx-editor .cm-editor .cm-activeLineGutter { background: transparent; }
