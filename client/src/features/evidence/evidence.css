@@ -83,6 +83,7 @@
   
 }
 /* evidence v2: Scholar home, actions, badges */
+.evidence-home-tabs { margin: 8px 0 14px; }
 .evidence-home-form { display: flex; gap: 10px; margin: 6px 0 16px; }
 .evidence-home-form .ui-field {
   flex: 1 1 auto; min-width: 0; min-height: 52px; padding: 10px 14px;

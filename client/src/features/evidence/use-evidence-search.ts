@@ -275,7 +275,8 @@ const loadGuidelineSites = (
   const request = ++sitesRequestRef.current;
   setSites({ query, loading: true, result: null });
   setShowAllSites(false);
-  void fetchGuidelineSites(sitesGroups, tavilyKey.trim() || undefined, force)
+  const activeTavilyKey = (storageGet(TAVILY_KEY_STORAGE) ?? tavilyKey).trim();
+  void fetchGuidelineSites(sitesGroups, activeTavilyKey || undefined, force)
     .then((found) => {
       if (sitesRequestRef.current === request)
         setSites({ query, loading: false, result: found });
@@ -324,11 +325,11 @@ const runSearch = async (
       groups,
       types: searchTypes,
       fromDate: searchFromDate,
-      email: email.trim(),
+      email: (storageGet(EVIDENCE_EMAIL_KEY) ?? email).trim(),
       force,
       excludeTerms: [...excludedTerms],
       includeAbbreviations: overrides?.includeAbbreviations,
-      openAlexKey: openAlexKey.trim() || undefined,
+      openAlexKey: (storageGet(OPENALEX_KEY_STORAGE) ?? openAlexKey).trim() || undefined,
       landmarkGuidelines: overrides?.months !== undefined ? false : !windowTouched,
       scholarFilters,
       operatorWarnings: scholarParse.warnings,

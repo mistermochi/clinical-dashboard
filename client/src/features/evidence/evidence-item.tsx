@@ -6,7 +6,17 @@
 import { type EvidenceItem, type SeenRecord, regionBadgeLabel, regionForItem } from "../../evidence";
 import { type DisplayNote } from "../../app/types";
 import { IconCheck, IconDots, IconExt } from "../../ui/icons";
-import { Badge, Button, Chip, IconButton, Select, Sheet } from "../../ui/primitives";
+import { Badge, Button, Chip, IconButton, Select } from "../../ui/primitives";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { evidenceDateLabel, evidenceTypeLabel, useBasket } from "./basket";
 import { useState } from "react";
 
@@ -70,7 +80,6 @@ export function cardBadges(item: EvidenceItem, isNew: boolean): CardBadge[] {
 export function EvidenceItem(props: EvidenceItemProps) {
   const { item, nested = false, seen, seenIds, expandedKey, setExpandedKey, basket, copiedKey, copyCitation, citingKey, gatedAction, savedKeys, savingKey, loadRelated, related, citePicker } = props;
   const [menuOpen, setMenuOpen] = useState(false);
-  const [copyOpen, setCopyOpen] = useState(false);
   const isNew = Boolean(seen) && !item.registry && !seenIds.has(item.key);
   const expanded = expandedKey === item.key;
   const picked = basket.has(item.key);
@@ -90,10 +99,6 @@ export function EvidenceItem(props: EvidenceItemProps) {
     item.tier === 1 &&
     item.year &&
     new Date().getFullYear() - Number(item.year) > 5;
-  const closeMenu = () => {
-    setMenuOpen(false);
-    setCopyOpen(false);
-  };
   return (
     <article key={item.key} className={`ev-item${nested ? " ev-item-nested" : ""}`}>
       <div className="ev-item-main">
@@ -176,15 +181,141 @@ export function EvidenceItem(props: EvidenceItemProps) {
               {expanded ? "Hide" : disclosureLabel}
             </Button>
           )}
-          <IconButton
-            type="button"
-            className="ev-overflow-btn"
-            aria-label={`More actions: ${item.title}`}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}
-          >
-            {IconDots}
-          </IconButton>
+          <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                type="button"
+                className="ev-overflow-btn"
+                aria-label={`More actions: ${item.title}`}
+                aria-expanded={menuOpen}
+              >
+                {IconDots}
+              </IconButton>
+            </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="sh-dropdown-surface w-64 p-1">
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="sh-dropdown-item">
+                Copy citation
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="sh-dropdown-surface w-48 p-1">
+                {(
+                  [
+                    ["vancouver", "Vancouver"],
+                    ["obsidian", "Obsidian ref"],
+                    ["bibtex", "BibTeX"],
+                  ] as const
+                ).map(([format, label]) => (
+                  <DropdownMenuItem
+                    key={format}
+                    className="sh-dropdown-item justify-between"
+                    aria-label={`Copy ${label} citation: ${item.title}`}
+                    onClick={() => void copyCitation(item, format)}
+                  >
+                    <span>{label}</span>
+                    {copiedKey === `${item.key}:${format}` && (
+                      <span className="text-xs text-primary font-medium">Copied ✓</span>
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            {citePicker && (
+              <div className="px-2 py-1.5">
+                <span className="text-xs font-medium text-muted-foreground block mb-1">Cite into</span>
+                <Select
+                  aria-label="Note to cite into"
+                  value={citePicker.slug}
+                  onChange={(e) => citePicker.onSlug(e.target.value)}
+                >
+                  <option value="">Pick a vault note…</option>
+                  {citePicker.allNotes
+                    .slice()
+                    .sort((a, b) => a.title.localeCompare(b.title))
+                    .map((n) => (
+                      <option key={n.slug} value={n.slug}>
+                        {n.title}
+                      </option>
+                    ))}
+                </Select>
+              </div>
+            )}
+            <DropdownMenuItem
+              className="sh-dropdown-item"
+              disabled={citingKey === item.key}
+              aria-label={`Cite in note: ${item.title}`}
+              onClick={() => void gatedAction(item, "cite")}
+            >
+              {citingKey === item.key ? "Opening PR…" : "Cite in note"}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="sh-dropdown-item"
+              disabled={savedKeys.has(item.key) || savingKey === item.key}
+              aria-label={`Save to Inbox: ${item.title}`}
+              onClick={() => void gatedAction(item, "save")}
+            >
+              {savedKeys.has(item.key)
+                ? "Saved to Inbox ✓"
+                : savingKey === item.key
+                  ? "Saving…"
+                  : "Save to Inbox"}
+            </DropdownMenuItem>
+            {!nested && item.pmid && (
+              <>
+                <DropdownMenuSeparator className="my-1 bg-border" />
+                <DropdownMenuItem
+                  className="sh-dropdown-item"
+                  aria-label={`Cited by: ${item.title}`}
+                  onClick={() => void loadRelated(item, "cited-by")}
+                >
+                  Cited by
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="sh-dropdown-item"
+                  aria-label={`Similar to: ${item.title}`}
+                  onClick={() => void loadRelated(item, "similar")}
+                >
+                  Similar
+                </DropdownMenuItem>
+                {newerEdition && (
+                  <DropdownMenuItem
+                    className="sh-dropdown-item"
+                    aria-label={`Check for newer edition: ${item.title}`}
+                    onClick={() => void loadRelated(item, "cited-by")}
+                  >
+                    Newer edition?
+                  </DropdownMenuItem>
+                )}
+              </>
+            )}
+            {(item.pmid || item.doi || item.oaUrl) && (
+              <>
+                <DropdownMenuSeparator className="my-1 bg-border" />
+                <div className="px-2 py-1.5 flex flex-wrap gap-2 text-xs">
+                  {item.pmid && (
+                    <a className="text-primary underline hover:opacity-80" href={`https://pubmed.ncbi.nlm.nih.gov/${item.pmid}/`} target="_blank" rel="noopener">
+                      PubMed {IconExt}
+                    </a>
+                  )}
+                  {item.doi && (
+                    <a className="text-primary underline hover:opacity-80" href={`https://doi.org/${item.doi}`} target="_blank" rel="noopener">
+                      DOI {IconExt}
+                    </a>
+                  )}
+                  {item.pmid && (
+                    <a className="text-primary underline hover:opacity-80" href={`https://europepmc.org/article/MED/${item.pmid}`} target="_blank" rel="noopener">
+                      Europe PMC {IconExt}
+                    </a>
+                  )}
+                  {item.oaUrl && (
+                    <a className="text-primary underline hover:opacity-80" href={item.oaUrl} target="_blank" rel="noopener">
+                      {item.oaVersion ?? "Open access"} {IconExt}
+                    </a>
+                  )}
+                </div>
+              </>
+            )}
+          </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         {!nested && (item.versions?.length ?? 0) > 0 && (
           <details className="ev-related">
@@ -220,156 +351,7 @@ export function EvidenceItem(props: EvidenceItemProps) {
             );
           })}
       </div>
-      {menuOpen && (
-        <Sheet variant="menu" label={`Actions — ${item.title}`} title={item.title} onClose={closeMenu}>
-          <div className="ev-menu">
-            <button
-              type="button"
-              className="ev-menu-row"
-              aria-expanded={copyOpen}
-              onClick={() => setCopyOpen(!copyOpen)}
-            >
-              Copy citation
-              <span className="ev-menu-hint">{copyOpen ? "▾" : "›"}</span>
-            </button>
-            {copyOpen && (
-              <div className="ev-menu-sub" role="group" aria-label="Copy format">
-                {(
-                  [
-                    ["vancouver", "Vancouver"],
-                    ["obsidian", "Obsidian ref"],
-                    ["bibtex", "BibTeX"],
-                  ] as const
-                ).map(([format, label]) => (
-                  <button
-                    key={format}
-                    type="button"
-                    className="ev-menu-row"
-                    aria-label={`Copy ${label} citation: ${item.title}`}
-                    onClick={() => void copyCitation(item, format)}
-                  >
-                    {label}
-                    {copiedKey === `${item.key}:${format}` && (
-                      <span className="ev-menu-hint">Copied ✓</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-            {citePicker && (
-              <label className="evidence-cite-picker ev-menu-picker">
-                Cite into
-                <Select
-                  aria-label="Note to cite into"
-                  value={citePicker.slug}
-                  onChange={(e) => citePicker.onSlug(e.target.value)}
-                >
-                  <option value="">Pick a vault note…</option>
-                  {citePicker.allNotes
-                    .slice()
-                    .sort((a, b) => a.title.localeCompare(b.title))
-                    .map((n) => (
-                      <option key={n.slug} value={n.slug}>
-                        {n.title}
-                      </option>
-                    ))}
-                </Select>
-              </label>
-            )}
-            <button
-              type="button"
-              className="ev-menu-row"
-              disabled={citingKey === item.key}
-              aria-label={`Cite in note: ${item.title}`}
-              onClick={() => {
-                closeMenu();
-                void gatedAction(item, "cite");
-              }}
-            >
-              {citingKey === item.key ? "Opening PR…" : "Cite in note"}
-            </button>
-            <button
-              type="button"
-              className="ev-menu-row"
-              disabled={savedKeys.has(item.key) || savingKey === item.key}
-              aria-label={`Save to Inbox: ${item.title}`}
-              onClick={() => {
-                closeMenu();
-                void gatedAction(item, "save");
-              }}
-            >
-              {savedKeys.has(item.key)
-                ? "Saved to Inbox ✓"
-                : savingKey === item.key
-                  ? "Saving…"
-                  : "Save to Inbox"}
-            </button>
-            {!nested && item.pmid && (
-              <>
-                <button
-                  type="button"
-                  className="ev-menu-row"
-                  aria-label={`Cited by: ${item.title}`}
-                  onClick={() => {
-                    closeMenu();
-                    void loadRelated(item, "cited-by");
-                  }}
-                >
-                  Cited by
-                </button>
-                <button
-                  type="button"
-                  className="ev-menu-row"
-                  aria-label={`Similar to: ${item.title}`}
-                  onClick={() => {
-                    closeMenu();
-                    void loadRelated(item, "similar");
-                  }}
-                >
-                  Similar
-                </button>
-                {newerEdition && (
-                  <button
-                    type="button"
-                    className="ev-menu-row"
-                    aria-label={`Check for newer edition: ${item.title}`}
-                    onClick={() => {
-                      closeMenu();
-                      void loadRelated(item, "cited-by");
-                    }}
-                  >
-                    Newer edition?
-                  </button>
-                )}
-              </>
-            )}
-            {(item.pmid || item.doi || item.oaUrl) && (
-              <div className="ev-menu-links" role="group" aria-label="Source links">
-                {item.pmid && (
-                  <a href={`https://pubmed.ncbi.nlm.nih.gov/${item.pmid}/`} target="_blank" rel="noopener">
-                    PubMed {IconExt}
-                  </a>
-                )}
-                {item.doi && (
-                  <a href={`https://doi.org/${item.doi}`} target="_blank" rel="noopener">
-                    DOI {IconExt}
-                  </a>
-                )}
-                {item.pmid && (
-                  <a href={`https://europepmc.org/article/MED/${item.pmid}`} target="_blank" rel="noopener">
-                    Europe PMC {IconExt}
-                  </a>
-                )}
-                {item.oaUrl && (
-                  <a href={item.oaUrl} target="_blank" rel="noopener">
-                    {item.oaVersion ?? "Open access copy"} {IconExt}
-                  </a>
-                )}
-              </div>
-            )}
-          </div>
-        </Sheet>
-      )}
+
     </article>
   );
 }

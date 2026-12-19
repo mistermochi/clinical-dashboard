@@ -7,7 +7,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { NavItem } from "../ui/app-shell";
 import type {
   CaptureSource, DisplayNote, EditorNoteState, Notice, Outcome,
-  SelectNote, StagedEdit, State,
+  SelectNote, State,
 } from "./types";
 import type { Mode, NoteStackEntry } from "./vault-merge";
 import type { ShellPanels } from "./use-shell-panels";
@@ -48,6 +48,7 @@ export interface ShellState {
   reviewComplete: boolean;
   notes: DisplayNote[];
   visibleNotes: DisplayNote[];
+  searchableNotes: DisplayNote[];
   notice: Notice | null;
   setNotice: Dispatch<SetStateAction<Notice | null>>;
   pendingCount: number;
@@ -68,13 +69,11 @@ export interface ShellState {
   setNotesSegment: (segment: "search" | "folders") => void;
   revealPath: string | null;
   setRevealPath: Dispatch<SetStateAction<string | null>>;
-  filesIntent: "review" | "new-note" | null;
-  setFilesIntent: Dispatch<SetStateAction<"review" | "new-note" | null>>;
+  filesIntent: "review" | null;
+  setFilesIntent: Dispatch<SetStateAction<"review" | null>>;
   setExtraNote: Dispatch<SetStateAction<DisplayNote | null>>;
   captureSource: CaptureSource | null;
   setCaptureSource: Dispatch<SetStateAction<CaptureSource | null>>;
-  stagedEdit: StagedEdit | null;
-  setStagedEdit: Dispatch<SetStateAction<StagedEdit | null>>;
   editorNote: EditorNoteState | null;
   setEditorNote: Dispatch<SetStateAction<EditorNoteState | null>>;
   mergeSheetOpen: boolean;

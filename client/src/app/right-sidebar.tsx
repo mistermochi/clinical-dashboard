@@ -16,7 +16,7 @@ import {
 import type { ShellState } from "./shell-state";
 
 export function RightSidebar({ shell }: { shell: ShellState }) {
-  const { panels, scroll, topNote, notes, vault, evidenceFor, review, submitCapture, setNotice, copilot, insertCopilotText, basket, pendingCount, setPendingTrayOpen, handleOpenNote } = shell;
+  const { panels, scroll, topNote, notes, vault, evidenceFor, review, submitCapture, setNotice, copilot, insertCopilotText, basket, handleOpenNote, goMode } = shell;
   if (!topNote) return null; // caller gates on an open note
   const {
     isFullDesktop, detailsOpen, setDetailsOpen, toggleRight, openSections,
@@ -44,7 +44,7 @@ export function RightSidebar({ shell }: { shell: ShellState }) {
           inert={!isFullDesktop && !detailsOpen ? true : undefined}
         >
           <div className="side-head">
-            <h2>{topNote ? "Note actions" : "Note details"}</h2>
+            <h2>Details &amp; actions</h2>
             <IconButton
               type="button"
               aria-label={isFullDesktop ? "Collapse right panel" : "Close note actions"}
@@ -85,13 +85,12 @@ export function RightSidebar({ shell }: { shell: ShellState }) {
                     copilot={copilot}
                     noteTitle={topNote.title}
                     onInsert={insertCopilotText}
+                    onOpenSettings={() => goMode("github")}
                   />
                   </Suspense>
                 ) : null
               }
               basketCount={basket.items.length}
-              pendingCount={pendingCount}
-              onOpenPending={() => setPendingTrayOpen(true)}
               onOpenNote={(slug) => {
                 setDetailsOpen(false);
                 handleOpenNote(slug);

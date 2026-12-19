@@ -3,7 +3,7 @@
    - Hashed build assets: cache-first (immutable by name).
    - /api/* and cross-origin (GitHub, PubMed, OpenRouter…): network only,
      never cached — clinical queue data must not sit in a cache. */
-const CACHE = "clinical-notes-v3";
+const CACHE = "clinical-notes-v4";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -25,6 +25,14 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+  // Never intercept Vite dev server modules or pre-bundled deps.
+  if (
+    url.pathname.startsWith("/@") ||
+    url.pathname.startsWith("/src/") ||
+    url.pathname.startsWith("/node_modules/")
+  ) {
+    return;
+  }
 
   if (event.request.mode === "navigate") {
     event.respondWith(

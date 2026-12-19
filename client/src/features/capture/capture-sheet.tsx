@@ -375,17 +375,6 @@ export function CaptureSheet({
               autoCorrect="off"
               spellCheck={false}
             />
-            <label htmlFor="capture-why">
-              Why saved <span className="optional">optional</span>
-            </label>
-            <TextField
-              id="capture-why"
-              aria-label="Why saved"
-              value={why}
-              onChange={(e) => setWhy(e.target.value)}
-              placeholder="One line, lands under the citation"
-              maxLength={300}
-            />
             {error && (
               <p className="form-error" role="alert">
                 {error}

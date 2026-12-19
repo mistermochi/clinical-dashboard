@@ -1,1 +1,1 @@
-{"compilerOptions":{"jsx":"react-jsx","lib":["ES2022","DOM","DOM.Iterable"],"types":["bun-types","react","react-dom"]},"extends":"./tsconfig.base.json","include":["client/src/**/*","shared/**/*"]}
+{"compilerOptions":{"jsx":"react-jsx","lib":["ES2022","DOM","DOM.Iterable"],"types":["react","react-dom","vite/client"],"paths":{"@/*":["./client/src/*"]}},"extends":"./tsconfig.base.json","include":["client/src/**/*","shared/**/*"],"exclude":["client/src/**/*.test.ts","client/src/**/*.test.tsx"]}

@@ -372,22 +372,31 @@ export function useFilesSync({
     [staged, setNotice],
   );
 
+  const allOps = useMemo(
+    () => [...staged.state.committed, ...staged.state.staged],
+    [staged.state],
+  );
+  const overlayFiles = useMemo(
+    () => applyStagedOps(baseFiles, allOps),
+    [baseFiles, allOps],
+  );
+
   /** Original paths hidden by a staged/committed trash op, so
    * Lookup and the review queue drop them before the PR merges. */
-  const trashedPaths = useMemo(() => {
-    const overlay = applyStagedOps(baseFiles, [
-      ...staged.state.committed,
-      ...staged.state.staged,
-    ]);
-    return new Set(
-      overlay
-        .filter((f) => f.staged === "trashed" && f.stagedFrom)
-        .map((f) => f.stagedFrom as string),
-    );
-  }, [baseFiles, staged.state]);
+  const trashedPaths = useMemo(
+    () =>
+      new Set(
+        overlayFiles
+          .filter((f) => f.staged === "trashed" && f.stagedFrom)
+          .map((f) => f.stagedFrom as string),
+      ),
+    [overlayFiles],
+  );
 
   return {
     staged,
+    allOps,
+    overlayFiles,
     trashedPaths,
     submitStaged,
     remapLocal,

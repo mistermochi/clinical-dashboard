@@ -4,17 +4,17 @@
  * in features/. App wires hooks to screens. */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useServerState } from "./app/server-state";
-import { GH_REPO } from "./github";
+import { GH_REPO, liveNoteFromRaw } from "./github";
 import {
   type CaptureSource,
   type DisplayNote,
   type EditorNoteState,
   type Notice,
   type Outcome,
-  type StagedEdit,
 } from "./app/types";
 import { useNoteStack } from "./app/use-note-stack";
 import { useVaultConnection } from "./app/use-vault-connection";
+import { overlayStagedNotes } from "./app/vault-merge";
 import { VaultImageProvider } from "./vault-image";
 import { useInboxSync } from "./app/use-inbox-sync";
 import { useCapture } from "./app/use-capture";
@@ -141,7 +141,6 @@ export function App() {
       `${window.location.pathname}${window.location.hash}`,
     );
   }, []);
-  const [stagedEdit, setStagedEdit] = useState<StagedEdit | null>(null);
   const [mergeSheetOpen, setMergeSheetOpen] = useState(false);
   const [editorNote, setEditorNote] = useState<EditorNoteState | null>(null);
   // A note opened from Files outside clinical/ is not in the notes
@@ -150,11 +149,9 @@ export function App() {
   const [extraNote, setExtraNote] = useState<DisplayNote | null>(null);
   const [revealPath, setRevealPath] = useState<string | null>(null);
   /* One-shot intent for the Notes Folders segment (open staged
-   * Review, or the new-note sheet from the header +). Files consumes
-   * and clears it, so returning later does not reopen anything. */
-  const [filesIntent, setFilesIntent] = useState<"review" | "new-note" | null>(
-    null,
-  );
+   * Review). Files consumes and clears it, so returning later does
+   * not reopen anything. */
+  const [filesIntent, setFilesIntent] = useState<"review" | null>(null);
   /* Notes = Search | Folders, one tab. The last segment persists on
    * the device; both segments stay mounted once Notes has been
    * visited, so search text, filters and tree state survive segment
@@ -258,6 +255,16 @@ export function App() {
     () => notes.filter((n) => !filesSync.trashedPaths.has(n.repoPath)),
     [notes, filesSync.trashedPaths],
   );
+  const searchableNotes = useMemo(
+    () =>
+      overlayStagedNotes(
+        notes,
+        filesSync.overlayFiles,
+        filesSync.allOps,
+        filesSync.trashedPaths,
+      ),
+    [notes, filesSync.overlayFiles, filesSync.allOps, filesSync.trashedPaths],
+  );
   const queueEntries = useMemo(() => {
     const searchMisses = [
       ...(inboxIssues ?? [])
@@ -287,18 +294,14 @@ export function App() {
   }, [state, queueEntries, vault.indexing, vault.vaultEntries, indexedCount]);
   const openEditor = useCallback(
     (note: DisplayNote, reviewContext: boolean) => {
-      const content = filesSync.stagedContentAt(note.repoPath);
-      if (content !== null)
-        setStagedEdit({ path: note.repoPath, content });
-      else {
-        // Inline edit lives in the note pane: open the note first
-        // when Edit was tapped from a list (Review queue, tray).
-        if (noteStack[0]?.slug !== note.slug)
-          openListNote(note.slug, { study: reviewContext });
-        setEditorNote({ note, reviewContext });
-      }
+      // Inline edit lives in the note pane for both ordinary and
+      // staged notes: open the note first when Edit was tapped from a
+      // list (Review queue, Files tree menu, tray).
+      if (noteStack[0]?.slug !== note.slug)
+        openListNote(note.slug, { study: reviewContext });
+      setEditorNote({ note, reviewContext });
     },
-    [filesSync, noteStack, openListNote],
+    [noteStack, openListNote],
   );
   const disconnect = useCallback(() => {
     vault.disconnect();
@@ -309,15 +312,44 @@ export function App() {
 const batches = useMemo(() => studyBatches(visibleNotes), [visibleNotes]);
 const topEntry = noteStack[noteStack.length - 1];
 const topNote = topEntry
-  ? (notes.find((n) => n.slug === topEntry.slug) ??
+  ? (searchableNotes.find((n) => n.slug === topEntry.slug) ??
+    notes.find((n) => n.slug === topEntry.slug) ??
     (extraNote && extraNote.slug === topEntry.slug
-      ? {
-          ...extraNote,
-          body: bodies.get(extraNote.repoPath)?.body ?? extraNote.body,
-          bodyLoaded:
-            bodies.get(extraNote.repoPath)?.sha === extraNote.sha ||
-            extraNote.bodyLoaded,
-        }
+      ? (() => {
+          const stagedRaw = filesSync.stagedContentAt(extraNote.repoPath);
+          if (stagedRaw !== null) {
+            const live = liveNoteFromRaw(
+              extraNote.repoPath,
+              extraNote.sha ?? "",
+              stagedRaw,
+            );
+            return {
+              ...extraNote,
+              title: live.title || extraNote.title,
+              specialty: live.specialty || extraNote.specialty,
+              volatility: live.volatility || extraNote.volatility,
+              depth: live.depth || extraNote.depth,
+              status: live.status || extraNote.status,
+              reviewDue: live.reviewDue || extraNote.reviewDue,
+              evidenceLastChecked:
+                live.evidenceLastChecked ?? extraNote.evidenceLastChecked,
+              evidenceSources: live.evidenceSources.length
+                ? live.evidenceSources
+                : extraNote.evidenceSources,
+              aliases: live.aliases,
+              body: live.body,
+              bodyLoaded: true,
+              live: true,
+            };
+          }
+          return {
+            ...extraNote,
+            body: bodies.get(extraNote.repoPath)?.body ?? extraNote.body,
+            bodyLoaded:
+              bodies.get(extraNote.repoPath)?.sha === extraNote.sha ||
+              extraNote.bodyLoaded,
+          };
+        })()
       : undefined))
   : undefined;
 
@@ -382,7 +414,7 @@ const insertCopilotText = useCallback(
   [topNote, filesSync],
 );
 const pendingDrafts = usePendingDrafts(
-  `${pendingTrayOpen ? "tray" : "closed"}-${editorNote ? "editor" : "no-editor"}-${stagedEdit ? "staged" : "no-staged"}`,
+  `${pendingTrayOpen ? "tray" : "closed"}-${editorNote ? "editor" : "no-editor"}`,
 );
 const queuedMerge = reviewSync.mergeNeeded;
 const pendingModel = useMemo(
@@ -650,13 +682,13 @@ const wordCount = topNote
   const shell: ShellState = {
     panels, scroll, vault, inbox, filesSync, reviewSync, review, basket,
     copilot, stateQuery, state, mode, lastMainMode, topEntry, topNote,
-    canGoBack, reviewComplete, notes, visibleNotes, notice, setNotice, pendingCount,
+    canGoBack, reviewComplete, notes, visibleNotes, searchableNotes, notice, setNotice, pendingCount,
     pendingModel, pendingDrafts, pendingUpdatePaths, queueEntries, batches,
     batchIdx, setBatchIdx, notesVisited, foldersVisited, evidenceVisited,
     studyVisited, inboxVisited,
     notesSegment, chooseNotesSegment, setNotesSegment, revealPath,
     setRevealPath, filesIntent, setFilesIntent, setExtraNote, captureSource,
-    setCaptureSource, stagedEdit, setStagedEdit, editorNote, setEditorNote,
+    setCaptureSource, editorNote, setEditorNote,
     mergeSheetOpen, setMergeSheetOpen, quickAddMenu, setQuickAddMenu,
     statusSheetOpen, setStatusSheetOpen, pendingTrayOpen, setPendingTrayOpen,
     basketSheetOpen, setBasketSheetOpen, quickAdd, setQuickAdd, evidenceFor,

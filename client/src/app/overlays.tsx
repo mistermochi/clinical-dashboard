@@ -8,14 +8,15 @@ import { folderPaths } from "../features/files/ops";
 import { frontmatterOverridesFor } from "../features/editor/merge";
 import { draftTitle } from "../features/pending/pending";
 import { PendingTray } from "../features/pending/pending-tray";
-import { IconFolder, IconGear, IconRefresh } from "../ui/icons";
+import { BookPlus, HelpCircle, RefreshCw, Settings } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
 import { Sheet } from "../ui/primitives";
 import {
-  BasketPanel, CaptureForm, CaptureSheet, MergeReview, StagedNoteEditor,
+  BasketPanel, CaptureForm, CaptureSheet, MergeReview,
 } from "./lazy-screens";
 
 export function ShellOverlays({ shell }: { shell: ShellState }) {
-  const { quickAddMenu, setQuickAddMenu, statusSheetOpen, setStatusSheetOpen, pendingTrayOpen, setPendingTrayOpen, basketSheetOpen, setBasketSheetOpen, captureSource, setCaptureSource, stagedEdit, setStagedEdit, mergeSheetOpen, setMergeSheetOpen, quickAdd, setQuickAdd, setFilesIntent, goMode, goNotes, vault, inbox, filesSync, reviewSync, basket, pendingDrafts, pendingModel, pendingCount, state, stateQuery, refreshing, notes, visibleNotes, submitCapture, appendCapture, setNotice, handlePendingAction, handlePendingDiscard, openDraftFromTray } = shell;
+  const { quickAddMenu, setQuickAddMenu, statusSheetOpen, setStatusSheetOpen, pendingTrayOpen, setPendingTrayOpen, basketSheetOpen, setBasketSheetOpen, captureSource, setCaptureSource, mergeSheetOpen, setMergeSheetOpen, quickAdd, setQuickAdd, goMode, vault, inbox, filesSync, reviewSync, basket, pendingDrafts, pendingModel, pendingCount, state, stateQuery, refreshing, notes, visibleNotes, submitCapture, appendCapture, setNotice, handlePendingAction, handlePendingDiscard, openDraftFromTray } = shell;
   const { connected, ghStatus, connection, bodies, vaultFiles, ensureBody, refreshLive } = vault;
   const { inboxIssues, inboxSyncError, refreshInbox, syncQueuedCaptures } = inbox;
   const queuedMerge = reviewSync.mergeNeeded;
@@ -34,11 +35,15 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
                     setCaptureSource({ fixedNote: null, input: "", titleHint: "" });
                   }}
                 >
-                  <span className="quick-add-option-title">Source to note</span>
+                  <span className="quick-add-option-title">
+                    <BookPlus className="size-4 text-muted-foreground" aria-hidden="true" />
+                    Source to note
+                  </span>
                   <span className="quick-add-option-sub">
                     Paste a link, DOI, PMID, or quote into a note's References
                   </span>
                 </button>
+                <Separator className="my-1" />
                 <button
                   type="button"
                   className="quick-add-option"
@@ -47,23 +52,12 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
                     setQuickAdd(true);
                   }}
                 >
-                  <span className="quick-add-option-title">Uncertainty</span>
+                  <span className="quick-add-option-title">
+                    <HelpCircle className="size-4 text-muted-foreground" aria-hidden="true" />
+                    Uncertainty
+                  </span>
                   <span className="quick-add-option-sub">
                     Log a question for the Inbox
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="quick-add-option"
-                  onClick={() => {
-                    setQuickAddMenu(false);
-                    setFilesIntent("new-note");
-                    goNotes("folders");
-                  }}
-                >
-                  <span className="quick-add-option-title">New note</span>
-                  <span className="quick-add-option-sub">
-                    Create a note in Notes, staged for one PR
                   </span>
                 </button>
               </div>
@@ -85,6 +79,7 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
                   ? ` · ${pendingCount} pending`
                   : " · nothing pending"}
               </p>
+              <Separator className="my-2" />
               <div className="quick-add-menu">
                 <button
                   type="button"
@@ -100,7 +95,8 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
                   }}
                 >
                   <span className="quick-add-option-title">
-                    {IconRefresh} Refresh vault
+                    <RefreshCw className="size-4 text-muted-foreground" aria-hidden="true" />
+                    Refresh vault
                   </span>
                   <span className="quick-add-option-sub">
                     {connected
@@ -113,29 +109,12 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
                   className="quick-add-option"
                   onClick={() => {
                     setStatusSheetOpen(false);
-                    setPendingTrayOpen(true);
-                  }}
-                >
-                  <span className="quick-add-option-title">
-                    {IconFolder} Pending changes
-                    {pendingCount > 0 ? ` (${pendingCount})` : ""}
-                  </span>
-                  <span className="quick-add-option-sub">
-                    {pendingCount > 0
-                      ? "Staged files, drafts, basket and queued actions in one tray"
-                      : "Nothing waiting on you"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="quick-add-option"
-                  onClick={() => {
-                    setStatusSheetOpen(false);
                     goMode("github");
                   }}
                 >
                   <span className="quick-add-option-title">
-                    {IconGear} GitHub settings
+                    <Settings className="size-4 text-muted-foreground" aria-hidden="true" />
+                    GitHub settings
                   </span>
                   <span className="quick-add-option-sub">
                     {connected
@@ -248,19 +227,6 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
               />
               </Suspense>
             </Sheet>
-          )}
-          {stagedEdit && (
-            <Suspense fallback={null}>
-            <StagedNoteEditor
-              path={stagedEdit.path}
-              initialContent={stagedEdit.content}
-              notes={notes}
-              onSave={(content) =>
-                filesSync.saveStagedContent(stagedEdit.path, content)
-              }
-              onClose={() => setStagedEdit(null)}
-            />
-            </Suspense>
           )}
           {mergeSheetOpen && queuedMerge && (
             <Sheet

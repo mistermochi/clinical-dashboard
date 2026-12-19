@@ -180,10 +180,8 @@ export function NoteDetails({
   copilotContent,
   basketCount,
   basketContent,
-  pendingCount,
   onOpenNote,
   onOutline,
-  onOpenPending,
 }: {
   note: DisplayNote | null;
   allNotes: DisplayNote[];
@@ -198,10 +196,8 @@ export function NoteDetails({
   copilotContent: ReactNode;
   basketCount: number;
   basketContent: ReactNode;
-  pendingCount: number;
   onOpenNote: (slug: string) => void;
   onOutline: (heading: string) => void;
-  onOpenPending: () => void;
 }) {
   const properties = useMemo(
     () => (note ? propertyRows(note, raw) : []),
@@ -363,12 +359,6 @@ export function NoteDetails({
       >
         {basketContent}
       </Section>
-      <div className="details-foot">
-        <button type="button" className="side-row" onClick={onOpenPending}>
-          <span>Pending changes</span>
-          <span>{pendingCount}</span>
-        </button>
-      </div>
     </div>
   );
 }

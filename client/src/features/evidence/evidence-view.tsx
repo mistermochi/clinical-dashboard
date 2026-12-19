@@ -5,15 +5,13 @@
  * on phone and the left rail on desktop Evidence tab. Presentation
  * only: search state and engine are use-evidence-search, unchanged. */
 import "./evidence.css";
-import { storageSet } from "../../storage";
 import { dueLabel } from "../../app/helpers";
 import { ageLabel } from "../../app/types";
 import { type EvidenceSort, type EvidenceTypeFilter, TIER_LABEL, buildEuropePmcQuery, buildPubmedQuery, guidelineSitesQuery, humanLaneLinks, windowMonthsFor } from "../../evidence";
 import { slugify } from "../../github";
 import { IconChev, IconExt, IconLink, IconSearch } from "../../ui/icons";
-import { Button, Chip, Sheet, TextArea, TextField } from "../../ui/primitives";
-import { SettingsFields } from "../../ui/settings-fields";
-import { BasketBar, EVIDENCE_EMAIL_KEY, TYPE_FILTERS, WINDOWS } from "./basket";
+import { Button, Chip, Sheet, TextArea } from "../../ui/primitives";
+import { BasketBar, TYPE_FILTERS, WINDOWS } from "./basket";
 import { type EvidenceSearchProps, useEvidenceSearch } from "./use-evidence-search";
 import { REGION_FILTERS, type RegionFilter } from "./region";
 import { EvidenceItem } from "./evidence-item";
@@ -495,29 +493,6 @@ export function EvidenceView(
             : ` · query: ${guidelineSitesQuery(s.groups) || "(none)"} · domain-restricted to HK/Global/UK/US/AUS/EU guideline sites`}
           {" "}· search terms go to Tavily; no AI answer requested.
         </p>
-        <SettingsFields
-          tavilyKey={s.tavilyKey}
-          onTavilyKey={s.setTavilyKey}
-          openAlexKey={s.openAlexKey}
-          onOpenAlexKey={s.setOpenAlexKey}
-        />
-        <label className="evidence-email">
-          Email for PubMed (optional)
-          <TextField
-            type="email"
-            value={s.email}
-            autoComplete="email"
-            placeholder="you@example.com"
-            onChange={(e) => {
-              s.setEmail(e.target.value);
-              try {
-                storageSet(EVIDENCE_EMAIL_KEY, e.target.value);
-              } catch {
-                // Device storage unavailable; email stays for this session.
-              }
-            }}
-          />
-        </label>
       </details>
 
       <div className="refine-foot">

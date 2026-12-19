@@ -9,7 +9,6 @@
 import {
   IconArrow,
   IconCheck,
-  IconComment,
   IconEdit,
   IconFolder,
   IconHelp,
@@ -77,7 +76,6 @@ export function NoteSidebarOps({
   onUncertain,
   onSecondary,
   onSource,
-  onCaptureQuote,
   onNeedsUpdate,
   onSkip,
   onReveal,
@@ -98,7 +96,6 @@ export function NoteSidebarOps({
   /** Edit in Study, Done otherwise. */
   onSecondary: () => void;
   onSource: () => void;
-  onCaptureQuote: () => void;
   onNeedsUpdate: () => void;
   onSkip: () => void;
   onReveal: () => void;
@@ -120,7 +117,7 @@ export function NoteSidebarOps({
             {ghBusy ? "Working…" : "Done"}
           </ConfirmButton>
         ) : (
-          <Button variant="primary" type="button" disabled={busy} onClick={onPrimary} onPointerEnter={() => preloadEditorChunk()} onFocus={() => preloadEditorChunk()}>
+          <Button variant="primary" type="button" className="note-edit-action" disabled={busy} onClick={onPrimary} onPointerEnter={() => preloadEditorChunk()} onFocus={() => preloadEditorChunk()}>
             {IconEdit}Edit
           </Button>
         )}
@@ -152,15 +149,18 @@ export function NoteSidebarOps({
         </div>
       )}
 
+      <p className="side-label note-ops-label">Review</p>
       <div className="note-ops-list">
         {study ? (
-          <OpRow
-            icon={IconEdit}
-            title="Edit"
-            sub="Edit with outcome, references and practice change"
-            disabled={busy}
-            onClick={onSecondary}
-          />
+          <div className="note-edit-action">
+            <OpRow
+              icon={IconEdit}
+              title="Edit"
+              sub="Edit with outcome, references and practice change"
+              disabled={busy}
+              onClick={onSecondary}
+            />
+          </div>
         ) : (
           <OpRow
             icon={IconCheck}
@@ -173,18 +173,6 @@ export function NoteSidebarOps({
             resetKey={noteSlug}
           />
         )}
-        <OpRow
-          icon={IconLink}
-          title="Source to note"
-          sub="Paste a link, DOI, PMID, or quote into References"
-          onClick={onSource}
-        />
-        <OpRow
-          icon={IconComment}
-          title="Capture quote"
-          sub="Selected text, or paste a quote, into References"
-          onClick={onCaptureQuote}
-        />
         <OpRow
           icon={IconRefresh}
           title="Needs update"
@@ -204,6 +192,16 @@ export function NoteSidebarOps({
             onClick={onSkip}
           />
         )}
+      </div>
+
+      <p className="side-label note-ops-label">Utilities</p>
+      <div className="note-ops-list">
+        <OpRow
+          icon={IconLink}
+          title="Capture source"
+          sub="Paste a link, DOI, PMID, or selected quote into References"
+          onClick={onSource}
+        />
         <OpRow
           icon={IconFolder}
           title="Reveal in Notes"

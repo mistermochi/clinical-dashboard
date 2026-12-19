@@ -83,12 +83,12 @@ export function EvidenceInbox() {
         await ingestFile(await fetchPdfFromUrl(item.url), {
           inboxId: item.id, sourceUrl: item.url, title: item.title,
         });
-        setNotice(`Ingested “${item.title}” — extract it under Documents below.`);
+        setNotice(`Ingested “${item.title}” — extract it in the Documents tab.`);
         await load();
       } catch (e) {
         setItemErrors((prev) => ({
           ...prev,
-          [item.id]: `${errorText(e, "Ingestion failed.")} You can also upload the PDF under Documents below.`,
+          [item.id]: `${errorText(e, "Ingestion failed.")} You can also upload the PDF in the Documents tab.`,
         }));
       } finally { setIngestingId(null); }
     });
@@ -140,17 +140,15 @@ export function EvidenceInbox() {
           </Button>
         ) : (
           <>
-            <ConfirmButton
+            <Button
               variant="quiet"
               type="button"
               disabled={decidingId !== null}
-              confirmLabel="Accept — then Ingest PDF? Tap again"
-              confirmAriaLabel={`Confirm accept guideline: ${i.title}`}
               aria-label={`Accept guideline: ${i.title}`}
-              onConfirm={() => void decide(i.id, "accepted")}
+              onClick={() => void decide(i.id, "accepted")}
             >
               {decidingId === i.id ? "Accepting…" : "Accept"}
-            </ConfirmButton>
+            </Button>
             <ConfirmButton
               variant="quiet"
               danger

@@ -106,10 +106,6 @@ export interface CaptureSource {
   input: string;
   titleHint: string;
 }
-export interface StagedEdit {
-  path: string;
-  content: string;
-}
 /** The one editor, with whether it carries review context. */
 export interface EditorNoteState {
   note: DisplayNote;

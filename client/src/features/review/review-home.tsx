@@ -2,14 +2,14 @@
  *   This week (default) — calm: the week's few notes, one plain reason
  *   each, one Start button, one quiet Queue entry. No scores, counts,
  *   filters or settings are ambient here.
- *   Queue — calm by default (audit P1-14): lens chips + rows only.
- *   Week size/refresh, scope, search/filters and scoring live behind
- *   Filter. Rows show title + one reason, with Why and Pin/Snooze
- *   inline in the row foot; score/badges/Evidence/Edit in Why. */
+ *   Queue — calm by default: lens chips + rows only. Filter covers
+ *   search/specialty/type; Settings covers vault status, week target,
+ *   scoring and legacy pilot batches. Rows keep Why, Evidence, Edit,
+ *   Pin and a compact Snooze picker inline. */
 import "./review.css";
 import { dueLabel, instantLabel } from "../../app/helpers";
 import { type DisplayNote, typeLabel } from "../../app/types";
-import { Ic, IconArrow, IconCheck, IconChev, IconClock, IconFlag, IconHelp } from "../../ui/icons";
+import { Ic, IconArrow, IconCheck, IconChev, IconFlag, IconHelp } from "../../ui/icons";
 import { Badge, Button, Chip, ConfirmButton, ListRow, Select, TextField } from "../../ui/primitives";
 import { Study } from "../study/study";
 import { type StudyBatch } from "../study/batches";
@@ -118,9 +118,9 @@ export function ReviewHome({
   const [typeFilter, setTypeFilter] = useState("all");
   const [specialtyFilter, setSpecialtyFilter] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(30);
   const [whyFor, setWhyFor] = useState<string | null>(null);
-  const [snoozeFor, setSnoozeFor] = useState<string | null>(null);
 
   const entryByPath = useMemo(
     () => new Map(entries.map((e) => [e.note.repoPath, e])),
@@ -175,16 +175,15 @@ export function ReviewHome({
     ? entryByPath.get(nextWeek.path)?.note
     : undefined;
 
-  /** Pin/Snooze inline in the row foot (audit P1-14) — not only
-   *  inside Why. Evidence/Edit stay in the Why disclosure. */
+  /** Inline Pin + compact Snooze picker on each queue row. */
   const pinSnooze = (entry: QueueEntry) => {
     const note = entry.note;
     const inWeek = week.some((i) => i.path === note.repoPath);
     const snoozed = review.snoozedPaths.has(note.repoPath);
     return (
-      <>
+      <span className="review-row-right">
         {snoozed ? (
-          <Chip small type="button" className="review-row-pin" onClick={() => review.unsnooze(note.repoPath)}>
+          <Chip small type="button" onClick={() => review.unsnooze(note.repoPath)}>
             Unsnooze
           </Chip>
         ) : (
@@ -192,59 +191,34 @@ export function ReviewHome({
             <Chip
               small
               type="button"
-              className="review-row-pin"
               aria-pressed={inWeek}
               onClick={() =>
                 inWeek ? review.removeFromWeek(note.repoPath) : review.pinToWeek(note)
               }
             >
-              {inWeek ? "In this week" : "Pin to week"}
+              {inWeek ? "Pinned" : "Pin"}
             </Chip>
-            <Chip
-              small
-              type="button"
-              aria-expanded={snoozeFor === note.repoPath}
-              onClick={() =>
-                setSnoozeFor(snoozeFor === note.repoPath ? null : note.repoPath)
-              }
+            <Select
+              className="review-snooze-select"
+              aria-label={`Snooze ${note.title}`}
+              value=""
+              onChange={(e) => {
+                const weeks = Number(e.target.value);
+                if (weeks > 0) review.snooze(note, weeks);
+              }}
             >
-              {IconClock} Snooze
-            </Chip>
+              <option value="">Snooze…</option>
+              <option value="2">2 weeks</option>
+              <option value="4">4 weeks</option>
+              <option value="12">12 weeks</option>
+            </Select>
           </>
         )}
-        {snoozeFor === note.repoPath && !snoozed && (
-          <span className="review-snooze-options" role="group" aria-label={`Snooze ${note.title}`}>
-            {[2, 4, 12].map((weeks) => (
-              <Chip
-                key={weeks}
-                small
-                type="button"
-                onClick={() => {
-                  review.snooze(note, weeks);
-                  setSnoozeFor(null);
-                }}
-              >
-                {weeks} weeks
-              </Chip>
-            ))}
-          </span>
-        )}
-      </>
+      </span>
     );
   };
 
-  const rowActions = (entry: QueueEntry) => (
-    <div className="review-row-actions">
-      <Chip small type="button" onClick={() => onEvidence(entry.note)}>
-        Evidence
-      </Chip>
-      <Chip small type="button" onClick={() => onEdit(entry.note)}>
-        Edit
-      </Chip>
-    </div>
-  );
-
-  /** Score, badges, Evidence/Edit — inside the Why disclosure. */
+  /** Score & badges — strictly why the note is queued. */
   const whyPanel = (entry: QueueEntry) => (
     <div className="review-why">
       {entry.badges.length > 0 && (
@@ -271,7 +245,6 @@ export function ReviewHome({
         Score {entry.score} · Stale {entry.stale} · Stub {entry.stub} · Weak{" "}
         {entry.weak} · Volatility {entry.volatilityPoints}
       </span>
-      {rowActions(entry)}
     </div>
   );
 
@@ -380,114 +353,162 @@ export function ReviewHome({
     <section aria-label="Review queue">
       <div className="review-week-head">
         <h2 className="review-h">Queue</h2>
-        <Chip
-          small
-          type="button"
-          className="review-filter-entry"
-          aria-pressed={filtersActive}
-          aria-expanded={filtersOpen}
-          onClick={() => setFiltersOpen((o) => !o)}
-        >
-          Filter{filtersActive ? " · on" : ""}
-        </Chip>
-        <Button
-          variant="text"
-          quiet
-          type="button"
-          onClick={() => setView("week")}
-        >
-          This week
-        </Button>
+        <div className="review-head-controls">
+          <Chip
+            small
+            type="button"
+            aria-pressed={filtersActive}
+            aria-expanded={filtersOpen}
+            onClick={() =>
+              setFiltersOpen((open) => {
+                if (!open) setSettingsOpen(false);
+                return !open;
+              })
+            }
+          >
+            Filter{filtersActive ? " · on" : ""}
+          </Chip>
+          <Chip
+            small
+            type="button"
+            aria-pressed={settingsOpen}
+            aria-expanded={settingsOpen}
+            onClick={() =>
+              setSettingsOpen((open) => {
+                if (!open) setFiltersOpen(false);
+                return !open;
+              })
+            }
+          >
+            Settings
+          </Chip>
+          <Button
+            variant="text"
+            quiet
+            type="button"
+            onClick={() => setView("week")}
+          >
+            This week
+          </Button>
+        </div>
       </div>
 
-      {filtersOpen && (
-      <>
-      <p className="review-scope" role="status">
-        {vaultTotal > 0 ? (
-          <>
-            {connected ? "" : "Cached index · "}
-            {vaultTotal} notes · {indexedCount} indexed
-            {indexing ? " · indexing…" : ""}
-            {!connected && liveLoadedAt
-              ? ` · saved ${instantLabel(liveLoadedAt.toISOString())}`
-              : ""}
-          </>
-        ) : (
-          <>
-            Saved pilot notes only ·{" "}
-            <Button variant="text" type="button" onClick={goGithub}>
-              Connect GitHub for the whole vault
-            </Button>
-          </>
-        )}
-        {pendingUpdates > 0 && (
-          <>
-            {" · "}
-            {pendingUpdates} update{pendingUpdates === 1 ? "" : "s"} queued
-            {connected && (
-              <Button variant="text" type="button" onClick={onSyncUpdates}>
-                Sync now
-              </Button>
-            )}
-          </>
-        )}
-      </p>
-      {updateSyncError && (
-        <p className="evidence-error" role="alert">{updateSyncError}</p>
-      )}
-
-      <div className="review-week-settings">
-        <span className="review-target" role="group" aria-label="Notes per week">
-          <Chip
-            small
-            type="button"
-            aria-label="Fewer notes per week"
-            disabled={review.state.weeklyTarget <= 1}
-            onClick={() =>
-              review.setWeeklyTarget(review.state.weeklyTarget - 1, entries)
-            }
-          >
-            −
-          </Chip>
-          <span aria-label={`${review.state.weeklyTarget} notes per week`}>
-            {review.state.weeklyTarget} per week
-          </span>
-          <Chip
-            small
-            type="button"
-            aria-label="More notes per week"
-            disabled={review.state.weeklyTarget >= 10}
-            onClick={() =>
-              review.setWeeklyTarget(review.state.weeklyTarget + 1, entries)
-            }
-          >
-            +
-          </Chip>
-        </span>
-        {week.length > 0 &&
-          (nextWeekNote ? (
-            /* Replaces this week's set with no undo (audit P1-10). */
-            <ConfirmButton
-              variant="text"
-              danger
-              type="button"
-              confirmLabel="Refresh set? Replaces this week — tap again"
-              onConfirm={() => review.refreshWeekSet(entries)}
-            >
-              Refresh set
-            </ConfirmButton>
+      {settingsOpen && (
+      <div className="review-settings-panel" aria-label="Review settings">
+        <p className="review-scope" role="status">
+          {vaultTotal > 0 ? (
+            <>
+              {connected ? "" : "Cached index · "}
+              {vaultTotal} notes · {indexedCount} indexed
+              {indexing ? " · indexing…" : ""}
+              {!connected && liveLoadedAt
+                ? ` · saved ${instantLabel(liveLoadedAt.toISOString())}`
+                : ""}
+            </>
           ) : (
-            <Button
-              variant="text"
-              quiet
+            <>
+              Saved pilot notes only ·{" "}
+              <Button variant="text" type="button" onClick={goGithub}>
+                Connect GitHub for the whole vault
+              </Button>
+            </>
+          )}
+          {pendingUpdates > 0 && (
+            <>
+              {" · "}
+              {pendingUpdates} update{pendingUpdates === 1 ? "" : "s"} queued
+              {connected && (
+                <Button variant="text" type="button" onClick={onSyncUpdates}>
+                  Sync now
+                </Button>
+              )}
+            </>
+          )}
+        </p>
+        {updateSyncError && (
+          <p className="evidence-error" role="alert">{updateSyncError}</p>
+        )}
+
+        <div className="review-week-settings">
+          <span className="review-target" role="group" aria-label="Notes per week">
+            <Chip
+              small
               type="button"
-              onClick={() => review.refreshWeekSet(entries)}
+              aria-label="Fewer notes per week"
+              disabled={review.state.weeklyTarget <= 1}
+              onClick={() =>
+                review.setWeeklyTarget(review.state.weeklyTarget - 1, entries)
+              }
             >
-              {`Pin next ${review.state.weeklyTarget}`}
-            </Button>
-          ))}
+              −
+            </Chip>
+            <span aria-label={`${review.state.weeklyTarget} notes per week`}>
+              {review.state.weeklyTarget} per week
+            </span>
+            <Chip
+              small
+              type="button"
+              aria-label="More notes per week"
+              disabled={review.state.weeklyTarget >= 10}
+              onClick={() =>
+                review.setWeeklyTarget(review.state.weeklyTarget + 1, entries)
+              }
+            >
+              +
+            </Chip>
+          </span>
+          {week.length > 0 &&
+            (nextWeekNote ? (
+              /* Replaces this week's set with no undo (audit P1-10). */
+              <ConfirmButton
+                variant="text"
+                danger
+                type="button"
+                confirmLabel="Refresh set? Replaces this week — tap again"
+                onConfirm={() => review.refreshWeekSet(entries)}
+              >
+                Refresh set
+              </ConfirmButton>
+            ) : (
+              <Button
+                variant="text"
+                quiet
+                type="button"
+                onClick={() => review.refreshWeekSet(entries)}
+              >
+                {`Pin next ${review.state.weeklyTarget}`}
+              </Button>
+            ))}
+        </div>
+
+        <details className="review-scoring">
+          <summary>Scoring</summary>
+          <p>
+            Score = Stale (0–40: never checked 22, old check 6–18, review due
+            passed/near 4–18, no review date 6) + Stub (0–25: short body,
+            depth stub, missing standard sections) + Weak (0–25: uncertainties,
+            to-review/to-verify, search misses, possible-update flag) +
+            Volatility (high 10, medium 4, low 0). Badges show every reason;
+            notes not yet indexed score only on known signals.
+          </p>
+        </details>
+
+        {batches.length > 0 && (
+          <details className="review-pilot">
+            <summary>Endo pilot batches</summary>
+            <Study
+              batches={batches}
+              batchIdx={batchIdx}
+              onBatchIdx={onBatchIdx}
+              onOpenNote={(slug) => {
+                const note = entries.find((e) => e.note.slug === slug)?.note;
+                if (note) onOpenNote(note);
+              }}
+              goNotes={goNotes}
+            />
+          </details>
+        )}
       </div>
-      </>
       )}
 
       <div className="chip-row" role="group" aria-label="Queue lens">
@@ -560,20 +581,6 @@ export function ReviewHome({
         </>
       )}
 
-      {filtersOpen && (
-      <details className="review-scoring">
-        <summary>Scoring</summary>
-        <p>
-          Score = Stale (0–40: never checked 22, old check 6–18, review due
-          passed/near 4–18, no review date 6) + Stub (0–25: short body,
-          depth stub, missing standard sections) + Weak (0–25: uncertainties,
-          to-review/to-verify, search misses, possible-update flag) +
-          Volatility (high 10, medium 4, low 0). Badges show every reason;
-          notes not yet indexed score only on known signals.
-        </p>
-      </details>
-      )}
-
       {visible.length === 0 ? (
         <p className="no-result">
           {lens === "snoozed"
@@ -609,16 +616,36 @@ export function ReviewHome({
                   </span>
                 </ListRow>
                 <div className="review-row-foot">
-                  <Button
-                    variant="text"
-                    quiet
-                    type="button"
-                    aria-expanded={whyOpen}
-                    aria-label={`Why ${note.title} is queued`}
-                    onClick={() => setWhyFor(whyOpen ? null : note.repoPath)}
-                  >
-                    Why
-                  </Button>
+                  <span className="review-row-left">
+                    <Button
+                      variant="text"
+                      quiet
+                      type="button"
+                      aria-expanded={whyOpen}
+                      aria-label={`Why ${note.title} is queued`}
+                      onClick={() => setWhyFor(whyOpen ? null : note.repoPath)}
+                    >
+                      Why
+                    </Button>
+                    <Button
+                      variant="text"
+                      quiet
+                      type="button"
+                      aria-label={`Evidence for ${note.title}`}
+                      onClick={() => onEvidence(note)}
+                    >
+                      Evidence
+                    </Button>
+                    <Button
+                      variant="text"
+                      quiet
+                      type="button"
+                      aria-label={`Edit ${note.title}`}
+                      onClick={() => onEdit(note)}
+                    >
+                      Edit
+                    </Button>
+                  </span>
                   {pinSnooze(entry)}
                 </div>
                 {whyOpen && whyPanel(entry)}
@@ -637,20 +664,6 @@ export function ReviewHome({
           Show more ({visible.length - visibleCount} remaining)
         </Button>
       )}
-
-      <details className="review-pilot">
-        <summary>Endo pilot batches</summary>
-        <Study
-          batches={batches}
-          batchIdx={batchIdx}
-          onBatchIdx={onBatchIdx}
-          onOpenNote={(slug) => {
-            const note = entries.find((e) => e.note.slug === slug)?.note;
-            if (note) onOpenNote(note);
-          }}
-          goNotes={goNotes}
-        />
-      </details>
     </section>
   );
 }

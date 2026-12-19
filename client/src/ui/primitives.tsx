@@ -1,22 +1,40 @@
 import {
+  Children,
+  Fragment,
+  isValidElement,
   useEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type ComponentPropsWithRef,
   type HTMLAttributes,
+  type ReactElement,
   type ReactNode,
   type RefObject,
 } from "react";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectRoot,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  ShadcnSheet,
+  ShadcnSheetContent,
+  ShadcnSheetDescription,
+  ShadcnSheetTitle,
+} from "@/components/ui/sheet";
 
 /**
- * Shared UI primitives (Pass 1). Each primitive owns its appearance via the
- * `ui-*` classes in theme.css, a 44px minimum touch target, and its aria
- * pattern; screens pass behaviour and layout classes only.
- *
- * Legacy class names (`act`, `chip`, `text-btn`, …) are still accepted in
- * `className` and mapped to the matching variant, so existing screens could
- * adopt the primitives mechanically without behaviour changes. New code
- * should pass `variant` / `small` explicitly.
+ * Shared UI primitives backed by shadcn/ui (Radix UI + Tailwind v4).
+ * Screens keep using the concise primitive API (`Button`, `Select`,
+ * `Sheet`, `Badge`, `TextField`, `TextArea`, `IconButton`, …) while
+ * every dropdown, drawer, dialog, focus trap, and menu shares one
+ * cohesive, accessible shadcn foundation.
  */
 
 function cx(...parts: (string | undefined | false)[]): string {
@@ -58,12 +76,15 @@ export function Button({
   return (
     <button
       type={type}
-      className={cx(
-        "ui-btn",
-        `ui-btn--${resolved}`,
-        (quiet ?? hasClass(className, "quiet")) && "ui-btn--text-quiet",
-        (skip ?? hasClass(className, "act-skip")) && "ui-btn--skip",
-        extraClasses(className, ["act", "act-done", "act-skip", "text-btn", "quiet"]),
+      data-slot="button"
+      className={cn(
+        cx(
+          "ui-btn",
+          `ui-btn--${resolved}`,
+          (quiet ?? hasClass(className, "quiet")) && "ui-btn--text-quiet",
+          (skip ?? hasClass(className, "act-skip")) && "ui-btn--skip",
+          extraClasses(className, ["act", "act-done", "act-skip", "text-btn", "quiet"]),
+        ),
       )}
       {...props}
     />
@@ -71,13 +92,9 @@ export function Button({
 }
 
 /**
- * Two-tap confirm (UX audit P1-10), extracted from the Pending
- * tray's pattern so every destructive / hard-to-undo one-tap
- * action shares it: first tap arms (label swaps to the
- * consequence + "Tap again"), second tap runs. Arming expires
- * after 4s, on blur, when disabled, and when `resetKey` changes
- * (e.g. a different note), so a stale armed button can never fire
- * on the wrong target.
+ * Two-tap confirm (UX audit P1-10): first tap arms (label swaps to
+ * consequence + "Tap again"), second tap runs. Arming expires after 4s,
+ * on blur, when disabled, or when `resetKey` changes.
  */
 export function useTwoTapConfirm(resetKey?: unknown) {
   const [armed, setArmed] = useState(false);
@@ -115,12 +132,9 @@ export function ConfirmButton({
   onBlur,
   ...props
 }: Omit<ComponentPropsWithRef<"button">, "onClick"> & {
-  /** Armed label: name the consequence, e.g. "Discard draft? Tap again". */
   confirmLabel: string;
   confirmAriaLabel?: string;
   onConfirm: () => void;
-  /** Danger styling from the first render, so Discard never looks
-   *  identical to the safe action beside it (Restore, Keep). */
   danger?: boolean;
   resetKey?: unknown;
   variant?: ButtonVariant;
@@ -170,10 +184,13 @@ export function Chip({
   return (
     <button
       type={type}
-      className={cx(
-        "ui-chip",
-        (small ?? hasClass(className, "chip-small")) && "ui-chip--small",
-        extraClasses(className, ["chip", "chip-small"]),
+      data-slot="chip"
+      className={cn(
+        cx(
+          "ui-chip",
+          (small ?? hasClass(className, "chip-small")) && "ui-chip--small",
+          extraClasses(className, ["chip", "chip-small"]),
+        ),
       )}
       {...props}
     />
@@ -188,7 +205,8 @@ export function IconButton({
   return (
     <button
       type={type}
-      className={cx("ui-icon-btn", extraClasses(className, ["icon-btn"]))}
+      data-slot="icon-button"
+      className={cn(cx("ui-icon-btn", extraClasses(className, ["icon-btn"])))}
       {...props}
     />
   );
@@ -202,11 +220,14 @@ export function Badge({
   const tag = hasClass(className, "kind-tag");
   return (
     <span
-      className={cx(
-        "ui-badge",
-        count && "ui-badge--count",
-        tag && "ui-badge--tag",
-        extraClasses(className, ["ev-badge", "kind-tag"]),
+      data-slot="badge"
+      className={cn(
+        cx(
+          "ui-badge",
+          count && "ui-badge--count",
+          tag && "ui-badge--tag",
+          extraClasses(className, ["ev-badge", "kind-tag"]),
+        ),
       )}
       {...props}
     />
@@ -217,21 +238,142 @@ export function TextField({
   className,
   ...props
 }: ComponentPropsWithRef<"input">) {
-  return <input className={cx("ui-field", className)} {...props} />;
+  return <input data-slot="input" className={cn("ui-field", className)} {...props} />;
 }
 
 export function TextArea({
   className,
   ...props
 }: ComponentPropsWithRef<"textarea">) {
-  return <textarea className={cx("ui-field", className)} {...props} />;
+  return <textarea data-slot="textarea" className={cn("ui-field", className)} {...props} />;
 }
 
+/* ---------- Select (backed by Radix / shadcn Select) ---------- */
+
+const EMPTY_SELECT_VALUE = "__sh_empty__";
+
+interface ParsedOption {
+  value: string;
+  label: ReactNode;
+  disabled?: boolean;
+}
+
+function collectOptions(children: ReactNode, out: ParsedOption[] = []): ParsedOption[] {
+  Children.forEach(children, (child) => {
+    if (!isValidElement(child)) return;
+    const el = child as ReactElement<{
+      value?: string | number;
+      disabled?: boolean;
+      children?: ReactNode;
+    }>;
+    if (el.type === Fragment) {
+      collectOptions(el.props.children, out);
+      return;
+    }
+    if (el.type === "optgroup") {
+      collectOptions(el.props.children, out);
+      return;
+    }
+    if (el.type === "option") {
+      const rawValue =
+        el.props.value !== undefined
+          ? String(el.props.value)
+          : typeof el.props.children === "string" || typeof el.props.children === "number"
+            ? String(el.props.children)
+            : "";
+      out.push({
+        value: rawValue,
+        label: el.props.children,
+        disabled: el.props.disabled,
+      });
+    }
+  });
+  return out;
+}
+
+function encodeValue(val: string): string {
+  return val === "" ? EMPTY_SELECT_VALUE : val;
+}
+
+function decodeValue(val: string): string {
+  return val === EMPTY_SELECT_VALUE ? "" : val;
+}
+
+/**
+ * Unified shadcn/ui dropdown backed by @radix-ui/react-select.
+ * Accepts standard `<option>` children and `onChange` events so every
+ * select in the app gets a cohesive floating menu, keyboard navigation,
+ * and checkmark selection without rewriting every caller.
+ */
 export function Select({
   className,
-  ...props
+  children,
+  value,
+  defaultValue,
+  onChange,
+  disabled,
+  id,
+  name,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
+  required,
 }: ComponentPropsWithRef<"select">) {
-  return <select className={cx("ui-field", className)} {...props} />;
+  const options = collectOptions(children);
+  const controlled = value !== undefined;
+  const encodedValue = controlled
+    ? encodeValue(Array.isArray(value) ? (value[0] ?? "") : String(value))
+    : undefined;
+  const encodedDefault =
+    !controlled && defaultValue !== undefined
+      ? encodeValue(Array.isArray(defaultValue) ? (defaultValue[0] ?? "") : String(defaultValue))
+      : undefined;
+
+  const emptyOpt = options.find((o) => o.value === "");
+
+  const handleValueChange = (nextEncoded: string) => {
+    if (!onChange) return;
+    const nextValue = decodeValue(nextEncoded);
+    const event = {
+      target: { value: nextValue, name: name ?? "" },
+      currentTarget: { value: nextValue, name: name ?? "" },
+    } as ChangeEvent<HTMLSelectElement>;
+    onChange(event);
+  };
+
+  return (
+    <SelectRoot
+      value={encodedValue}
+      defaultValue={encodedDefault}
+      onValueChange={handleValueChange}
+      disabled={disabled}
+      name={name}
+      required={required}
+    >
+      <SelectTrigger
+        id={id}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
+        className={cn(className)}
+      >
+        <SelectValue placeholder={emptyOpt?.label ?? "Select…"} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {options.map((opt, idx) => (
+            <SelectItem
+              key={`${opt.value}-${idx}`}
+              value={encodeValue(opt.value)}
+              disabled={opt.disabled}
+            >
+              {opt.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </SelectRoot>
+  );
 }
 
 export function Notice({
@@ -241,11 +383,14 @@ export function Notice({
 }: HTMLAttributes<HTMLDivElement> & { tone?: "error" }) {
   return (
     <div
-      className={cx(
-        "ui-notice",
-        (tone === "error" || hasClass(className, "notice-error")) &&
-          "ui-notice--error",
-        extraClasses(className, ["notice", "notice-error"]),
+      data-slot="notice"
+      className={cn(
+        cx(
+          "ui-notice",
+          (tone === "error" || hasClass(className, "notice-error")) &&
+            "ui-notice--error",
+          extraClasses(className, ["notice", "notice-error"]),
+        ),
       )}
       {...props}
     />
@@ -261,7 +406,8 @@ export function ListRow({
   return (
     <button
       type={type}
-      className={cx("ui-list-row", extraClasses(className, ["row-btn"]))}
+      data-slot="list-row"
+      className={cn(cx("ui-list-row", extraClasses(className, ["row-btn"])))}
       {...props}
     />
   );
@@ -274,7 +420,8 @@ export function SegmentedToggle({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cx("ui-segmented", extraClasses(className, ["view-toggle"]))}
+      data-slot="segmented-toggle"
+      className={cn(cx("ui-segmented", extraClasses(className, ["view-toggle"])))}
       {...props}
     />
   );
@@ -294,7 +441,8 @@ export function ProgressBar({
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return (
     <div
-      className={cx("ui-progress", className)}
+      data-slot="progress"
+      className={cn("ui-progress", className)}
       role="progressbar"
       aria-label={label}
       aria-valuemin={0}
@@ -306,15 +454,8 @@ export function ProgressBar({
   );
 }
 
-/**
- * Modal behaviour shared by every sheet/dialog (UX audit P0-3): the
- * primitive, not each consumer, owns focus trap, initial focus, focus
- * restore to the opener, body scroll-lock, background `inert`, Escape,
- * and the dirty-discard confirm. Sheets nest (Trash → Restore), so
- * open modals form a stack and only the topmost answers Escape/Tab —
- * closing a nested sheet never closes the one under it, and Escape in
- * a sheet never also closes the drawer behind it.
- */
+/* ---------- Modal trap (used by non-portal mobile sidebar drawers) ---------- */
+
 const modalStack: object[] = [];
 let scrollLocks = 0;
 let savedScroll: { html: string; body: string; pad: string } | null = null;
@@ -338,10 +479,6 @@ function unlockScroll() {
   savedScroll = null;
 }
 
-/** Inert every sibling subtree along the container's ancestor chain,
- * so AT/keyboard/pointer cannot reach behind the modal. Returns the
- * undo (restoring each element's prior inert state, which matters
- * when a nested sheet sits inside an already-inerted outer sheet). */
 function inertBackground(container: HTMLElement): () => void {
   const touched: { el: HTMLElement; was: boolean }[] = [];
   let node: HTMLElement | null = container;
@@ -383,7 +520,6 @@ export function useModalTrap({
   active?: boolean;
   containerRef: RefObject<HTMLElement | null>;
   onClose: () => void;
-  /** Unsaved edits inside: backdrop/Escape/Close ask before discarding. */
   dirty?: boolean;
   inert?: boolean;
   initialFocus?: boolean;
@@ -414,8 +550,6 @@ export function useModalTrap({
     confirmingRef.current = false;
     setConfirming(false);
     const back = beforeConfirmRef.current;
-    /* A backdrop tap blurs the field before the click lands, so the
-     * pre-confirm focus is often body: fall back to the first field. */
     if (back?.isConnected && back !== document.body) {
       back.focus();
       return;
@@ -486,32 +620,26 @@ export function useModalTrap({
       confirmingRef.current = false;
       unInert?.();
       unlockScroll();
-      /* Restore focus to the opener — unless the consumer already
-       * refocused somewhere deliberate in onClose (files rows do),
-       * or the opener unmounted with a menu that spawned this sheet. */
       const now = document.activeElement;
       const focusLeftSheet = !now || now === document.body || container.contains(now);
       if (restoreFocus && opener?.isConnected && focusLeftSheet) opener.focus();
     };
-    // Registration is mount/active only; onClose/dirty ride refs so a
-    // sheet turning dirty never reorders the stack.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
   return { confirming, requestClose, keepEditing };
 }
 
+/* ---------- Sheet / Drawer / Dialog (backed by Radix / shadcn Dialog) ---------- */
+
 /**
- * Overlay surface (redesign Phase 4 — no floating UI):
- * - panel (default): flat side panel on desktop/tablet, bottom panel
- *   on phone. Capture, pending, basket, refine, forms.
- * - menu: anchored flat menu for short option lists (+, status,
- *   note/evidence/files overflow).
- * - dialog: centred only for diff/conflict review.
- * All hairline-bordered, radius <=6px. Modal behaviour (trap,
- * restore, scroll-lock, inert, Escape, dirty guard) comes from
- * useModalTrap; pass `title` for the standard visible head row
- * (title + Close) instead of hand-rolling one per consumer.
+ * Unified overlay surface backed by shadcn/ui Sheet / Dialog (Radix UI):
+ * - panel (default): animated slide-over drawer on desktop/tablet,
+ *   bottom sheet on phone.
+ * - menu: crisp elevated action menu panel.
+ * - dialog: centered modal dialog (bottom sheet on phone).
+ * Preserves the dirty-discard confirmation guard across Escape, backdrop
+ * click, and the header close button.
  */
 export function Sheet({
   label,
@@ -524,63 +652,87 @@ export function Sheet({
   variant = "panel",
 }: {
   label: string;
-  /** Visible head-row title; omit only where children carry their own. */
   title?: string;
   onClose: () => void;
-  /** Unsaved edits: backdrop tap / Escape / Close confirm first. */
   dirty?: boolean;
   discardMessage?: string;
   children: ReactNode;
   className?: string;
   variant?: "panel" | "menu" | "dialog";
 }) {
-  const sheetRef = useRef<HTMLDivElement>(null);
+  const [confirming, setConfirming] = useState(false);
   const keepRef = useRef<HTMLButtonElement>(null);
-  const downOnBackdrop = useRef(false);
-  const { confirming, requestClose, keepEditing } = useModalTrap({
-    containerRef: sheetRef,
-    onClose,
-    dirty,
-  });
+  const wide = hasClass(className, "ui-sheet--wide");
+
+  const requestClose = () => {
+    if (dirty && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    onClose();
+  };
+
   useEffect(() => {
     if (confirming) keepRef.current?.focus();
   }, [confirming]);
+
   return (
-    <div
-      className={`ui-sheet-backdrop ui-sheet-backdrop--${variant}`}
-      role="presentation"
-      onPointerDown={(e) => {
-        downOnBackdrop.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        /* Only a tap that started on the backdrop closes — a text
-         * selection drag ending outside the sheet must not. */
-        if (e.target === e.currentTarget && downOnBackdrop.current) requestClose();
-        downOnBackdrop.current = false;
+    <ShadcnSheet
+      open
+      onOpenChange={(open) => {
+        if (!open) requestClose();
       }}
     >
-      <div
-        ref={sheetRef}
-        tabIndex={-1}
-        className={cx("ui-sheet pb-safe", `ui-sheet--${variant}`, className)}
-        role="dialog"
-        aria-modal="true"
+      <ShadcnSheetContent
+        variant={variant}
         aria-label={label}
-        onClick={(e) => e.stopPropagation()}
+        className={cn(
+          wide && variant === "panel" && "sh-drawer-panel--wide",
+          className,
+        )}
+        onEscapeKeyDown={(e) => {
+          if (confirming) {
+            e.preventDefault();
+            setConfirming(false);
+          } else if (dirty) {
+            e.preventDefault();
+            setConfirming(true);
+          }
+        }}
+        onPointerDownOutside={(e) => {
+          if (dirty && !confirming) {
+            e.preventDefault();
+            setConfirming(true);
+          }
+        }}
+        onInteractOutside={(e) => {
+          // Keep clicks on nested Radix popovers/selects inside this sheet from dismissing it.
+          const target = e.target as HTMLElement | null;
+          if (target?.closest('[data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="popover-content"]')) {
+            e.preventDefault();
+          }
+        }}
       >
-        {title && (
+        <ShadcnSheetDescription>{label}</ShadcnSheetDescription>
+        {title ? (
           <div className="ui-sheet-head">
-            <h2 className="ui-sheet-title">{title}</h2>
-            <Button variant="text" type="button" onClick={requestClose}>
-              Close
-            </Button>
+            <ShadcnSheetTitle>{title}</ShadcnSheetTitle>
+            <IconButton
+              type="button"
+              aria-label="Close"
+              onClick={requestClose}
+            >
+              <X className="size-4" />
+            </IconButton>
           </div>
+        ) : (
+          <ShadcnSheetTitle className="sr-only">{label}</ShadcnSheetTitle>
         )}
         {confirming && (
           <div className="ui-sheet-discard" role="alertdialog" aria-label={discardMessage}>
             <p>{discardMessage}</p>
             <div className="ui-sheet-discard-actions">
-              <Button ref={keepRef} variant="text" type="button" onClick={keepEditing}>
+              <Button ref={keepRef} variant="text" type="button" onClick={() => setConfirming(false)}>
                 Keep editing
               </Button>
               <Button
@@ -595,7 +747,7 @@ export function Sheet({
           </div>
         )}
         {children}
-      </div>
-    </div>
+      </ShadcnSheetContent>
+    </ShadcnSheet>
   );
 }

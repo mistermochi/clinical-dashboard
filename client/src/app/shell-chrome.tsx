@@ -178,40 +178,34 @@ export function ShellHeader({ shell }: { shell: ShellState }) {
                     Actions
                   </button>
                 )}
-                {/* Pending is a labelled pill, one tap into the tray
-                    (audit P1-8) — not a grey dot + number opening a
-                    status sheet first. With nothing pending the dot
-                    alone opens Status (refresh / connection). */}
-                {pendingCount > 0 ? (
+                {/* Keep Pending and Status independently reachable on
+                    phone: the Pending pill opens the tray directly,
+                    while the status dot always opens Status & refresh. */}
+                {pendingCount > 0 && (
                   <button
                     type="button"
                     className="pending-pill"
                     aria-label={`Pending changes, ${pendingCount}`}
                     onClick={() => setPendingTrayOpen(true)}
                   >
-                    <span
-                      className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`}
-                      aria-hidden="true"
-                    />
                     Pending
                     <span className="pending-pill-count" aria-hidden="true">
                       {pendingCount}
                     </span>
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="status-compact"
-                    aria-label={statusLabel}
-                    aria-expanded={statusSheetOpen}
-                    onClick={() => setStatusSheetOpen(true)}
-                  >
-                    <span
-                      className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`}
-                      aria-hidden="true"
-                    />
-                  </button>
                 )}
+                <button
+                  type="button"
+                  className="status-compact"
+                  aria-label={statusLabel}
+                  aria-expanded={statusSheetOpen}
+                  onClick={() => setStatusSheetOpen(true)}
+                >
+                  <span
+                    className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
               </>
             )}
             {!isPhone && (

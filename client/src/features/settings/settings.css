@@ -14,7 +14,7 @@
 }
 .gh-form .ui-field:focus { border-color: var(--text); }
 .gh-form .sync-actions { margin-top: 16px; }
-.gh-note { color: var(--dim); font-size: var(--fs-13-5); max-width: var(--reading-narrow); margin-top: 28px; }
+.gh-note { color: var(--dim); font-size: var(--fs-13-5); max-width: var(--reading-narrow); margin: 8px 0 16px; }
 .gh-diagnostic { margin-top: 22px; max-width: var(--reading-narrow); }
 .gh-diagnostic-title { font-weight: 600; font-size: var(--fs-15); margin: 0 0 8px; }
 .gh-diagnostic ul { margin: 0; padding-left: 20px; }
@@ -23,7 +23,8 @@
 .gh-diagnostic li.is-fail { color: var(--flag); }
 .gh-status { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: var(--dim); font-size: var(--fs-14); margin: 0 0 24px; }
 .sync-panel { padding-top: 6px; }
-.shortcut-recipe { margin-top: 28px; }
+.settings-tabs { margin: 0 0 18px; }
+.shortcut-recipe { margin-top: 4px; }
 .shortcut-recipe h2 { font-size: var(--fs-17); margin: 0 0 10px; }
 .shortcut-recipe ol { margin: 0 0 14px; padding-left: 20px; color: var(--dim); font-size: var(--fs-14-5); line-height: 1.6; }
 .shortcut-template-row { display: flex; gap: 10px; align-items: center; }

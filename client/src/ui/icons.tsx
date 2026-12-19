@@ -173,6 +173,19 @@ export const IconFolder = (
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
   </Ic>
 );
+export const IconFolderPlus = (
+  <Ic size={15}>
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+    <path d="M12 10.5v5M9.5 13h5" />
+  </Ic>
+);
+export const IconFilePlus = (
+  <Ic size={15}>
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 2v6h6" />
+    <path d="M12 11.5v5M9.5 14h5" />
+  </Ic>
+);
 export const IconImage = (
   <Ic size={16}>
     <rect x="3" y="5" width="18" height="14" rx="2" />

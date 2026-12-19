@@ -36,12 +36,22 @@ function optionsWith(current: string, options: string[]): string[] {
     : options;
 }
 
+type PropertiesSession = Pick<
+  EditorSession,
+  | "frontmatterText"
+  | "frontmatterMalformed"
+  | "frontmatterKnown"
+  | "frontmatterChanged"
+  | "frontmatterError"
+  | "setFrontmatterText"
+>;
+
 export function PropertiesEditor({
   session,
   pilotDefaults,
   specialties,
 }: {
-  session: EditorSession;
+  session: PropertiesSession;
   pilotDefaults: {
     id?: string;
     type?: string;
@@ -251,7 +261,7 @@ export function PropertiesEditor({
   );
 }
 
-function RawYaml({ session }: { session: EditorSession }) {
+function RawYaml({ session }: { session: PropertiesSession }) {
   return (
     <label className="props-field props-raw">
       Frontmatter YAML

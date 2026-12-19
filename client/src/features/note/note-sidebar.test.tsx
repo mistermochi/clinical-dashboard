@@ -22,7 +22,6 @@ function render(study: boolean): string {
       onUncertain={noop}
       onSecondary={noop}
       onSource={noop}
-      onCaptureQuote={noop}
       onNeedsUpdate={noop}
       onSkip={noop}
       onReveal={noop}
@@ -37,13 +36,15 @@ describe("note sidebar operations", () => {
       "Actions",
       "Edit",
       "Uncertain",
+      "Review",
       "Done",
-      "Source to note",
-      "Capture quote",
       "Needs update",
+      "Utilities",
+      "Capture source",
       "Reveal in Notes",
     ].map((label) => html.indexOf(label));
     expect(order.every((i) => i >= 0)).toBe(true);
+    expect(html).not.toContain("Capture quote");
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // The view switch is gone entirely.
     expect(html).not.toContain("Summary");

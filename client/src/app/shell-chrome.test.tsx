@@ -60,12 +60,13 @@ describe("ShellHeader (phone)", () => {
     expect(html).toContain(">Actions</button>");
   });
 
-  test("Pending is a labelled pill with the count, not a bare number", () => {
+  test("Pending is a labelled pill beside the status dot, not replacing it", () => {
     const html = renderToString(<ShellHeader shell={shellWith({})} />);
     expect(html).toContain("pending-pill");
     expect(html).toContain('aria-label="Pending changes, 3"');
     expect(html).toContain("Pending");
     expect(html).toContain('pending-pill-count');
+    expect(html).toContain("status-compact");
   });
 
   test("nothing pending: status dot alone, no pill", () => {

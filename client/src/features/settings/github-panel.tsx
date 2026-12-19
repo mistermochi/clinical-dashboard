@@ -1,13 +1,14 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 4878-5051. */
 import "./settings.css";
-import { instantLabel } from "../../app/helpers";
+import { instantLabel, copyText } from "../../app/helpers";
 import { type DiagnosticStep, GH_REPO, type GithubConnection, normalizeToken, testConnection, tokenFormatProblem, tokenStorageWarning } from "../../github";
+import { storageGet, storageSet } from "../../storage";
 import { IconKey, IconSync } from "../../ui/icons";
-import { Button, ConfirmButton, TextField } from "../../ui/primitives";
+import { Button, ConfirmButton, SegmentedToggle, TextField } from "../../ui/primitives";
 import { CopilotSettingsFields } from "../copilot/copilot-settings";
+import { EVIDENCE_EMAIL_KEY } from "../evidence/basket";
 import { SettingsFields } from "../../ui/settings-fields";
 import { shortcutUrlTemplate } from "../capture/share-params";
-import { copyText } from "../../app/helpers";
 import { type FormEvent, useState } from "react";
 
 export type GhStatus = "disconnected" | "connecting" | "connected" | "error";
@@ -37,11 +38,13 @@ export function GithubPanel({
   copilotSettings?: import("../copilot/openrouter").CopilotSettings;
   onCopilotSettingsChange?: (next: import("../copilot/openrouter").CopilotSettings) => void;
 }) {
+  const [tab, setTab] = useState<"github" | "evidence" | "copilot" | "shortcut">("github");
   const [tokenInput, setTokenInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [diagnostic, setDiagnostic] = useState<DiagnosticStep[] | null>(null);
   const [testing, setTesting] = useState(false);
   const [copiedTemplate, setCopiedTemplate] = useState(false);
+  const [pubmedEmail, setPubmedEmail] = useState(() => storageGet(EVIDENCE_EMAIL_KEY) ?? "");
   // Probed once on mount: if this browser/frame cannot persist the
   // token, say so up front instead of silently forgetting it on reload.
   const [storageWarning] = useState<string | null>(() => tokenStorageWarning());
@@ -92,7 +95,23 @@ export function GithubPanel({
   );
 
   return (
-    <section className="sync-panel gh-panel" aria-label="GitHub connection">
+    <section className="sync-panel gh-panel" aria-label="Settings">
+      <SegmentedToggle className="settings-tabs" role="group" aria-label="Settings sections">
+        <button type="button" aria-pressed={tab === "github"} onClick={() => setTab("github")}>
+          GitHub
+        </button>
+        <button type="button" aria-pressed={tab === "evidence"} onClick={() => setTab("evidence")}>
+          Evidence
+        </button>
+        <button type="button" aria-pressed={tab === "copilot"} onClick={() => setTab("copilot")}>
+          Copilot
+        </button>
+        <button type="button" aria-pressed={tab === "shortcut"} onClick={() => setTab("shortcut")}>
+          Share shortcut
+        </button>
+      </SegmentedToggle>
+      {tab === "github" && (
+      <>
       {storageWarning && (
         <p className="form-error" role="alert">
           {storageWarning}
@@ -188,6 +207,9 @@ export function GithubPanel({
           </p>
         </>
       )}
+      </>
+      )}
+      {tab === "shortcut" && (
       <section className="shortcut-recipe" aria-label="Capture from share sheet">
         <h2>Capture from share sheet</h2>
         <ol>
@@ -227,6 +249,8 @@ export function GithubPanel({
           </Button>
         </div>
       </section>
+      )}
+      {tab === "copilot" && (
       <section className="shortcut-recipe" aria-label="Copilot settings">
         <h2>Copilot (OpenRouter)</h2>
         <p className="gh-note">
@@ -238,16 +262,42 @@ export function GithubPanel({
         </p>
         <CopilotSettingsFields settings={copilotSettings} onChange={onCopilotSettingsChange} />
       </section>
-      <SettingsFields
-        order="openalex-first"
-        tavilyNote={
+      )}
+      {tab === "evidence" && (
+      <section className="shortcut-recipe" aria-label="Evidence settings">
+        <h2>Evidence search keys</h2>
+        <SettingsFields
+          order="openalex-first"
+          tavilyNote={
+            <span>
+              Guideline-site search sends search terms to Tavily
+              (api.tavily.com), restricted to guideline domains. No key is
+              needed; a free key only lifts the keyless rate limit.
+            </span>
+          }
+        />
+        <label className="ui-field-label">
+          Email for PubMed (optional)
+          <TextField
+            type="email"
+            value={pubmedEmail}
+            autoComplete="email"
+            placeholder="you@example.com"
+            onChange={(e) => {
+              setPubmedEmail(e.target.value);
+              try {
+                storageSet(EVIDENCE_EMAIL_KEY, e.target.value);
+              } catch {
+                // Device storage unavailable; email stays for this session.
+              }
+            }}
+          />
           <span>
-            Guideline-site search sends search terms to Tavily
-            (api.tavily.com), restricted to guideline domains. No key is
-            needed; a free key only lifts the keyless rate limit.
+            Sent only to NCBI PubMed/Europe PMC requests as recommended contact metadata.
           </span>
-        }
-      />
+        </label>
+      </section>
+      )}
     </section>
   );
 }

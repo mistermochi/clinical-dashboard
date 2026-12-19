@@ -16,11 +16,22 @@
  * by default); with the toggle off, the Phase 2 warning + ack apply.
  */
 import "./files.css";
+import { ArrowUpDown, FolderClosed, SlidersHorizontal, Trash2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { FileTree, FileTreeFolder, FileTreeFile } from "@/components/ui/file-tree";
 import { REPO } from "../../app/helpers";
 import type { DisplayNote, Notice } from "../../app/types";
 import {
   type GithubConnection,
   fetchVaultImage,
+  liveNoteFromRaw,
   parseFrontmatter,
   slugify,
 } from "../../github";
@@ -30,12 +41,14 @@ import {
   IconChev,
   IconDots,
   IconExt,
+  IconFilePlus,
   IconFolder,
+  IconFolderPlus,
   IconImage,
   IconPin,
   IconX,
 } from "../../ui/icons";
-import { Button, Chip, IconButton, Sheet, TextField } from "../../ui/primitives";
+import { Button, IconButton, Sheet, TextField } from "../../ui/primitives";
 import { getCachedImage, saveCachedImage } from "../../vault-cache";
 import {
   type RepoFile,
@@ -57,7 +70,6 @@ import {
   buildTreeEntries,
   effectiveOps,
   linkWarningForOp,
-  newOpId,
   remapPath,
 } from "./ops";
 import {
@@ -75,14 +87,12 @@ import {
   mergeLinkEntries,
   overlayBodies,
 } from "./links";
-import { OpSheet, ReviewSheet, StagedNoteEditor, type OpRequest } from "./op-sheets";
+import { OpSheet, ReviewSheet, type OpRequest } from "./op-sheets";
 import { DeleteSheet, TrashSheet } from "./trash-sheets";
 import { groupTrashItems, isTrashPath, parseTrashPath } from "./trash";
 import { type StagedFilesApi } from "./staged";
 import {
-  type DragEvent,
-  type KeyboardEvent,
-  type PointerEvent,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -126,6 +136,7 @@ export function Files({
   revealPath,
   onRevealDone,
   onOpenNote,
+  onEditNote,
   onNotice,
   goGithub,
   staged,
@@ -134,6 +145,7 @@ export function Files({
   onRemapLocal,
   intent = null,
   onIntentConsumed,
+  hideSearch = false,
 }: {
   /** Whole-repo file list; null until the tree loads / when disconnected. */
   files: RepoFile[] | null;
@@ -146,6 +158,7 @@ export function Files({
   revealPath: string | null;
   onRevealDone: () => void;
   onOpenNote: (note: DisplayNote) => void;
+  onEditNote?: (note: DisplayNote) => void;
   onNotice: (notice: Notice) => void;
   goGithub: () => void;
   staged: StagedFilesApi;
@@ -156,8 +169,10 @@ export function Files({
   onRemapLocal: (from: string, to: string, folder: boolean) => void;
   /** One-shot intent from the shell (header + / status sheet):
    * open staged Review, or the new-note sheet. Consumed on use. */
-  intent?: "review" | "new-note" | null;
+  intent?: "review" | null;
   onIntentConsumed?: () => void;
+  /** Hide internal search input when wrapped by NotesBrowser. */
+  hideSearch?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
@@ -180,9 +195,7 @@ export function Files({
   const [opRequest, setOpRequest] = useState<OpRequest | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [updateLinks, setUpdateLinks] = useState(true);
-  const [editingStaged, setEditingStaged] = useState<OverlayFile | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
-  const [viewOpen, setViewOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
     path: string;
     folder: boolean;
@@ -323,6 +336,237 @@ export function Files({
     () => flattenVisible(tree, expanded),
     [tree, expanded],
   );
+  const renderTreeNode = (node: TreeNode, index: number, isRoot = false): ReactNode => {
+    const isFolder = node.kind === "folder";
+    const isOpen = expanded.has(node.path);
+    const active = activePath === node.path;
+    const item: SelectionItem = { path: node.path, folder: isFolder };
+    const selected = selectMode && selectedKeys.has(selectionKey(item));
+    const pinned = pins.includes(node.path);
+    const isDropHere = isFolder && dropTarget?.dir === node.path;
+    const isDragging =
+      dragItems?.some((i) => i.path === node.path && i.folder === isFolder) ?? false;
+    const stagedBadge = node.staged ? (
+      <span className="files-staged-badge">{node.staged === "folder" ? "staged" : node.staged}</span>
+    ) : null;
+    const pinBadge = pinned ? <span className="files-pin-dot">{IconPin}</span> : null;
+    const target: MenuTarget = {
+      path: node.path,
+      name: node.name,
+      kind: node.kind,
+      sha: node.sha,
+      size: node.size,
+      staged: node.staged,
+    };
+    const rowTabIndex =
+      focusedPath === node.path || (!focusedPath && isRoot && index === 0) ? 0 : -1;
+    const rowStateClass = [
+      highlight === node.path ? "is-highlight" : "",
+      isDropHere ? (dropTarget?.ok ? "is-drop-ok" : "is-drop-bad") : "",
+      isDragging ? "is-dragging" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const selectCheckbox = selectMode ? (
+      <button
+        type="button"
+        className="files-row-check"
+        aria-label={`${selected ? "Deselect" : "Select"} ${node.name}`}
+        aria-pressed={selected}
+        onClick={(e) => toggleSelect(item, e.shiftKey)}
+      >
+        <span className={`files-check-box${selected ? " is-on" : ""}`}>
+          {selected ? "✓" : ""}
+        </span>
+      </button>
+    ) : null;
+
+    if (isFolder) {
+      const showEmptyAdd = !selectMode && isOpen && node.children.length === 0;
+      return (
+        <FileTreeFolder
+          key={`tree:${node.path}`}
+          name={node.name}
+          path={node.path}
+          expanded={isOpen}
+          active={active}
+          selected={selected}
+          className={rowStateClass}
+          tabIndex={rowTabIndex}
+          rowRef={(el) => {
+            if (el) rowRefs.current.set(node.path, el);
+            else rowRefs.current.delete(node.path);
+          }}
+          leading={selectCheckbox}
+          onToggle={() => toggleFolder(node.path)}
+          onRowClick={(e) => {
+            if (clickSuppressed()) return;
+            if (selectMode) {
+              toggleSelect(item, e.shiftKey);
+              return;
+            }
+            if (e.metaKey || e.ctrlKey) {
+              enterSelect(item);
+              return;
+            }
+            toggleFolder(node.path);
+          }}
+          onFocus={() => {
+            setFocusedPath(node.path);
+            setHighlight(node.path);
+          }}
+          onPointerDown={(e) => pressStart(target, e)}
+          onPointerUp={pressEnd}
+          onPointerLeave={pressEnd}
+          onPointerMove={pressEnd}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu(target);
+          }}
+          draggable={finePointer}
+          onDragStart={(e) => dragStart(e, item)}
+          onDragEnd={clearDrag}
+          onDragOver={(e) => dragOverFolder(e, node.path)}
+          onDragLeave={() =>
+            setDropTarget((prev) =>
+              prev?.dir === node.path ? null : prev,
+            )
+          }
+          onDrop={(e) => dropOnFolder(e, node.path)}
+          badge={
+            <span className="flex items-center space-x-1">
+              {stagedBadge}
+              {pinBadge}
+              <span className="files-count">{node.fileCount}</span>
+            </span>
+          }
+          actions={
+            !selectMode ? (
+              <>
+                <div className="files-row-actions">
+                  <IconButton
+                    type="button"
+                    className="files-row-action"
+                    aria-label={`New note in ${node.name}`}
+                    title={`New note in ${node.name}`}
+                    onClick={() => setOpRequest({ type: "new-note", folder: node.path })}
+                  >
+                    {IconFilePlus}
+                  </IconButton>
+                  <IconButton
+                    type="button"
+                    className="files-row-action"
+                    aria-label={`New folder in ${node.name}`}
+                    title={`New folder in ${node.name}`}
+                    onClick={() => setOpRequest({ type: "new-folder", folder: node.path })}
+                  >
+                    {IconFolderPlus}
+                  </IconButton>
+                </div>
+                <IconButton
+                  type="button"
+                  className="files-row-menu"
+                  aria-label={`Actions for ${node.name}`}
+                  onClick={() => setMenu(target)}
+                >
+                  {IconDots}
+                </IconButton>
+              </>
+            ) : null
+          }
+        >
+          {isOpen && node.children.map((child, childIdx) => renderTreeNode(child, childIdx))}
+          {showEmptyAdd && (
+            <div className="files-tree-add-row py-1">
+              <button
+                type="button"
+                className="files-tree-add-btn"
+                aria-label={`New note in ${node.name}`}
+                onClick={() => setOpRequest({ type: "new-note", folder: node.path })}
+              >
+                {IconFilePlus}
+                <span>New note</span>
+              </button>
+              <button
+                type="button"
+                className="files-tree-add-btn"
+                aria-label={`New folder in ${node.name}`}
+                onClick={() => setOpRequest({ type: "new-folder", folder: node.path })}
+              >
+                {IconFolderPlus}
+                <span>New folder</span>
+              </button>
+            </div>
+          )}
+        </FileTreeFolder>
+      );
+    }
+
+    return (
+      <FileTreeFile
+        key={`tree:${node.path}`}
+        name={node.name}
+        path={node.path}
+        active={active}
+        selected={selected}
+        className={rowStateClass}
+        tabIndex={rowTabIndex}
+        data-note-row={!selectMode ? node.path : undefined}
+        rowRef={(el) => {
+          if (el) rowRefs.current.set(node.path, el);
+          else rowRefs.current.delete(node.path);
+        }}
+        leading={selectCheckbox}
+        draggable={finePointer}
+        onDragStart={(e) => dragStart(e, item)}
+        onDragEnd={clearDrag}
+        icon={node.kind === "note" ? undefined : kindIcon(node.kind)}
+        badge={
+          <span className="flex items-center space-x-1">
+            {stagedBadge}
+            {pinBadge}
+          </span>
+        }
+        actions={
+          !selectMode ? (
+            <IconButton
+              type="button"
+              className="files-row-menu"
+              aria-label={`Actions for ${node.name}`}
+              onClick={() => setMenu(target)}
+            >
+              {IconDots}
+            </IconButton>
+          ) : null
+        }
+        onFocus={() => {
+          setFocusedPath(node.path);
+          setHighlight(node.path);
+        }}
+        onPointerDown={(e) => pressStart(target, e)}
+        onPointerUp={pressEnd}
+        onPointerLeave={pressEnd}
+        onPointerMove={pressEnd}
+        onClick={(e) => {
+          if (clickSuppressed()) return;
+          if (selectMode) {
+            toggleSelect(item, e.shiftKey);
+            return;
+          }
+          if (e.metaKey || e.ctrlKey) {
+            enterSelect(item);
+            return;
+          }
+          const file = fileByPath.get(node.path);
+          if (file) openFile(file);
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenu(target);
+        }}
+      />
+    );
+  };
   const searching = query.trim().length > 0;
   const results = useMemo(
     () => (searching ? searchFiles(effectiveFiles, query, aliasesByPath) : []),
@@ -352,30 +596,46 @@ export function Files({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealPath]);
 
-  const openFile = (file: RepoFile) => {
-    setRecent((prev) => pushRecent(prev, file.path));
-    setHighlight(file.path);
-    const kind = fileKind(file.path);
-    if (kind === "image" || kind === "other") {
-      setPreview(file);
-      return;
-    }
+  const toDisplayNote = (file: RepoFile): DisplayNote => {
     const overlay = file as OverlayFile;
     const existing = noteByPath.get(file.path.toLowerCase());
-    if (existing && overlay.content === undefined && !overlay.staged) {
-      onOpenNote(existing);
-      return;
-    }
-    if (existing && overlay.content === undefined) {
+    if (existing) {
+      if (overlay.content === undefined && !overlay.staged) return existing;
+      if (overlay.content !== undefined) {
+        const live = liveNoteFromRaw(
+          file.path,
+          file.sha || existing.sha || "",
+          overlay.content,
+        );
+        return {
+          ...existing,
+          repoPath: file.path,
+          title: live.title || displayName(file.path),
+          specialty: live.specialty || existing.specialty,
+          volatility: live.volatility || existing.volatility,
+          depth: live.depth || existing.depth,
+          status: live.status || existing.status,
+          reviewDue: live.reviewDue || existing.reviewDue,
+          evidenceLastChecked:
+            live.evidenceLastChecked ?? existing.evidenceLastChecked,
+          evidenceSources: live.evidenceSources.length
+            ? live.evidenceSources
+            : existing.evidenceSources,
+          aliases: live.aliases,
+          body: live.body,
+          sha: file.sha || existing.sha,
+          bodyLoaded: true,
+          live: true,
+        };
+      }
       // Renamed/moved: same blob, new path — body lazy-loads by SHA.
-      onOpenNote({
+      return {
         ...existing,
         repoPath: file.path,
         title: displayName(file.path),
         sha: file.sha || existing.sha,
         bodyLoaded: existing.bodyLoaded,
-      });
-      return;
+      };
     }
     // A note outside clinical/ is not in the notes index; hand the
     // note view a shell carrying the blob SHA so its body lazy-loads.
@@ -383,7 +643,7 @@ export function Files({
     let slug = `files-${slugify(file.path.replace(/\.md$/i, "")) || "note"}`;
     let i = 2;
     while (taken.has(slug)) slug = `${slug}-${i++}`;
-    onOpenNote({
+    return {
       id: 0,
       slug,
       title: displayName(file.path),
@@ -412,7 +672,18 @@ export function Files({
           : undefined,
       bodyLoaded: overlay.content !== undefined,
       vault: true,
-    });
+    };
+  };
+
+  const openFile = (file: RepoFile) => {
+    setRecent((prev) => pushRecent(prev, file.path));
+    setHighlight(file.path);
+    const kind = fileKind(file.path);
+    if (kind === "image" || kind === "other") {
+      setPreview(file);
+      return;
+    }
+    onOpenNote(toDisplayNote(file));
   };
 
   const toggleFolder = (path: string) =>
@@ -593,27 +864,14 @@ export function Files({
     onNotice({ text: "Staged changes discarded." });
   };
 
-  const toolbarFolder = useMemo(() => {
-    if (!highlight) return "";
-    const file = fileByPath.get(highlight);
-    if (file)
-      return highlight.includes("/")
-        ? highlight.slice(0, highlight.lastIndexOf("/"))
-        : "";
-    return highlight; // a folder path
-  }, [highlight, fileByPath]);
-
-  /* Shell intent (header + New note / status-sheet staged review):
+  /* Shell intent (status-sheet / pending staged review):
    * act once, then clear it in the shell so a later visit to Files
-   * does not reopen the sheet. New note lands in the highlighted
-   * folder when Files is already open, else the vault root — the
-   * sheet names the folder before anything is staged. */
+   * does not reopen the sheet. */
   useEffect(() => {
-    if (!intent) return;
-    if (intent === "review") setReviewOpen(true);
-    else setOpRequest({ type: "new-note", folder: toolbarFolder });
+    if (intent !== "review") return;
+    setReviewOpen(true);
     onIntentConsumed?.();
-    // toolbarFolder/onIntentConsumed are read at intent time only.
+    // onIntentConsumed is read at intent time only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intent]);
 
@@ -724,7 +982,7 @@ export function Files({
     if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
     hoverTimer.current = null;
   };
-  const dragStart = (e: DragEvent, item: SelectionItem) => {
+  const dragStart = (e: React.DragEvent<any>, item: SelectionItem) => {
     const items =
       selectedKeys.has(selectionKey(item)) && selectionItems.length > 0
         ? selectionItems
@@ -732,18 +990,22 @@ export function Files({
     dragItemsRef.current = items;
     setDragItems(items);
     verdictCache.current.clear();
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData(
-      "text/plain",
-      items.map((i) => i.path).join("\n"),
-    );
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData(
+        "text/plain",
+        items.map((i) => i.path).join("\n"),
+      );
+    }
   };
-  const dragOverFolder = (e: DragEvent, dir: string) => {
+  const dragOverFolder = (e: React.DragEvent<any>, dir: string) => {
     if (!dragItemsRef.current) return;
     e.preventDefault();
     const verdict = verdictFor(dir);
     if (!verdict) return;
-    e.dataTransfer.dropEffect = verdict.ok ? "move" : "none";
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = verdict.ok ? "move" : "none";
+    }
     setDropTarget((prev) =>
       prev?.dir === dir && prev.ok === verdict.ok
         ? prev
@@ -757,7 +1019,7 @@ export function Files({
       }, 650);
     }
   };
-  const dropOnFolder = (e: DragEvent, dir: string) => {
+  const dropOnFolder = (e: React.DragEvent<any>, dir: string) => {
     e.preventDefault();
     const items = dragItemsRef.current;
     const verdict = verdictFor(dir);
@@ -788,10 +1050,9 @@ export function Files({
   });
   const focusRow = (path: string) => {
     window.setTimeout(() => {
-      rowRefs.current
-        .get(path)
-        ?.querySelector<HTMLElement>(".files-row-main")
-        ?.focus();
+      const el = rowRefs.current.get(path);
+      const target = el?.querySelector<HTMLElement>(".files-row-main") ?? el;
+      target?.focus();
     }, 30);
   };
   /* Sheets steal focus; give it back to the row so F2/Delete/arrows
@@ -808,10 +1069,9 @@ export function Files({
       reviewOpen ||
       bulkMove ||
       bulkTrash ||
-      preview ||
-      editingStaged,
+      preview,
   );
-  const onTreeKeyDown = (e: KeyboardEvent) => {
+  const onTreeKeyDown = (e: React.KeyboardEvent) => {
     const target = e.target as HTMLElement;
     if (
       target.closest("input, textarea, select, [contenteditable]") ||
@@ -880,7 +1140,7 @@ export function Files({
 
   /* Long-press (touch/pen) enters select mode with that item;
    * right-click and … still open the menu. */
-  const pressStart = (target: MenuTarget, e: PointerEvent) => {
+  const pressStart = (target: MenuTarget, e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === "mouse") return;
     pressTimer.current = window.setTimeout(() => {
       suppressClick.current = Date.now();
@@ -1051,6 +1311,32 @@ export function Files({
             <span className="files-count">{opts.count ?? 0}</span>
           )}
         </button>
+        {!selectMode && isFolder && (
+          <div className="files-row-actions">
+            <IconButton
+              type="button"
+              className="files-row-action"
+              aria-label={`New note in ${target.name}`}
+              title={`New note in ${target.name}`}
+              onClick={() =>
+                setOpRequest({ type: "new-note", folder: target.path })
+              }
+            >
+              {IconFilePlus}
+            </IconButton>
+            <IconButton
+              type="button"
+              className="files-row-action"
+              aria-label={`New folder in ${target.name}`}
+              title={`New folder in ${target.name}`}
+              onClick={() =>
+                setOpRequest({ type: "new-folder", folder: target.path })
+              }
+            >
+              {IconFolderPlus}
+            </IconButton>
+          </div>
+        )}
         {!selectMode && (
           <IconButton
             type="button"
@@ -1099,8 +1385,6 @@ export function Files({
     .filter((f): f is RepoFile => Boolean(f))
     .slice(0, 8)
     .map(fileTarget);
-  const breadcrumbPath = highlight ?? activePath;
-  const crumbs = breadcrumbPath ? ancestorPaths(breadcrumbPath) : [];
 
   const section = (
     id: "pinned" | "recent",
@@ -1147,96 +1431,87 @@ export function Files({
       onKeyDown={onTreeKeyDown}
     >
       <div className="files-bar">
-        <div className="search-row files-search">
-          <Ic size={22}>
-            <circle cx="11" cy="11" r="7" />
-            <path d="m21 21-4.3-4.3" />
-          </Ic>
-          <TextField
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search files"
-            aria-label="Search files"
-            autoComplete="off"
-          />
-          {query && (
-            <IconButton
-              type="button"
-              className="search-clear"
-              aria-label="Clear search"
-              onClick={() => setQuery("")}
-            >
-              {IconX}
-            </IconButton>
-          )}
-        </div>
+        {!hideSearch && (
+          <div className="search-row files-search">
+            <Ic size={22}>
+              <circle cx="11" cy="11" r="7" />
+              <path d="m21 21-4.3-4.3" />
+            </Ic>
+            <TextField
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search files"
+              aria-label="Search files"
+              autoComplete="off"
+            />
+            {query && (
+              <IconButton
+                type="button"
+                className="search-clear"
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+              >
+                {IconX}
+              </IconButton>
+            )}
+          </div>
+        )}
         <div className="files-toolbar">
-          <Button
-            variant="text"
-            type="button"
-            onClick={() =>
-              setOpRequest({ type: "new-note", folder: toolbarFolder })
-            }
-          >
-            + Note
-          </Button>
-          <Button
-            variant="text"
-            type="button"
-            className="files-toolbar-secondary"
-            onClick={() =>
-              setOpRequest({ type: "new-folder", folder: toolbarFolder })
-            }
-          >
-            + Folder
-          </Button>
-          <Chip
-            className="files-toolbar-secondary"
-            aria-pressed={foldersFirst}
-            onClick={() => setFoldersFirst((v) => !v)}
-          >
-            Folders first
-          </Chip>
-          <Chip
-            className="files-toolbar-secondary"
-            aria-label={`Sort by name, currently ${ascending ? "A to Z" : "Z to A"}`}
-            onClick={() => setAscending((v) => !v)}
-          >
-            {ascending ? "A–Z" : "Z–A"}
-          </Chip>
-          <Button
-            variant="text"
-            quiet
-            type="button"
-            className="files-toolbar-secondary"
-            onClick={() => setExpanded(new Set())}
-          >
-            Collapse all
-          </Button>
-          <Button
-            variant="text"
-            quiet
-            type="button"
-            className="files-view-btn"
-            aria-expanded={viewOpen}
-            onClick={() => setViewOpen(true)}
-          >
-            View
-          </Button>
-          <Button
-            variant="text"
-            quiet
-            type="button"
-            aria-label={
-              trashItems.length > 0
-                ? `Trash, ${trashItems.length} items`
-                : "Trash"
-            }
-            onClick={() => setTrashOpen(true)}
-          >
-            Trash{trashItems.length > 0 ? ` (${trashItems.length})` : ""}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="text"
+                quiet
+                type="button"
+                className="files-view-btn"
+              >
+                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                View
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuCheckboxItem
+                checked={foldersFirst}
+                onSelect={(e) => {
+                  e.preventDefault();
+                  setFoldersFirst((v) => !v);
+                }}
+              >
+                Folders first
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuItem
+                aria-label={`Sort by name, currently ${ascending ? "A to Z" : "Z to A"}`}
+                onSelect={(e) => {
+                  e.preventDefault();
+                  setAscending((v) => !v);
+                }}
+              >
+                <ArrowUpDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                Sort {ascending ? "A–Z" : "Z–A"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExpanded(new Set())}>
+                <FolderClosed className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                Collapse all
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setTrashOpen(true)}>
+                <Trash2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                Trash{trashItems.length > 0 ? ` (${trashItems.length})` : ""}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {trashItems.length > 0 && (
+            <Button
+              variant="text"
+              quiet
+              type="button"
+              aria-label={`Trash, ${trashItems.length} items`}
+              onClick={() => setTrashOpen(true)}
+            >
+              Trash ({trashItems.length})
+            </Button>
+          )}
           <Button
             variant="text"
             quiet
@@ -1327,26 +1602,6 @@ export function Files({
               </Button>
             </div>
           )}
-        {crumbs.length > 0 && !searching && (
-          <nav className="files-crumbs" aria-label="Folder path">
-            {crumbs.map((crumb) => (
-              <button
-                key={crumb}
-                type="button"
-                className="files-crumb"
-                onClick={() => {
-                  setExpanded((prev) =>
-                    new Set([...prev, ...ancestorPaths(`${crumb}/x`), crumb]),
-                  );
-                  setHighlight(crumb);
-                  scrollToRow(crumb);
-                }}
-              >
-                {crumb.split("/").pop()}
-              </button>
-            ))}
-          </nav>
-        )}
       </div>
 
       {!files && (
@@ -1399,49 +1654,35 @@ export function Files({
         <>
           {section("pinned", "Pinned", pinnedTargets)}
           {section("recent", "Recent", recentTargets)}
-          <div className="files-tree" role="tree" aria-label="Vault files">
-            {rows.map(({ node, depth }, i) =>
-              renderRow(
-                {
-                  path: node.path,
-                  name: node.name,
-                  kind: node.kind,
-                  sha: node.sha,
-                  size: node.size,
-                  staged: node.staged,
-                },
-                { depth, count: node.fileCount, tree: true, treeFirst: i === 0 },
-              ),
-            )}
-            {rows.length === 0 && (
+          <FileTree onKeyDown={onTreeKeyDown}>
+            {tree.map((node, index) => renderTreeNode(node, index, true))}
+            {tree.length === 0 && (
               <p className="no-result">No files to show.</p>
             )}
-          </div>
+            {!selectMode && (
+              <div className="files-tree-add-row is-root">
+                <button
+                  type="button"
+                  className="files-tree-add-btn"
+                  aria-label="New note in vault root"
+                  onClick={() => setOpRequest({ type: "new-note", folder: "" })}
+                >
+                  {IconFilePlus}
+                  <span>New note</span>
+                </button>
+                <button
+                  type="button"
+                  className="files-tree-add-btn"
+                  aria-label="New folder in vault root"
+                  onClick={() => setOpRequest({ type: "new-folder", folder: "" })}
+                >
+                  {IconFolderPlus}
+                  <span>New folder</span>
+                </button>
+              </div>
+            )}
+          </FileTree>
         </>
-      )}
-
-      {viewOpen && (
-        <Sheet variant="menu" label="View options" title="View" onClose={() => setViewOpen(false)}>
-          <div className="files-menu">
-            <button type="button" className="files-menu-item" aria-pressed={foldersFirst}
-              onClick={() => setFoldersFirst((v) => !v)}>
-              Folders first{foldersFirst ? " ✓" : ""}
-            </button>
-            <button type="button" className="files-menu-item"
-              aria-label={`Sort by name, currently ${ascending ? "A to Z" : "Z to A"}`}
-              onClick={() => setAscending((v) => !v)}>
-              Sort {ascending ? "A–Z" : "Z–A"}
-            </button>
-            <button type="button" className="files-menu-item"
-              onClick={() => { setExpanded(new Set()); setViewOpen(false); }}>
-              Collapse all
-            </button>
-            <button type="button" className="files-menu-item"
-              onClick={() => { setOpRequest({ type: "new-folder", folder: toolbarFolder }); setViewOpen(false); }}>
-              + Folder
-            </button>
-          </div>
-        </Sheet>
       )}
 
       {menu && (
@@ -1492,6 +1733,7 @@ export function Files({
               </>
             )}
             {menu.kind === "note" &&
+              onEditNote &&
               (fileByPath.get(menu.path) as OverlayFile | undefined)?.content !==
                 undefined && (
                 <button
@@ -1499,7 +1741,10 @@ export function Files({
                   className="files-menu-item"
                   onClick={() => {
                     const file = fileByPath.get(menu.path) as OverlayFile;
-                    setEditingStaged(file);
+                    const target = toDisplayNote(file);
+                    setRecent((prev) => pushRecent(prev, file.path));
+                    setHighlight(file.path);
+                    onEditNote(target);
                     setMenu(null);
                   }}
                 >
@@ -1695,22 +1940,6 @@ export function Files({
           }}
           onSubmit={(mode) => onSubmitStaged(mode, updateLinks)}
           onClose={() => setReviewOpen(false)}
-        />
-      )}
-      {editingStaged && (
-        <StagedNoteEditor
-          path={editingStaged.path}
-          initialContent={editingStaged.content ?? ""}
-          notes={notes}
-          onSave={(content) =>
-            stageOp({
-              id: newOpId(),
-              kind: "edit",
-              path: editingStaged.path,
-              content,
-            })
-          }
-          onClose={() => setEditingStaged(null)}
         />
       )}
       {preview && (

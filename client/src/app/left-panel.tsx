@@ -4,15 +4,15 @@
  * Notes segments stay mounted once visited, as before. */
 import { Suspense } from "react";
 import { GH_REPO } from "../github";
-import { Lookup } from "../features/lookup/lookup";
+import { NotesBrowser } from "../features/notes/notes-browser";
 import { IconPanelLeft } from "../ui/icons";
-import { IconButton, SegmentedToggle } from "../ui/primitives";
+import { IconButton } from "../ui/primitives";
 import { AppDrawerNav } from "../ui/app-shell";
 import { Files, Inbox, ReviewHome } from "./lazy-screens";
 import type { ShellState } from "./shell-state";
 
 export function LeftPanel({ shell }: { shell: ShellState }) {
-  const { panels, scroll, mode, navItems, addItem, settingsItem, topEntry, topNote, state, queueEntries, review, vault, inbox, filesSync, reviewSync, basket, pendingUpdatePaths, batches, batchIdx, setBatchIdx, selectNote, openEditor, goMode, goNotes, notesVisited, studyVisited, inboxVisited, notesSegment, chooseNotesSegment, visibleNotes, notes, submitSearchMiss, foldersVisited, scanBodies, revealPath, setRevealPath, setExtraNote, setNotice, filesIntent, setFilesIntent, handleOpenNote, setPendingTrayOpen, setBasketSheetOpen, pendingCount, reviewComplete } = shell;
+  const { panels, scroll, mode, navItems, addItem, settingsItem, topEntry, topNote, state, queueEntries, review, vault, inbox, filesSync, reviewSync, pendingUpdatePaths, batches, batchIdx, setBatchIdx, selectNote, openEditor, goMode, goNotes, notesVisited, studyVisited, inboxVisited, searchableNotes, notes, submitSearchMiss, scanBodies, revealPath, setRevealPath, setExtraNote, setNotice, filesIntent, setFilesIntent, handleOpenNote, setPendingTrayOpen, reviewComplete } = shell;
   const { isFullDesktop, isDesktop, toggleLeft, setDrawerOpen, setEvidenceSlot, showSidebarSection } = panels;
   const { listPaneRef, handleListKeyDown, leftScrollRef, leftKey } = scroll;
   const {
@@ -88,66 +88,51 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
           )}
           {state && (mode === "notes" || notesVisited) && (
             <div hidden={mode !== "notes"}>
-              <SegmentedToggle
-                className="notes-segment"
-                role="group"
-                aria-label="Notes view"
-              >
-                <button
-                  type="button"
-                  aria-pressed={notesSegment === "search"}
-                  onClick={() => chooseNotesSegment("search")}
-                >
-                  Search
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={notesSegment === "folders"}
-                  onClick={() => chooseNotesSegment("folders")}
-                >
-                  Folders
-                </button>
-              </SegmentedToggle>
-              <div hidden={notesSegment !== "search"}>
-                <Lookup
-                notes={visibleNotes}
+              <NotesBrowser
+                notes={searchableNotes}
+                vaultFiles={vaultFiles ? filesSync.overlayFiles : filesSync.allOps.length ? filesSync.overlayFiles : null}
                 vault={vaultScope}
                 activeSlug={topEntry?.slug ?? null}
-                onOpenNote={(slug, query) => selectNote(slug, { query })}
-                onSearchMiss={submitSearchMiss}
-              />
-              </div>
-              <div hidden={notesSegment !== "folders"}>
-                {foldersVisited && (
-                <Suspense
-                  fallback={<p className="state-msg" role="status">Loading…</p>}
-                >
-                <Files
-                files={vaultFiles}
-                notes={notes}
-                connected={connected}
-                loadFailed={treeFailed}
-                github={connected ? connection : null}
-                activePath={topNote?.repoPath ?? null}
                 revealPath={revealPath}
-                onRevealDone={() => setRevealPath(null)}
-                onOpenNote={(note) => {
-                  if (!notes.some((n) => n.slug === note.slug))
-                    setExtraNote(note);
-                  selectNote(note.slug);
-                }}
-                onNotice={setNotice}
-                goGithub={() => goMode("github")}
-                staged={filesSync.staged}
-                bodies={scanBodies}
-                onSubmitStaged={filesSync.submitStaged}
-                onRemapLocal={filesSync.remapLocal}
-                intent={filesIntent}
-                onIntentConsumed={() => setFilesIntent(null)}
-                />
-                </Suspense>
-                )}
-              </div>
+                onOpenNote={(slug, query) => selectNote(slug, { query })}
+                onRevealFile={(path) => setRevealPath(path)}
+                onSearchMiss={submitSearchMiss}
+                treeContent={
+                  <Suspense
+                    fallback={<p className="state-msg" role="status">Loading…</p>}
+                  >
+                    <Files
+                      hideSearch
+                      files={vaultFiles}
+                      notes={searchableNotes}
+                      connected={connected}
+                      loadFailed={treeFailed}
+                      github={connected ? connection : null}
+                      activePath={topNote?.repoPath ?? null}
+                      revealPath={revealPath}
+                      onRevealDone={() => setRevealPath(null)}
+                      onOpenNote={(note) => {
+                        if (!searchableNotes.some((n) => n.slug === note.slug))
+                          setExtraNote(note);
+                        selectNote(note.slug);
+                      }}
+                      onEditNote={(note) => {
+                        if (!searchableNotes.some((n) => n.slug === note.slug))
+                          setExtraNote(note);
+                        openEditor(note, false);
+                      }}
+                      onNotice={setNotice}
+                      goGithub={() => goMode("github")}
+                      staged={filesSync.staged}
+                      bodies={scanBodies}
+                      onSubmitStaged={filesSync.submitStaged}
+                      onRemapLocal={filesSync.remapLocal}
+                      intent={filesIntent}
+                      onIntentConsumed={() => setFilesIntent(null)}
+                    />
+                  </Suspense>
+                }
+              />
             </div>
           )}
           {state && (mode === "inbox" || inboxVisited) && (
@@ -186,12 +171,6 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
                 <span className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`} aria-hidden="true" />
                 {connected ? `Connected to ${GH_REPO}` : ghStatus === "connecting" ? "Connecting…" : "Not connected"}
               </p>
-              <button type="button" className="side-row" onClick={() => setPendingTrayOpen(true)}>
-                <span>Pending changes</span><span>{pendingCount}</span>
-              </button>
-              <button type="button" className="side-row" onClick={() => setBasketSheetOpen(true)}>
-                <span>Citation basket</span><span>{basket.items.length}</span>
-              </button>
             </div>
           )}
         </aside>

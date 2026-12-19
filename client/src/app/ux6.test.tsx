@@ -140,10 +140,11 @@ describe("files tree + toolbar (P1-16)", () => {
     expect(html).toContain('tabindex="0"');
     expect(html).toContain('tabindex="-1"');
   });
-  test("phone View button; secondary controls marked for hiding", () => {
+  test("unified View button and inline tree add buttons", () => {
     expect(html).toContain("files-view-btn");
-    expect(html).toContain("files-toolbar-secondary");
-    expect(html).toContain("+ Note");
+    expect(html).toContain("files-row-actions");
+    expect(html).toContain("New note in vault root");
+    expect(html).toContain("New folder in vault root");
     expect(html).toContain("Select");
   });
 });

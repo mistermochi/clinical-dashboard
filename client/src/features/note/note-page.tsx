@@ -532,10 +532,6 @@ export function NotePage({
                   .catch(() => {});
             }}
             onSource={() => {
-              onCloseSidebar();
-              onCaptureSource(note);
-            }}
-            onCaptureQuote={() => {
               const selected =
                 window.getSelection()?.toString().trim() ?? "";
               onCloseSidebar();

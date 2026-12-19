@@ -6,12 +6,12 @@ import { Suspense } from "react";
 import { NotePage } from "../features/note/note-page";
 import { ErrorBoundary } from "../ui/error-boundary";
 import { Button } from "../ui/primitives";
-import { EvidenceHome, GithubPanel, UpdateEditor } from "./lazy-screens";
+import { EvidenceHome, GithubPanel, InlineStagedEditor, UpdateEditor } from "./lazy-screens";
 import { weekProgress } from "../features/review/review-state";
 import type { ShellState } from "./shell-state";
 
 export function MainPane({ shell }: { shell: ShellState }) {
-  const { panels, scroll, mode, topEntry, topNote, setNotice, vault, inbox, state, evidenceVisited, notes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, notesSegment, reviewComplete } = shell;
+  const { panels, scroll, mode, topEntry, topNote, setNotice, vault, inbox, filesSync, state, evidenceVisited, notes, searchableNotes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, reviewComplete } = shell;
   const {
     isPhone, isFullDesktop, evidenceSlot, noteSidebarSlot, closeNoteSidebar,
     setLeftCollapsed, setDrawerOpen,
@@ -42,9 +42,6 @@ export function MainPane({ shell }: { shell: ShellState }) {
                 github={connected ? connection : null}
                 onCapture={submitCapture}
                 onNotice={setNotice}
-                onCaptureSource={() =>
-                  setCaptureSource({ fixedNote: null, input: "", titleHint: "" })
-                }
                 citable={citable}
                 onOpenNote={(slug) => selectNote(slug)}
                 filterSlot={isPhone ? null : evidenceSlot}
@@ -79,34 +76,56 @@ export function MainPane({ shell }: { shell: ShellState }) {
             onBack={closeNote}
             backLabel="Back to notes"
           >
-          {editorNote && editorNote.note.repoPath === topNote.repoPath ? (
-            <Suspense
-              fallback={<p className="state-msg" role="status">Loading editor…</p>}
-            >
-            <UpdateEditor
-              key={editorNote.note.repoPath}
-              note={topNote}
-              allNotes={notes}
-              github={connected ? connection : null}
-              reviewContext={editorNote.reviewContext}
-              issues={inboxIssues}
-              review={review}
-              onNotice={setNotice}
-              onClose={() => setEditorNote(null)}
-              onDone={(outcome) => {
-                /* Plain edit (incl. Copilot insert) never advances
-                   a Review session — only a Review outcome does. */
-                if (editorNote.reviewContext)
-                  advanceAfterEditor(editorNote.note, outcome);
-              }}
-              onInboxChanged={() => void refreshInbox()}
-              ensureBody={ensureBody}
-              bodyLoading={bodyLoadingPaths.has(editorNote.note.repoPath)}
-              initialInsert={editorNote.initialInsert ?? null}
-              onOpenNote={handleOpenNote}
-            />
-            </Suspense>
-          ) : (
+          {editorNote && editorNote.note.repoPath === topNote.repoPath ? (() => {
+            const stagedRaw = filesSync.stagedContentAt(topNote.repoPath);
+            if (stagedRaw !== null) {
+              return (
+                <Suspense
+                  fallback={<p className="state-msg" role="status">Loading editor…</p>}
+                >
+                  <InlineStagedEditor
+                    key={topNote.repoPath}
+                    note={topNote}
+                    initialContent={stagedRaw}
+                    allNotes={searchableNotes}
+                    onSave={(content) =>
+                      filesSync.saveStagedContent(topNote.repoPath, content)
+                    }
+                    onClose={() => setEditorNote(null)}
+                    onOpenNote={handleOpenNote}
+                  />
+                </Suspense>
+              );
+            }
+            return (
+              <Suspense
+                fallback={<p className="state-msg" role="status">Loading editor…</p>}
+              >
+              <UpdateEditor
+                key={editorNote.note.repoPath}
+                note={topNote}
+                allNotes={notes}
+                github={connected ? connection : null}
+                reviewContext={editorNote.reviewContext}
+                issues={inboxIssues}
+                review={review}
+                onNotice={setNotice}
+                onClose={() => setEditorNote(null)}
+                onDone={(outcome) => {
+                  /* Plain edit (incl. Copilot insert) never advances
+                     a Review session — only a Review outcome does. */
+                  if (editorNote.reviewContext)
+                    advanceAfterEditor(editorNote.note, outcome);
+                }}
+                onInboxChanged={() => void refreshInbox()}
+                ensureBody={ensureBody}
+                bodyLoading={bodyLoadingPaths.has(editorNote.note.repoPath)}
+                initialInsert={editorNote.initialInsert ?? null}
+                onOpenNote={handleOpenNote}
+              />
+              </Suspense>
+            );
+          })() : (
           <NotePage
             key={topEntry.id}
             note={topNote}
@@ -174,9 +193,7 @@ export function MainPane({ shell }: { shell: ShellState }) {
                     ? "Select a note from the queue"
                   : mode === "inbox"
                     ? "Select an uncertainty or open its note"
-                    : notesSegment === "folders"
-                      ? "Select a note from the folders"
-                      : "Search or select a note"}
+                    : "Search or select a note"}
               </p>
               <p className="detail-empty-hint">
                 ↑ ↓ moves through the list · drag the divider to resize

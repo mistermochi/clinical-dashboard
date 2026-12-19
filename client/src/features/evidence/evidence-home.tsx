@@ -6,7 +6,7 @@ import { parseScholarQuery, removeScholarFilter } from "../../evidence";
 import { type GithubConnection } from "../../github";
 import { landmarkTopics } from "../../landmarks";
 import { IconSearch } from "../../ui/icons";
-import { Button, Chip, TextField } from "../../ui/primitives";
+import { Button, Chip, SegmentedToggle, TextField } from "../../ui/primitives";
 import { BasketBar, RECENT_SEARCHES_KEY } from "./basket";
 import { EvidenceView } from "./evidence-view";
 import { type CitableNote } from "../capture/capture";
@@ -21,7 +21,6 @@ export function EvidenceHome({
   github,
   onCapture,
   onNotice,
-  onCaptureSource,
   citable,
   onOpenNote,
   filterSlot,
@@ -30,8 +29,6 @@ export function EvidenceHome({
   github: GithubConnection | null;
   onCapture: (input: CaptureInput) => Promise<CaptureResult>;
   onNotice: (notice: Notice) => void;
-  /** Capture-to-note: paste/share a source straight into a note. */
-  onCaptureSource: () => void;
   /** Loaded note bodies for the derived cited-sources scan. */
   citable: CitableNote[];
   onOpenNote: (slug: string) => void;
@@ -39,6 +36,7 @@ export function EvidenceHome({
   filterSlot?: HTMLElement | null;
 }) {
   const [draft, setDraft] = useState("");
+  const [homeTab, setHomeTab] = useState<"inbox" | "documents" | "cited">("inbox");
   const [topic, setTopic] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [recent, setRecent] = useState<string[]>(() => {
@@ -280,13 +278,6 @@ export function EvidenceHome({
           </div>
         </>
       )}
-      {!topic && (
-        <p className="evidence-capture-row">
-          <Button variant="quiet" type="button" onClick={onCaptureSource}>
-            Capture a source…
-          </Button>
-        </p>
-      )}
     </div>
   );
   return (
@@ -307,9 +298,42 @@ export function EvidenceHome({
           HK &gt; Global &gt; UK/US &gt; AUS &gt; EU.
         </p>
       )}
-      {!topic && <EvidenceInbox />}
-      {!topic && <DocumentsPanel />}
-      {!topic && <CitedSources citable={citable} onOpenNote={onOpenNote} />}
+      {!topic && (
+        <>
+          <SegmentedToggle
+            className="evidence-home-tabs"
+            role="group"
+            aria-label="Evidence sections"
+          >
+            <button
+              type="button"
+              aria-pressed={homeTab === "inbox"}
+              onClick={() => setHomeTab("inbox")}
+            >
+              New guidelines
+            </button>
+            <button
+              type="button"
+              aria-pressed={homeTab === "documents"}
+              onClick={() => setHomeTab("documents")}
+            >
+              Documents
+            </button>
+            <button
+              type="button"
+              aria-pressed={homeTab === "cited"}
+              onClick={() => setHomeTab("cited")}
+            >
+              Cited
+            </button>
+          </SegmentedToggle>
+          {homeTab === "inbox" && <EvidenceInbox />}
+          {homeTab === "documents" && <DocumentsPanel />}
+          {homeTab === "cited" && (
+            <CitedSources citable={citable} onOpenNote={onOpenNote} />
+          )}
+        </>
+      )}
       {topic && (
         <EvidenceView
           key={`${topic}:${nonce}`}

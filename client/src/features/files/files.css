@@ -69,19 +69,19 @@
 .files-count { color: var(--text-faint); font-size: var(--fs-12-5); font-weight: 500; }
 .files-row-menu { align-self: center; color: var(--text-faint); }
 .files-menu-path {
-  color: var(--dim); font-size: var(--fs-13); margin: 0 0 10px;
+  color: var(--dim); font-size: var(--fs-12-5); margin: 0 4px 8px;
   overflow-wrap: anywhere;
 }
-.files-menu { display: flex; flex-direction: column; }
+.files-menu { display: flex; flex-direction: column; gap: 2px; }
 .files-menu-item {
-  appearance: none; border: none; background: none; cursor: pointer;
-  display: flex; align-items: center; gap: 8px; min-height: 52px;
-  padding: 10px 6px; text-align: left; color: var(--text);
-  font: inherit; font-size: var(--fs-16); text-decoration: none;
-  border-top: 1px solid var(--border);
+  appearance: none; border: none; background: transparent; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; min-height: 38px;
+  padding: 8px 10px; text-align: left; color: var(--text);
+  font: inherit; font-size: var(--fs-13-5); text-decoration: none;
+  border-radius: 6px; transition: background-color 120ms ease, color 120ms ease;
 }
-.files-menu-item:first-child { border-top: none; }
 .files-menu-item:hover { background: var(--hover); }
+.files-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .files-preview-img {
   display: block; max-width: 100%; max-height: 60dvh; margin: 0 auto;
   object-fit: contain; border-radius: var(--radius-8);
@@ -281,23 +281,107 @@
   .left-sidebar .files-search .ui-field { font-size: 16px; }
 }
 
+/* ---------- Tree-integrated add note / add folder controls ---------- */
+.files-row-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  align-self: center;
+}
+.files-row-action {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  color: var(--text-faint);
+}
+.files-row-action:hover,
+.files-row-action:focus-visible {
+  color: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .files-row .files-row-actions {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .files-row:hover .files-row-actions,
+  .files-row:focus-within .files-row-actions,
+  .files-row.is-active .files-row-actions,
+  .files-row.is-highlight .files-row-actions {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .files-row .files-row-actions { transition: none; }
+}
+@media (max-width: 767px) {
+  .files-row-action { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+  .files-row .files-row-actions { display: none; }
+  .files-row.is-active .files-row-actions,
+  .files-row.is-highlight .files-row-actions { display: inline-flex; }
+}
+.files-tree-add-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 2px 4px;
+}
+.files-tree-add-row.is-root {
+  margin-top: 6px;
+  padding: 6px 6px 2px;
+  border-top: 1px solid var(--border);
+}
+.files-tree-add-btn {
+  appearance: none;
+  border: none;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-radius: var(--radius-8);
+  color: var(--dim);
+  font: inherit;
+  font-size: var(--fs-13);
+  font-weight: 500;
+}
+.files-tree-add-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.files-tree-add-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.files-tree-add-btn .ic {
+  color: var(--text-faint);
+}
+.files-tree-add-btn:hover .ic {
+  color: var(--text);
+}
+@media (max-width: 767px) {
+  .files-tree-add-btn { min-height: 40px; font-size: var(--fs-14); padding: 4px 10px; }
+}
+
 /* Touch targets (audit P1-13) */
 @media (pointer: coarse) {
   .files-toolbar .ui-btn--text, .files-crumb, .files-row-main,
-  .files-section-head, .files-staged-bar .ui-btn, .files-menu-item {
+  .files-section-head, .files-staged-bar .ui-btn, .files-menu-item,
+  .files-tree-add-btn {
     min-height: var(--touch);
   }
-  .files-row-menu, .files-row-check, .files-row-expand {
+  .files-row-menu, .files-row-check, .files-row-expand, .files-row-action {
     width: var(--touch); height: var(--touch); min-width: var(--touch);
   }
   .files-check input, .files-link-mode input[type="radio"] {
     width: 24px; height: 24px;
   }
 }
-/* Phone toolbar (audit P1-16): + Note / View / Trash / Select only;
- * Folders-first, sort, collapse and + Folder live in the View menu. */
-.files-view-btn { display: none; }
-@media (max-width: 767px) {
-  .files-toolbar .files-toolbar-secondary { display: none; }
-  .files-toolbar .files-view-btn { display: inline-flex; }
-}
+/* Unified compact toolbar: View / Trash (when non-empty) / Select.
+ * Folders-first, sort, collapse, and Trash live in the View menu.
+ * Add note / folder live directly inside the folder tree. */
+.files-view-btn { display: inline-flex; }

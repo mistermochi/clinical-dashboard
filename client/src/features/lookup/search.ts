@@ -18,6 +18,8 @@ export interface NoteSearchIndex {
   /** Everything a term may match, joined once per note version instead
    * of re-concatenating the whole body on every keystroke. */
   haystack: string;
+  /** Exact body reference cached for this entry (guards same-length edits). */
+  body?: string;
 }
 /* Cleaned search text per note version, so searching hundreds of cached
    bodies per keystroke does not re-clean every line every time. */
@@ -25,7 +27,7 @@ export const searchIndexCache = new Map<string, NoteSearchIndex>();
 export function noteSearchIndex(note: DisplayNote): NoteSearchIndex {
   const key = `${note.repoPath}|${note.sha ?? ""}|${note.body?.length ?? 0}|${note.title}|${note.aliases.join(",")}|${note.keywords}`;
   const cached = searchIndexCache.get(key);
-  if (cached) return cached;
+  if (cached && cached.body === note.body) return cached;
   const lines: SearchLine[] = [];
   if (note.body) {
     for (const raw of note.body.split(/\r?\n/)) {
@@ -54,6 +56,7 @@ export function noteSearchIndex(note: DisplayNote): NoteSearchIndex {
     aliasTexts,
     keywordsText,
     haystack: `${titleText} ${aliasTexts.join(" ")} ${keywordsText} ${folderText} ${originalText}`,
+    body: note.body,
   };
   // Evict oldest versions one by one; clearing the whole cache would
   // force a full-vault index rebuild on the next keystroke.

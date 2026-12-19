@@ -126,10 +126,8 @@ describe("sidebar sections", () => {
         copilotContent={<p>copilot-marker</p>}
         basketCount={2}
         basketContent={<p>basket-marker</p>}
-        pendingCount={0}
         onOpenNote={() => {}}
         onOutline={() => {}}
-        onOpenPending={() => {}}
       />,
     );
 

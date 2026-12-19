@@ -10,7 +10,6 @@ import {
   fetchRepoFile,
 } from "../../github";
 import { Button, Chip, ConfirmButton, Sheet, TextField } from "../../ui/primitives";
-import { MarkdownEditor } from "../editor/markdown-editor";
 import {
   type LinkWarning,
   type StagedOp,
@@ -887,58 +886,4 @@ export function ReviewSheet({
   );
 }
 
-/* ---------- staged-note editor ---------- */
 
-export function StagedNoteEditor({
-  path,
-  initialContent,
-  notes,
-  onSave,
-  onClose,
-}: {
-  path: string;
-  initialContent: string;
-  notes: readonly { title: string; aliases: readonly string[]; body?: string }[];
-  onSave: (content: string) => void;
-  onClose: () => void;
-}) {
-  const [text, setText] = useState(initialContent);
-  return (
-    <Sheet
-      label={`Edit ${displayName(path)}`}
-      title={`Edit ${displayName(path)}`}
-      dirty={text !== initialContent}
-      discardMessage="Discard your edits to this staged note?"
-      onClose={onClose}
-      className="ui-sheet--wide"
-    >
-      <p className="files-menu-path mono">
-        {path} · staged — saving updates the staged change, not GitHub yet
-      </p>
-      <MarkdownEditor
-        value={text}
-        onChange={setText}
-        ariaLabel={`Edit staged note ${displayName(path)}`}
-        variant="sheet"
-        notes={notes}
-        repoPath={path}
-      />
-      <div className="files-form-actions">
-        <Button variant="text" quiet type="button" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          variant="primary"
-          type="button"
-          disabled={text === initialContent}
-          onClick={() => {
-            onSave(text);
-            onClose();
-          }}
-        >
-          Save staged note
-        </Button>
-      </div>
-    </Sheet>
-  );
-}

@@ -50,12 +50,20 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px;
   margin: 0 0 16px;
 }
-.review-filter-entry { margin-left: auto; }
+.review-head-controls {
+  margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.review-settings-panel {
+  border: 1px solid var(--border); border-radius: var(--radius-10);
+  background: var(--hover); padding: 10px 12px; margin: 4px 0 12px;
+}
+.review-settings-panel .review-scope { margin: 0 0 10px; }
+.review-settings-panel .review-week-settings { margin: 0 0 8px; }
+.review-settings-panel .review-pilot { margin-top: 8px; }
 .review-row-foot { padding: 0 6px 8px; }
 .review-row-foot .ui-btn--text { min-height: 36px; padding: 2px 0; }
 .review-why { padding: 0 6px 16px; }
 .review-why .review-badges { margin-top: 0; }
-.review-why .review-row-actions { padding: 12px 0 0; }
 .review-week-actions {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
   margin-bottom: 8px;
@@ -82,11 +90,6 @@
   display: block; color: var(--text-faint); font-size: var(--fs-12-5);
   margin-top: 5px;
 }
-.review-row-actions {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 0 6px 14px 6px;
-}
-.review-snooze-options { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .review-pilot { margin-top: 36px; }
 .review-pilot > summary {
   cursor: pointer; font-weight: 700; font-size: var(--fs-17);
@@ -186,15 +189,21 @@
   .continue-btn { min-height: 48px; }
 }
 
-/* Touch targets (audit P1-13) + queue row foot actions inline right
- * (audit P1-14: Pin/Snooze beside Why, not only inside it) */
+/* Touch targets + compact queue row actions */
 .review-row-foot {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px;
 }
-.review-row-foot .review-row-pin { margin-left: auto; }
-.review-snooze-options { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.review-row-left, .review-row-right {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+}
+.review-row-right { margin-left: auto; }
+.review-snooze-select {
+  width: auto; min-height: 28px; padding: 2px 24px 2px 8px;
+  font-size: var(--fs-12-5); font-weight: 600; color: var(--dim);
+}
 @media (pointer: coarse) {
   .review-scope .ui-btn--text, .review-row-foot .ui-btn--text,
+  .review-snooze-select,
   .continue-btn, .review-scoring > summary, .review-pilot > summary {
     min-height: var(--touch);
   }

@@ -7,7 +7,6 @@ import "./copilot.css";
 import { copyText } from "../../app/helpers";
 import { Markdown } from "../../markdown";
 import { Button, Chip, ConfirmButton } from "../../ui/primitives";
-import { CopilotSettingsFields } from "./copilot-settings";
 import {
   type CopilotContextToggles,
   type InsertMode,
@@ -62,14 +61,15 @@ export function CopilotPanel({
   copilot,
   noteTitle,
   onInsert,
+  onOpenSettings,
 }: {
   copilot: CopilotApi;
   noteTitle: string;
   onInsert: (mode: InsertMode, text: string) => void;
+  onOpenSettings: () => void;
 }) {
   const {
     settings,
-    setSettings,
     toggles,
     setToggles,
     context,
@@ -82,7 +82,6 @@ export function CopilotPanel({
     sessionCostUsd,
   } = copilot;
   const [draft, setDraft] = useState("");
-  const [showSettings, setShowSettings] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   /* Stick to the bottom only while the reader is already there —
    * streaming tokens must not steal a scrolled-up reading position.
@@ -132,25 +131,21 @@ export function CopilotPanel({
     void send(question, sentParts);
   };
 
-  if (!hasKey && !showSettings) {
+  if (!hasKey) {
     return (
       <div className="copilot-panel">
         <p className="side-empty">
           Chat with an AI about “{noteTitle}” — ask questions, check
-          wording, draft sections. Bring your own OpenRouter key; the
-          note is sent only when you tap Send, and replies never edit
-          the note by themselves.
+          wording, draft sections. Copilot requires an OpenRouter API key configured in Settings.
         </p>
-        <ol className="gh-steps">
-          <li>
-            Create a key at <b>openrouter.ai/keys</b> and add a small
-            credit balance.
-          </li>
-          <li>Paste it below. It stays in this browser only.</li>
-          <li>Pick a model, or keep the default.</li>
-        </ol>
-        <CopilotSettingsFields settings={settings} onChange={setSettings} />
-        <p className="copilot-warning">
+        <Button
+          variant="primary"
+          type="button"
+          onClick={onOpenSettings}
+        >
+          Open Copilot settings
+        </Button>
+        <p className="copilot-warning mt-4">
           No patient data: never paste identifiable patient details
           into Copilot.
         </p>
@@ -338,22 +333,8 @@ export function CopilotPanel({
               Clear chat
             </ConfirmButton>
           )}
-          <Button
-            variant="text"
-            type="button"
-            aria-expanded={showSettings}
-            onClick={() => setShowSettings((v) => !v)}
-          >
-            {showSettings ? "Hide settings" : "Key & model"}
-          </Button>
         </div>
       </form>
-
-      {showSettings && (
-        <div className="copilot-settings">
-          <CopilotSettingsFields settings={settings} onChange={setSettings} />
-        </div>
-      )}
 
       <p className="copilot-meta">
         {settings.model}

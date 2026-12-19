@@ -35,9 +35,9 @@ export const MergeReview = lazy(() =>
     default: m.MergeReview,
   })),
 );
-export const StagedNoteEditor = lazy(() =>
-  import("../features/files/op-sheets").then((m) => ({
-    default: m.StagedNoteEditor,
+export const InlineStagedEditor = lazy(() =>
+  import("../features/files/staged-inline-editor").then((m) => ({
+    default: m.InlineStagedEditor,
   })),
 );
 export const BasketPanel = lazy(() =>
