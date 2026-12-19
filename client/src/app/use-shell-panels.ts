@@ -119,11 +119,17 @@ export function useShellPanels() {
   const rightVisible = isFullDesktop ? !rightCollapsed : detailsOpen;
   const toggleLeft = useCallback(() => {
     if (isFullDesktop) setLeftCollapsed((v) => !v);
-    else setDrawerOpen((v) => !v);
+    else {
+      setDetailsOpen(false);
+      setDrawerOpen((v) => !v);
+    }
   }, [isFullDesktop]);
   const toggleRight = useCallback(() => {
     if (isFullDesktop) setRightCollapsed((v) => !v);
-    else setDetailsOpen((v) => !v);
+    else {
+      setDrawerOpen(false);
+      setDetailsOpen((v) => !v);
+    }
   }, [isFullDesktop]);
   /** Reveal the right sidebar (uncollapse on desktop, open the
    *  drawer below it) with one section expanded and scrolled to. */
@@ -131,14 +137,17 @@ export function useShellPanels() {
     (id: DetailsSection) => {
       openSection(id);
       if (isFullDesktop) setRightCollapsed(false);
-      else setDetailsOpen(true);
+      else {
+        setDrawerOpen(false);
+        setDetailsOpen(true);
+      }
       requestAnimationFrame(() =>
         document
           .querySelector(`[data-details-section="${id}"]`)
           ?.scrollIntoView({ block: "start" }),
       );
     },
-    [isFullDesktop, openSection],
+    [isFullDesktop, openSection, setDrawerOpen],
   );
   const focusMode = useCallback(() => {
     if (leftVisible || rightVisible) {

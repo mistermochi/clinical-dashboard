@@ -1,19 +1,17 @@
-/* Left panel screen composition (moved verbatim from App.tsx,
- * tranche B): drawer nav + per-mode list screens (Review / Notes
- * Search+Folders / Inbox), Evidence filter slot, Settings context.
+/* Left panel screen composition: per-mode list screens (Review /
+ * Notes Search+Folders / Inbox), Evidence filter slot, Settings context.
  * Notes segments stay mounted once visited, as before. */
 import { Suspense } from "react";
 import { GH_REPO } from "../github";
 import { NotesBrowser } from "../features/notes/notes-browser";
 import { IconPanelLeft } from "../ui/icons";
 import { IconButton } from "../ui/primitives";
-import { AppDrawerNav } from "../ui/app-shell";
 import { Files, Inbox, ReviewHome } from "./lazy-screens";
 import type { ShellState } from "./shell-state";
 
 export function LeftPanel({ shell }: { shell: ShellState }) {
-  const { panels, scroll, mode, navItems, addItem, settingsItem, topEntry, topNote, state, queueEntries, review, vault, inbox, filesSync, reviewSync, pendingUpdatePaths, batches, batchIdx, setBatchIdx, selectNote, openEditor, goMode, goNotes, notesVisited, studyVisited, inboxVisited, searchableNotes, notes, submitSearchMiss, scanBodies, revealPath, setRevealPath, setExtraNote, setNotice, filesIntent, setFilesIntent, handleOpenNote, setPendingTrayOpen, reviewComplete } = shell;
-  const { isFullDesktop, isDesktop, toggleLeft, setDrawerOpen, setEvidenceSlot, showSidebarSection } = panels;
+  const { panels, scroll, mode, topEntry, topNote, state, queueEntries, review, vault, inbox, filesSync, reviewSync, pendingUpdatePaths, batches, batchIdx, setBatchIdx, selectNote, openEditor, goMode, goNotes, notesVisited, studyVisited, inboxVisited, searchableNotes, notes, submitSearchMiss, scanBodies, revealPath, setRevealPath, setExtraNote, setNotice, filesIntent, setFilesIntent, handleOpenNote, setPendingTrayOpen, reviewComplete } = shell;
+  const { isFullDesktop, isDesktop, toggleLeft, setEvidenceSlot, showSidebarSection } = panels;
   const { listPaneRef, handleListKeyDown, leftScrollRef, leftKey } = scroll;
   const {
     connected, ghStatus, connection, vaultEntries, vaultFiles, treeFailed,
@@ -24,7 +22,7 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
     queuedCaptures, refreshInbox, handleIssueChanged, syncQueuedCaptures, discardQueued,
   } = inbox;
   return (
-        <aside className="left-sidebar pb-safe" aria-label="Left panel">
+        <aside id="left-sidebar" className="left-sidebar pb-safe" aria-label="Left panel">
           <div className="side-head">
             <h2>{mode === "study" ? "Review" : mode === "notes" ? "Notes" : mode === "evidence" ? "Evidence" : mode === "inbox" ? "Inbox" : "Settings"}</h2>
             <IconButton
@@ -35,19 +33,9 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
               {IconPanelLeft}
             </IconButton>
           </div>
-          {/* Phone only (CSS): global nav at the top of the hamburger
-              drawer, above the current panel. Mode switches close the
-              drawer via switchMode; Add closes it before its menu. */}
-          <AppDrawerNav
-            items={[...navItems, addItem, settingsItem]}
-            onItem={(item) => {
-              if (item.id === "add") setDrawerOpen(false);
-              item.onClick();
-            }}
-          />
         <div
           ref={listPaneRef}
-          className={`list-pane${topEntry ? " is-hidden" : ""}`}
+          className="list-pane"
           onKeyDown={handleListKeyDown}
           onScroll={(e) => {
             if (isDesktop)

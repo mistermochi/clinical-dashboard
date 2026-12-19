@@ -40,7 +40,7 @@ import {
   LEFT_PANEL_MIN,
   clampLeftPanelWidth,
 } from "./app/desktop-panel";
-import { AppRibbon, AppShell } from "./ui/app-shell";
+import { AppDrawerNav, AppRibbon, AppShell } from "./ui/app-shell";
 import { useModalTrap } from "./ui/primitives";
 import { useShellPanels } from "./app/use-shell-panels";
 import { useRouteSync } from "./app/use-route-sync";
@@ -181,11 +181,15 @@ export function App() {
   const drawerActive = !isFullDesktop && (drawerOpen || detailsOpen);
   useEffect(() => {
     drawerRef.current = drawerActive
-      ? (document.querySelector<HTMLElement>(
-          detailsOpen ? ".right-sidebar" : ".left-sidebar",
-        ) ?? document.querySelector<HTMLElement>(".left-sidebar"))
+      ? document.querySelector<HTMLElement>(
+          detailsOpen
+            ? ".right-sidebar"
+            : isPhone
+              ? ".mobile-nav-drawer"
+              : ".left-sidebar",
+        )
       : null;
-  }, [drawerActive, detailsOpen]);
+  }, [drawerActive, detailsOpen, isPhone]);
   useModalTrap({
     active: drawerActive,
     containerRef: drawerRef,
@@ -626,7 +630,7 @@ const advanceAfterEditor = useCallback(
 );
 
 const headerTitle =
-  topNote && isPhone
+  topNote && mode !== "github" && isPhone
     ? topNote.title
   : mode === "study"
     ? "Review"
@@ -702,7 +706,7 @@ const wordCount = topNote
   return (
     <VaultImageProvider value={imageContext}>
     <AppShell
-      className={`${isPhone ? "is-phone" : isTablet ? "is-tablet" : "is-desktop"}${isWide ? " is-wide" : ""}${topEntry ? " has-note" : ""}${drawerOpen ? " drawer-open" : ""}${detailsOpen ? " details-open" : ""}`}
+      className={`${isPhone ? "is-phone" : isTablet ? "is-tablet" : "is-desktop"} mode-${mode}${isWide ? " is-wide" : ""}${topEntry ? " has-note" : ""}${drawerOpen ? " drawer-open" : ""}${detailsOpen ? " details-open" : ""}`}
       ribbon={<AppRibbon items={navItems} addItem={addItem} settingsItem={settingsItem} />}
       header={<ShellHeader shell={shell} />}
       alerts={<ShellAlerts shell={shell} />}
@@ -714,6 +718,17 @@ const wordCount = topNote
         className={`workspace${leftCollapsed && isFullDesktop ? " left-collapsed" : ""}${(rightCollapsed || !topNote || mode === "github") && isFullDesktop ? " right-collapsed" : ""}`}
         style={{ "--left-panel-w": `${leftPanelW}px`, "--right-panel-w": `${rightPanelW}px` } as CSSProperties}
       >
+        {isPhone && (
+          <div id="mobile-nav-drawer" className="mobile-nav-drawer">
+            <AppDrawerNav
+              items={[...navItems, addItem, settingsItem]}
+              onItem={(item) => {
+                if (item.id === "add") setDrawerOpen(false);
+                item.onClick();
+              }}
+            />
+          </div>
+        )}
         {(drawerOpen || (detailsOpen && !isPhone)) && !isFullDesktop && (
           <button
             type="button"

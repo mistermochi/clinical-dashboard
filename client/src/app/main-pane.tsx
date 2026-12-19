@@ -151,7 +151,14 @@ export function MainPane({ shell }: { shell: ShellState }) {
               setMode("notes");
               setLastMainMode("notes");
               if (isFullDesktop) setLeftCollapsed(false);
-              else setDrawerOpen(true);
+              else if (isPhone) {
+                closeNote();
+                setDrawerOpen(false);
+                setDetailsOpen(false);
+              } else {
+                setDetailsOpen(false);
+                setDrawerOpen(true);
+              }
             }}
             onOpenNote={handleOpenNote}
             onAdvance={advanceStudy}
