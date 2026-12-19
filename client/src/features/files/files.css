@@ -328,11 +328,6 @@
   flex-wrap: wrap;
   padding: 2px 4px;
 }
-.files-tree-add-row.is-root {
-  margin-top: 6px;
-  padding: 6px 6px 2px;
-  border-top: 1px solid var(--border);
-}
 .files-tree-add-btn {
   appearance: none;
   border: none;

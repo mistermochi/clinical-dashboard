@@ -25,6 +25,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ShadcnBadge } from "@/components/ui/badge";
+import { ShadcnButton as TreeButton } from "@/components/ui/button";
 import { FileTree, FileTreeFolder, FileTreeFile } from "@/components/ui/file-tree";
 import { REPO } from "../../app/helpers";
 import type { DisplayNote, Notice } from "../../app/types";
@@ -347,7 +349,12 @@ export function Files({
     const isDragging =
       dragItems?.some((i) => i.path === node.path && i.folder === isFolder) ?? false;
     const stagedBadge = node.staged ? (
-      <span className="files-staged-badge">{node.staged === "folder" ? "staged" : node.staged}</span>
+      <ShadcnBadge
+        variant="outline"
+        className="h-4 rounded-sm px-1 text-[10px] font-medium uppercase text-muted-foreground"
+      >
+        {node.staged === "folder" ? "staged" : node.staged}
+      </ShadcnBadge>
     ) : null;
     const pinBadge = pinned ? <span className="files-pin-dot">{IconPin}</span> : null;
     const target: MenuTarget = {
@@ -368,9 +375,11 @@ export function Files({
       .filter(Boolean)
       .join(" ");
     const selectCheckbox = selectMode ? (
-      <button
+      <TreeButton
         type="button"
-        className="files-row-check"
+        variant="ghost"
+        size="icon"
+        className="files-row-check h-7 w-7 rounded-sm p-0"
         aria-label={`${selected ? "Deselect" : "Select"} ${node.name}`}
         aria-pressed={selected}
         onClick={(e) => toggleSelect(item, e.shiftKey)}
@@ -378,7 +387,7 @@ export function Files({
         <span className={`files-check-box${selected ? " is-on" : ""}`}>
           {selected ? "✓" : ""}
         </span>
-      </button>
+      </TreeButton>
     ) : null;
 
     if (isFolder) {
@@ -444,33 +453,39 @@ export function Files({
             !selectMode ? (
               <>
                 <div className="files-row-actions">
-                  <IconButton
+                  <TreeButton
                     type="button"
-                    className="files-row-action"
+                    variant="ghost"
+                    size="icon"
+                    className="files-row-action h-7 w-7 rounded-sm p-0"
                     aria-label={`New note in ${node.name}`}
                     title={`New note in ${node.name}`}
                     onClick={() => setOpRequest({ type: "new-note", folder: node.path })}
                   >
                     {IconFilePlus}
-                  </IconButton>
-                  <IconButton
+                  </TreeButton>
+                  <TreeButton
                     type="button"
-                    className="files-row-action"
+                    variant="ghost"
+                    size="icon"
+                    className="files-row-action h-7 w-7 rounded-sm p-0"
                     aria-label={`New folder in ${node.name}`}
                     title={`New folder in ${node.name}`}
                     onClick={() => setOpRequest({ type: "new-folder", folder: node.path })}
                   >
                     {IconFolderPlus}
-                  </IconButton>
+                  </TreeButton>
                 </div>
-                <IconButton
+                <TreeButton
                   type="button"
-                  className="files-row-menu"
+                  variant="ghost"
+                  size="icon"
+                  className="files-row-menu h-7 w-7 rounded-sm p-0"
                   aria-label={`Actions for ${node.name}`}
                   onClick={() => setMenu(target)}
                 >
                   {IconDots}
-                </IconButton>
+                </TreeButton>
               </>
             ) : null
           }
@@ -478,24 +493,28 @@ export function Files({
           {isOpen && node.children.map((child, childIdx) => renderTreeNode(child, childIdx))}
           {showEmptyAdd && (
             <div className="files-tree-add-row py-1">
-              <button
+              <TreeButton
                 type="button"
+                variant="ghost"
+                size="sm"
                 className="files-tree-add-btn"
                 aria-label={`New note in ${node.name}`}
                 onClick={() => setOpRequest({ type: "new-note", folder: node.path })}
               >
                 {IconFilePlus}
                 <span>New note</span>
-              </button>
-              <button
+              </TreeButton>
+              <TreeButton
                 type="button"
+                variant="ghost"
+                size="sm"
                 className="files-tree-add-btn"
                 aria-label={`New folder in ${node.name}`}
                 onClick={() => setOpRequest({ type: "new-folder", folder: node.path })}
               >
                 {IconFolderPlus}
                 <span>New folder</span>
-              </button>
+              </TreeButton>
             </div>
           )}
         </FileTreeFolder>
@@ -529,14 +548,16 @@ export function Files({
         }
         actions={
           !selectMode ? (
-            <IconButton
+            <TreeButton
               type="button"
-              className="files-row-menu"
+              variant="ghost"
+              size="icon"
+              className="files-row-menu h-7 w-7 rounded-sm p-0"
               aria-label={`Actions for ${node.name}`}
               onClick={() => setMenu(target)}
             >
               {IconDots}
-            </IconButton>
+            </TreeButton>
           ) : null
         }
         onFocus={() => {
@@ -1458,17 +1479,43 @@ export function Files({
           </div>
         )}
         <div className="files-toolbar">
+          {!selectMode && (
+            <>
+              <TreeButton
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-sm p-0 text-muted-foreground"
+                aria-label="New note in vault root"
+                title="New note"
+                onClick={() => setOpRequest({ type: "new-note", folder: "" })}
+              >
+                {IconFilePlus}
+              </TreeButton>
+              <TreeButton
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-sm p-0 text-muted-foreground"
+                aria-label="New folder in vault root"
+                title="New folder"
+                onClick={() => setOpRequest({ type: "new-folder", folder: "" })}
+              >
+                {IconFolderPlus}
+              </TreeButton>
+            </>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                variant="text"
-                quiet
+              <TreeButton
+                variant="ghost"
+                size="sm"
                 type="button"
                 className="files-view-btn"
               >
                 <SlidersHorizontal className="size-3.5" aria-hidden="true" />
                 View
-              </Button>
+              </TreeButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               <DropdownMenuCheckboxItem
@@ -1502,25 +1549,27 @@ export function Files({
             </DropdownMenuContent>
           </DropdownMenu>
           {trashItems.length > 0 && (
-            <Button
-              variant="text"
-              quiet
+            <TreeButton
+              variant="ghost"
+              size="sm"
               type="button"
+              className="h-8 px-2 text-xs"
               aria-label={`Trash, ${trashItems.length} items`}
               onClick={() => setTrashOpen(true)}
             >
               Trash ({trashItems.length})
-            </Button>
+            </TreeButton>
           )}
-          <Button
-            variant="text"
-            quiet
+          <TreeButton
+            variant="ghost"
+            size="sm"
             type="button"
+            className="ml-auto h-8 px-2 text-xs"
             aria-pressed={selectMode}
             onClick={() => (selectMode ? exitSelect() : enterSelect())}
           >
             Select
-          </Button>
+          </TreeButton>
         </div>
         {selectMode && (
           <div className="files-select-bar" role="status">
@@ -1658,28 +1707,6 @@ export function Files({
             {tree.map((node, index) => renderTreeNode(node, index, true))}
             {tree.length === 0 && (
               <p className="no-result">No files to show.</p>
-            )}
-            {!selectMode && (
-              <div className="files-tree-add-row is-root">
-                <button
-                  type="button"
-                  className="files-tree-add-btn"
-                  aria-label="New note in vault root"
-                  onClick={() => setOpRequest({ type: "new-note", folder: "" })}
-                >
-                  {IconFilePlus}
-                  <span>New note</span>
-                </button>
-                <button
-                  type="button"
-                  className="files-tree-add-btn"
-                  aria-label="New folder in vault root"
-                  onClick={() => setOpRequest({ type: "new-folder", folder: "" })}
-                >
-                  {IconFolderPlus}
-                  <span>New folder</span>
-                </button>
-              </div>
             )}
           </FileTree>
         </>
