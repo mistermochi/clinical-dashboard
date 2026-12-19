@@ -64,7 +64,7 @@ describe("context chips", () => {
     const system = buildSystemMessage(noBody, allOn);
     expect(system).toContain("full text not loaded yet");
     expect(system).not.toContain("## Assessment");
-    expect(contextSummary(noBody, allOn)[0]).toContain("not loaded yet");
+    expect(contextSummary(noBody, allOn)[0]).toContain("title only, body not loaded");
   });
 
   test("messages: system, history, question in order", () => {

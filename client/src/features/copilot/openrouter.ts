@@ -101,7 +101,7 @@ export function contextSummary(
     parts.push(
       context.noteBody
         ? `note “${context.noteTitle}” (full text)`
-        : `note “${context.noteTitle}” (full text not loaded yet)`,
+        : `note “${context.noteTitle}” — title only, body not loaded`,
     );
   if (toggles.selection && context.selection.trim())
     parts.push(`selection (${context.selection.trim().length} chars)`);

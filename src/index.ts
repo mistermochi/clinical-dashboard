@@ -59,6 +59,10 @@ async function ingestDocument(request: Request, env: Env): Promise<Response> {
     // Re-upload refreshes parsed sections (e.g. page markers added).
     await env.DB.prepare("DELETE FROM doc_sections WHERE document_id=?").bind(existing.id).run();
     await storeSections(env, existing.id, sections);
+    // Already-ingested duplicate still completes the inbox item, so
+    // it does not sit in Accepted inviting another Ingest tap.
+    if (meta.inboxId)
+      await env.DB.prepare("UPDATE evidence_inbox SET status='ingested' WHERE id=?").bind(meta.inboxId).run();
     return json({ result: { id: existing.id, duplicate: true, sections: sections.length } });
   }
   const r2Key = `pdf/${sha256}.pdf`;

@@ -75,6 +75,7 @@ export function CopilotPanel({
     context,
     thread,
     send,
+    retry,
     stop,
     clearThread,
     clearSelection,
@@ -82,26 +83,50 @@ export function CopilotPanel({
   } = copilot;
   const [draft, setDraft] = useState("");
   const [showSettings, setShowSettings] = useState(false);
-  const [inputError, setInputError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  /* Stick to the bottom only while the reader is already there —
+   * streaming tokens must not steal a scrolled-up reading position.
+   * A fresh user turn always scrolls (the reader just sent it). */
+  const stickToBottomRef = useRef(true);
+  const prevTurnCountRef = useRef(thread.turns.length);
+  /* Screen-reader announcement: completion only. The turns list is
+   * NOT a live region, so streamed tokens never flood AT. */
+  const [announcement, setAnnouncement] = useState("");
+  const wasStreamingRef = useRef(thread.streaming);
   const hasKey = settings.apiKey.trim().length > 0;
   const sentParts = context ? contextSummary(context, toggles) : [];
+  const titleOnly = toggles.note && !!context && !context.noteBody;
 
   useEffect(() => {
     const list = listRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
+    const last = thread.turns[thread.turns.length - 1];
+    const freshUserTurn =
+      thread.turns.length > prevTurnCountRef.current && last?.role === "user";
+    prevTurnCountRef.current = thread.turns.length;
+    if (list && (stickToBottomRef.current || freshUserTurn))
+      list.scrollTop = list.scrollHeight;
   }, [thread.turns]);
+
+  useEffect(() => {
+    if (wasStreamingRef.current && !thread.streaming) {
+      const last = [...thread.turns].reverse().find((t) => t.role === "assistant");
+      setAnnouncement(
+        last?.error
+          ? "Copilot reply failed. Retry is available on the error."
+          : last?.stopped
+            ? "Copilot stopped."
+            : "Copilot reply complete.",
+      );
+    }
+    wasStreamingRef.current = thread.streaming;
+  }, [thread.streaming, thread.turns]);
 
   const toggle = (key: keyof CopilotContextToggles) =>
     setToggles({ ...toggles, [key]: !toggles[key] });
 
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
-    if (!draft.trim()) {
-      setInputError("Write a question first.");
-      return;
-    }
-    setInputError(null);
+    if (!draft.trim() || thread.streaming) return;
     const question = draft;
     setDraft("");
     void send(question, sentParts);
@@ -157,7 +182,7 @@ export function CopilotPanel({
       >
         {chip(
           "note",
-          context?.noteBody ? "Note (full text)" : "Note (not loaded)",
+          context?.noteBody ? "Note (full text)" : "Note title only (body not loaded)",
         )}
         {chip(
           "selection",
@@ -182,13 +207,28 @@ export function CopilotPanel({
           </Button>
         )}
       </div>
-      <p className="copilot-sends" aria-live="polite">
+      <p className="copilot-sends">
         {sentParts.length
           ? `Sends: ${sentParts.join(" · ")}`
           : "Sends: your message only"}
       </p>
+      {titleOnly && (
+        <p className="copilot-title-only">
+          Note body not loaded — Send includes the note title only,
+          not the note text.
+        </p>
+      )}
+      <p className="sr-only" role="status">{announcement}</p>
 
-      <div className="copilot-turns" ref={listRef} aria-live="polite">
+      <div
+        className="copilot-turns"
+        ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stickToBottomRef.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+      >
         {thread.turns.length === 0 && (
           <p className="side-empty">
             Ask about this note — e.g. “What is missing for a GP
@@ -211,7 +251,7 @@ export function CopilotPanel({
               {turn.text ? (
                 <Markdown source={turn.text} className="copilot-md" />
               ) : thread.streaming ? (
-                <p className="copilot-turn-meta" role="status">
+                <p className="copilot-turn-meta">
                   Thinking…
                 </p>
               ) : null}
@@ -219,9 +259,23 @@ export function CopilotPanel({
                 <p className="copilot-turn-meta">Stopped.</p>
               )}
               {turn.error && (
-                <p className="form-error" role="alert">
-                  {turn.error}
-                </p>
+                <>
+                  <p className="form-error" role="alert">
+                    {turn.error}
+                  </p>
+                  {!thread.streaming && (
+                    <div className="copilot-turn-actions">
+                      <Button
+                        variant="quiet"
+                        type="button"
+                        aria-label="Retry last Copilot question"
+                        onClick={() => void retry()}
+                      >
+                        Retry
+                      </Button>
+                    </div>
+                  )}
+                </>
               )}
               {turn.model && turn.usage && (
                 <p className="copilot-turn-meta">
@@ -254,14 +308,22 @@ export function CopilotPanel({
             }
           }}
         />
-        {inputError && <p className="form-error">{inputError}</p>}
         <div className="copilot-form-actions">
           {thread.streaming ? (
             <Button variant="quiet" type="button" onClick={stop}>
               Stop
             </Button>
           ) : (
-            <Button variant="primary" type="submit">
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={!draft.trim() || !context}
+              aria-label={
+                titleOnly
+                  ? "Send (note title only — body not loaded)"
+                  : undefined
+              }
+            >
               Send
             </Button>
           )}
