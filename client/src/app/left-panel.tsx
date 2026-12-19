@@ -12,7 +12,7 @@ import { Files, Inbox, ReviewHome } from "./lazy-screens";
 import type { ShellState } from "./shell-state";
 
 export function LeftPanel({ shell }: { shell: ShellState }) {
-  const { panels, scroll, mode, navItems, addItem, settingsItem, topEntry, topNote, state, queueEntries, review, vault, inbox, filesSync, reviewSync, basket, pendingUpdatePaths, batches, batchIdx, setBatchIdx, selectNote, openEditor, goMode, goNotes, notesVisited, notesSegment, chooseNotesSegment, visibleNotes, notes, submitSearchMiss, foldersVisited, scanBodies, revealPath, setRevealPath, setExtraNote, setNotice, filesIntent, setFilesIntent, handleOpenNote, setPendingTrayOpen, setBasketSheetOpen, pendingCount } = shell;
+  const { panels, scroll, mode, navItems, addItem, settingsItem, topEntry, topNote, state, queueEntries, review, vault, inbox, filesSync, reviewSync, basket, pendingUpdatePaths, batches, batchIdx, setBatchIdx, selectNote, openEditor, goMode, goNotes, notesVisited, notesSegment, chooseNotesSegment, visibleNotes, notes, submitSearchMiss, foldersVisited, scanBodies, revealPath, setRevealPath, setExtraNote, setNotice, filesIntent, setFilesIntent, handleOpenNote, setPendingTrayOpen, setBasketSheetOpen, pendingCount, reviewComplete } = shell;
   const { isFullDesktop, isDesktop, toggleLeft, setDrawerOpen, setEvidenceSlot, showSidebarSection } = panels;
   const { listPaneRef, handleListKeyDown, leftScrollRef, leftKey } = scroll;
   const {
@@ -72,6 +72,7 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
               batchIdx={batchIdx}
               onBatchIdx={setBatchIdx}
               activeSlug={topEntry?.slug ?? null}
+              sessionComplete={reviewComplete}
               onOpenNote={(note) => selectNote(note.slug, { study: true })}
               onEvidence={(note) => {
                 selectNote(note.slug, { study: true, evidence: true });

@@ -7,10 +7,11 @@ import { NotePage } from "../features/note/note-page";
 import { ErrorBoundary } from "../ui/error-boundary";
 import { Button } from "../ui/primitives";
 import { EvidenceHome, GithubPanel, UpdateEditor } from "./lazy-screens";
+import { weekProgress } from "../features/review/review-state";
 import type { ShellState } from "./shell-state";
 
 export function MainPane({ shell }: { shell: ShellState }) {
-  const { panels, scroll, mode, topEntry, topNote, setNotice, vault, inbox, state, evidenceVisited, notes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, notesSegment } = shell;
+  const { panels, scroll, mode, topEntry, topNote, setNotice, vault, inbox, state, evidenceVisited, notes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, notesSegment, reviewComplete } = shell;
   const {
     isPhone, isFullDesktop, evidenceSlot, noteSidebarSlot, closeNoteSidebar,
     setLeftCollapsed, setDrawerOpen,
@@ -92,7 +93,12 @@ export function MainPane({ shell }: { shell: ShellState }) {
               review={review}
               onNotice={setNotice}
               onClose={() => setEditorNote(null)}
-              onDone={(outcome) => advanceAfterEditor(editorNote.note, outcome)}
+              onDone={(outcome) => {
+                /* Plain edit (incl. Copilot insert) never advances
+                   a Review session — only a Review outcome does. */
+                if (editorNote.reviewContext)
+                  advanceAfterEditor(editorNote.note, outcome);
+              }}
               onInboxChanged={() => void refreshInbox()}
               ensureBody={ensureBody}
               bodyLoading={bodyLoadingPaths.has(editorNote.note.repoPath)}
@@ -108,6 +114,11 @@ export function MainPane({ shell }: { shell: ShellState }) {
             github={connected ? connection : null}
             issues={inboxIssues}
             study={Boolean(topEntry.study)}
+            studyProgress={
+              topEntry.study
+                ? weekProgress(review.state.weekSet, topNote.repoPath)
+                : null
+            }
             query={topEntry.query}
             heading={topEntry.heading}
             review={review}
@@ -157,8 +168,10 @@ export function MainPane({ shell }: { shell: ShellState }) {
           <div className="detail-pane detail-empty" aria-hidden="true">
             <div className="detail-empty-inner">
               <p className="detail-empty-title">
-                {mode === "study"
-                  ? "Select a note from the queue"
+                {mode === "study" && reviewComplete
+                  ? "Done for this week."
+                  : mode === "study"
+                    ? "Select a note from the queue"
                   : mode === "inbox"
                     ? "Select an uncertainty or open its note"
                     : notesSegment === "folders"

@@ -9,6 +9,7 @@ import {
   type UpdatePullRequestInput,
   UpdateConflictError,
   UpdateMergeNeededError,
+  buildProposedNote,
   createUpdatePullRequest,
   fetchNoteSnapshot,
   fetchPullRequest,
@@ -967,5 +968,53 @@ describe("three-way merge on file-changed (Phase 4)", () => {
       ),
     ).rejects.toBeInstanceOf(UpdateMergeNeededError);
     expect(fake.calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+});
+
+describe("review dates bump only on a Review outcome (audit P0-4)", () => {
+  test("plain edit: frontmatter diff is empty, dates untouched", () => {
+    const built = buildProposedNote(
+      NOTE_RAW,
+      input({ bumpReviewDates: false, practiceChange: "" }),
+    );
+    expect(built.frontmatterChanges).toEqual([]);
+    expect(built.text).toContain("evidence_last_checked: 2026-01-01");
+    expect(built.text).toContain("review_due: 2027-01-04");
+    expect(built.text).toContain("- Start levothyroxine 50 mcg");
+  });
+
+  test("review outcome still bumps both dates", () => {
+    const built = buildProposedNote(NOTE_RAW, input({ practiceChange: "" }));
+    expect(built.text).toContain("evidence_last_checked: 2026-12-16");
+    expect(built.text).toContain("review_due: 2027-12-16");
+    expect(
+      built.frontmatterChanges.map((c) => c.key),
+    ).toEqual(["evidence_last_checked", "review_due"]);
+  });
+
+  test("explicit Properties override wins over the no-bump plain edit", () => {
+    const built = buildProposedNote(
+      NOTE_RAW,
+      input({
+        bumpReviewDates: false,
+        practiceChange: "",
+        frontmatterOverrides: { review_due: ["review_due: 2027-03-01"] },
+      }),
+    );
+    expect(built.text).toContain("review_due: 2027-03-01");
+    expect(built.text).toContain("evidence_last_checked: 2026-01-01");
+  });
+
+  test("queued flag parses; legacy rows default to bump", () => {
+    const row = (update: Record<string, unknown>) => ({
+      id: 9,
+      kind: "update_pr",
+      noteSlug: "hypothyroidism",
+      noteTitle: "Hypothyroidism",
+      detail: { repoPath: NOTE_PATH, update },
+    });
+    expect(queuedUpdate(row({ bumpReviewDates: false }))?.bumpReviewDates)
+      .toBe(false);
+    expect(queuedUpdate(row({}))?.bumpReviewDates).toBe(true);
   });
 });

@@ -5,7 +5,7 @@ import { type CaptureInput, type CaptureResult, type DisplayNote, type Notice, t
 import { type GithubConnection, type InboxIssue, addMonths, createInboxIssue, createIssue, createReviewPullRequest, reviewMonthsFor, specialtyLabel, todayLocal } from "../../github";
 import { headingSlug } from "../../markdown";
 import { IconExt } from "../../ui/icons";
-import { Sheet } from "../../ui/primitives";
+import { Button, Sheet } from "../../ui/primitives";
 import { NoteSidebarOps } from "./note-sidebar";
 import { inferDepth } from "../review/queue";
 import {
@@ -29,6 +29,7 @@ export function NotePage({
   github,
   issues,
   study,
+  studyProgress,
   query,
   heading,
   review,
@@ -53,6 +54,8 @@ export function NotePage({
   issues: InboxIssue[] | null;
   /** Opened from the Study queue: outcomes advance to the next note. */
   study: boolean;
+  /** "1 of 3" in this week's set, when the note is in it. */
+  studyProgress?: { current: number; total: number } | null;
   query?: string;
   heading?: string;
   review: ReviewStateApi;
@@ -174,6 +177,7 @@ export function NotePage({
       practiceChange: "",
       reviewDue: addMonths(todayLocal(), reviewMonthsFor(volatility)),
       reviewDueEdited: false,
+      bumpReviewDates: true,
       volatility,
       depth: inferDepth(note),
       specialty: note.folderSpecialty || note.specialty,
@@ -402,6 +406,75 @@ export function NotePage({
         allNotes={allNotes}
         onOpen={(target) => onOpenNote(target.slug)}
       />
+      {/* Review session outcome bar (audit P0-6): on phone the
+          decision must not hide behind the panel icon. Sticky at
+          the note foot, visible without opening the drawer;
+          desktop keeps the sidebar actions (CSS hides this). */}
+      {study && (
+        <div className="study-outcome-bar">
+          {(actionError || fallback) && (
+            <p className="study-outcome-error" role="alert">
+              <span>{actionError}</span>
+              {fallback && (
+                <Button
+                  variant="text"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    const outcome = fallback;
+                    setFallback(null);
+                    void queueFallback(outcome).catch(() => {});
+                  }}
+                >
+                  Queue instead
+                </Button>
+              )}
+            </p>
+          )}
+          <div
+            className="study-outcome-actions"
+            role="group"
+            aria-label="Review outcome"
+          >
+            {studyProgress && (
+              <span
+                className="study-progress"
+                aria-label={`Note ${studyProgress.current} of ${studyProgress.total} this week`}
+              >
+                {studyProgress.current} of {studyProgress.total}
+              </span>
+            )}
+            <Button
+              variant="primary"
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void performOutcome("done").catch(() => {})
+              }
+            >
+              {ghBusy ? "Working…" : "Done"}
+            </Button>
+            <Button
+              variant="quiet"
+              type="button"
+              disabled={busy}
+              onClick={() => setShowCapture(true)}
+            >
+              Uncertain
+            </Button>
+            <Button
+              variant="quiet"
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void performOutcome("skipped").catch(() => {})
+              }
+            >
+              Skip
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Every note action lives in the right sidebar (desktop) /
           full-page drawer (phone) — nothing floats over the note,

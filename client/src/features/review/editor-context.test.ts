@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { editorShowsContext } from "./editor-context";
+import {
+  editorBumpsReviewDates,
+  editorShowsContext,
+} from "./editor-context";
 
 describe("editorShowsContext", () => {
   test("plain edit with empty basket shows no review context", () => {
@@ -11,5 +14,17 @@ describe("editorShowsContext", () => {
   test("non-empty basket shows context from anywhere", () => {
     expect(editorShowsContext(false, 2)).toBe(true);
     expect(editorShowsContext(true, 2)).toBe(true);
+  });
+});
+
+describe("editorBumpsReviewDates (audit P0-4)", () => {
+  test("plain edit never bumps the dates", () => {
+    expect(editorBumpsReviewDates(false, "updated")).toBe(false);
+    expect(editorBumpsReviewDates(false, "no-change")).toBe(false);
+  });
+  test("review outcome bumps, needs-work does not", () => {
+    expect(editorBumpsReviewDates(true, "updated")).toBe(true);
+    expect(editorBumpsReviewDates(true, "no-change")).toBe(true);
+    expect(editorBumpsReviewDates(true, "needs-work")).toBe(false);
   });
 });

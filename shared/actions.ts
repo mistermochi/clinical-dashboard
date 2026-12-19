@@ -132,6 +132,9 @@ export const actionSchemas = {
       practiceChange: z.string().trim().max(300),
       reviewDue: dateStr,
       reviewDueEdited: z.boolean(),
+      /* Absent on rows queued before the flag: those were review
+       * outcomes, so sync treats absent as bump (audit P0-4). */
+      bumpReviewDates: z.boolean().optional(),
       volatility: z.enum(["high", "medium", "low"]),
       depth: z.enum(["stub", "core"]),
       specialty: z.string().trim().max(100),

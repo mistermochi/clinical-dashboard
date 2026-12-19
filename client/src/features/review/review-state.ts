@@ -515,3 +515,60 @@ export function remapReviewStatePaths(
     reviewed: remapRecord(state.reviewed),
   };
 }
+
+/** "1 of 3" for the note open in a Review session, or null when the
+ *  note is not in this week's set (queue/batch opens). */
+export function weekProgress(
+  weekSet: WeekItem[],
+  path: string,
+): { current: number; total: number } | null {
+  const idx = weekSet.findIndex((i) => i.path === path);
+  return idx === -1 ? null : { current: idx + 1, total: weekSet.length };
+}
+
+export type AdvanceDecision =
+  | { kind: "next-week"; path: string }
+  | { kind: "week-complete" }
+  | { kind: "next-batch"; slug: string }
+  | { kind: "done" };
+
+/**
+ * Where a Review outcome advances to (audit P0-6). A week-set note
+ * advances within the week and then ENDS the session — it must not
+ * silently fall through to the Endo pilot batches. Batch advance
+ * only happens for a note that is in the current pilot batch and
+ * not in the week set (a batch session the user actually started).
+ * Anything else (queue open) returns to Review home.
+ */
+export function advanceDecision({
+  weekSet,
+  batchItems,
+  notePath,
+  noteSlug,
+}: {
+  weekSet: WeekItem[];
+  /** Current pilot batch items, with the just-recorded outcome
+   *  already applied to the current note by the caller. */
+  batchItems: { slug: string; outcome?: string | null }[];
+  notePath: string;
+  noteSlug: string;
+}): AdvanceDecision {
+  const weekIdx = weekSet.findIndex((i) => i.path === notePath);
+  if (weekIdx !== -1) {
+    for (let step = 1; step <= weekSet.length; step++) {
+      const item = weekSet[(weekIdx + step) % weekSet.length];
+      if (item && item.status === "pending" && item.path !== notePath)
+        return { kind: "next-week", path: item.path };
+    }
+    return { kind: "week-complete" };
+  }
+  const batchIdx = batchItems.findIndex((n) => n.slug === noteSlug);
+  if (batchIdx !== -1) {
+    for (let step = 1; step <= batchItems.length; step++) {
+      const cand = batchItems[(batchIdx + step) % batchItems.length];
+      if (cand && !cand.outcome && cand.slug !== noteSlug)
+        return { kind: "next-batch", slug: cand.slug };
+    }
+  }
+  return { kind: "done" };
+}

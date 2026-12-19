@@ -77,6 +77,11 @@ export interface UpdatePullRequestInput {
   practiceChange: string;
   checkedDate: string;
   reviewDue: string;
+  /** Only a Review outcome bumps evidence_last_checked / review_due.
+   *  Plain edits and captures pass false: the existing dates (or an
+   *  explicit Properties-form override) stand. Default true for the
+   *  review-loop callers that predate the flag. */
+  bumpReviewDates?: boolean;
   volatility: string;
   depth: string;
   specialty: string;
@@ -140,8 +145,9 @@ export function buildProposedNote(
         parsed.lists.evidence_sources ?? [],
         input.outcome === "updated" ? input.evidenceSourceAdditions : [],
       ),
-      evidenceLastChecked: input.checkedDate,
-      reviewDue: input.reviewDue,
+      evidenceLastChecked:
+        input.bumpReviewDates === false ? undefined : input.checkedDate,
+      reviewDue: input.bumpReviewDates === false ? undefined : input.reviewDue,
     },
   });
   if (!input.frontmatterOverrides) return built;
@@ -605,9 +611,11 @@ async function attemptUpdatePullRequest(
       parentSha,
       files,
       message:
-        input.outcome === "updated"
-          ? `Update ${note.title}: evidence checked ${input.checkedDate}, review due ${input.reviewDue}`
-          : `Review ${note.title}: no change needed, evidence checked ${input.checkedDate}, review due ${input.reviewDue}`,
+        input.bumpReviewDates === false
+          ? `Update ${note.title}`
+          : input.outcome === "updated"
+            ? `Update ${note.title}: evidence checked ${input.checkedDate}, review due ${input.reviewDue}`
+            : `Review ${note.title}: no change needed, evidence checked ${input.checkedDate}, review due ${input.reviewDue}`,
     });
   }
 
@@ -680,9 +688,11 @@ async function attemptUpdatePullRequest(
         method: "POST",
         body: {
           title:
-            input.outcome === "updated"
-              ? `Update: ${note.title} — evidence checked ${input.checkedDate}`
-              : `Review: ${note.title} — no change, evidence checked ${input.checkedDate}`,
+            input.bumpReviewDates === false
+              ? `Update: ${note.title}`
+              : input.outcome === "updated"
+                ? `Update: ${note.title} — evidence checked ${input.checkedDate}`
+                : `Review: ${note.title} — no change, evidence checked ${input.checkedDate}`,
           head: branch,
           base: conn.baseBranch,
           body: prBody,
