@@ -9,7 +9,7 @@ import { type DisplayNote, type Notice } from "../../app/types";
 import { type EvidenceItem, type EvidenceTypeFilter, crossrefCheck, numberedVancouverList, obsidianReference, obsidianReferenceList } from "../../evidence";
 import { type GithubConnection, createCitePullRequest } from "../../github";
 import { IconExt } from "../../ui/icons";
-import { Badge, Button, Chip, Select, Sheet } from "../../ui/primitives";
+import { Badge, Chip, ConfirmButton, Select, Sheet } from "../../ui/primitives";
 import { useState } from "react";
 
 export const EVIDENCE_EMAIL_KEY = "clinical-notes.evidence-email";
@@ -226,9 +226,15 @@ export function BasketPanel({
     <section className="basket" aria-label="Citation basket">
       <div className="basket-head">
         {basket.items.length > 0 && (
-          <Button variant="text" quiet type="button" onClick={basket.clear}>
-            Clear
-          </Button>
+          <ConfirmButton
+            variant="text"
+            danger
+            type="button"
+            confirmLabel={`Clear basket (${basket.items.length})? Tap again`}
+            onConfirm={basket.clear}
+          >
+            Clear basket
+          </ConfirmButton>
         )}
       </div>
       {basket.items.length === 0 ? (

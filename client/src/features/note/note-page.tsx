@@ -5,7 +5,7 @@ import { type CaptureInput, type CaptureResult, type DisplayNote, type Notice, t
 import { type GithubConnection, type InboxIssue, addMonths, createInboxIssue, createIssue, createReviewPullRequest, reviewMonthsFor, specialtyLabel, todayLocal } from "../../github";
 import { headingSlug } from "../../markdown";
 import { IconExt } from "../../ui/icons";
-import { Button, Sheet } from "../../ui/primitives";
+import { Button, ConfirmButton, Sheet } from "../../ui/primitives";
 import { NoteSidebarOps } from "./note-sidebar";
 import { inferDepth } from "../review/queue";
 import {
@@ -444,16 +444,21 @@ export function NotePage({
                 {studyProgress.current} of {studyProgress.total}
               </span>
             )}
-            <Button
+            {/* Done opens/queues a review PR (audit P1-10): two
+                taps on the same bar button, so the session flow
+                stays put — first tap arms, second records. */}
+            <ConfirmButton
               variant="primary"
               type="button"
               disabled={busy}
-              onClick={() =>
+              resetKey={note.slug}
+              confirmLabel="Done? Tap again"
+              onConfirm={() =>
                 void performOutcome("done").catch(() => {})
               }
             >
               {ghBusy ? "Working…" : "Done"}
-            </Button>
+            </ConfirmButton>
             <Button
               variant="quiet"
               type="button"
@@ -485,6 +490,7 @@ export function NotePage({
       {sidebarSlot &&
         createPortal(
           <NoteSidebarOps
+            noteSlug={note.slug}
             study={study}
             busy={busy}
             ghBusy={ghBusy}

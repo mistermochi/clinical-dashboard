@@ -167,6 +167,10 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
                 inbox: inboxSyncError,
               }}
               onClose={() => setPendingTrayOpen(false)}
+              onOpenStatus={() => {
+                setPendingTrayOpen(false);
+                setStatusSheetOpen(true);
+              }}
               onAction={handlePendingAction}
               onSecondary={(group) => {
                 if (group.id === "inbox") void syncQueuedCaptures(true);

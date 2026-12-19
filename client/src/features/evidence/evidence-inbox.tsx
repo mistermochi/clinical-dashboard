@@ -1,5 +1,5 @@
 import { api } from "../../api";
-import { Button } from "../../ui/primitives";
+import { Button, ConfirmButton } from "../../ui/primitives";
 import { useCallback, useEffect, useState } from "react";
 
 type Item = { id:number; title:string; url:string; doi:string|null; publishedAt:string|null; status:string; sourceLabel:string|null; tier:string|null };
@@ -39,8 +39,8 @@ export function EvidenceInbox() {
           )}
           {i.status === "new" && (
             <div style={{display:"flex",gap:8,marginTop:6}}>
-              <Button type="button" onClick={() => void decide(i.id,"accepted")}>Accept</Button>
-              <Button variant="quiet" type="button" onClick={() => void decide(i.id,"dismissed")}>Dismiss</Button>
+              <ConfirmButton type="button" confirmLabel="Accept guideline? Tap again" onConfirm={() => void decide(i.id,"accepted")}>Accept</ConfirmButton>
+              <ConfirmButton variant="quiet" danger type="button" confirmLabel="Dismiss guideline? Tap again" onConfirm={() => void decide(i.id,"dismissed")}>Dismiss</ConfirmButton>
             </div>
           )}
         </article>

@@ -1,6 +1,6 @@
 import { OPENALEX_KEY_STORAGE, TAVILY_KEY_STORAGE, storageGet, storageSet } from "../storage";
 import { useState, type ReactNode } from "react";
-import { TextField } from "./primitives";
+import { ConfirmButton, TextField } from "./primitives";
 
 /**
  * The optional Tavily / OpenAlex API key fields, shared by the Evidence
@@ -28,7 +28,8 @@ export function SettingsFields({
   const [localOpenAlex, setLocalOpenAlex] = useState(() => storageGet(OPENALEX_KEY_STORAGE) ?? "");
 
   const tavilyField = (
-    <label className="ui-field-label" key="tavily">
+    <div key="tavily">
+    <label className="ui-field-label">
       Tavily API key (optional, this browser only)
       <TextField
         type="password"
@@ -43,9 +44,26 @@ export function SettingsFields({
       />
       {tavilyNote}
     </label>
+      {(tavilyKey ?? localTavily).trim() && (
+        <ConfirmButton
+          variant="text"
+          danger
+          type="button"
+          confirmLabel="Clear Tavily key? Tap again"
+          onConfirm={() => {
+            setLocalTavily("");
+            onTavilyKey?.("");
+            storageSet(TAVILY_KEY_STORAGE, "");
+          }}
+        >
+          Clear key
+        </ConfirmButton>
+      )}
+    </div>
   );
   const openAlexField = (
-    <label className="ui-field-label" key="openalex">
+    <div key="openalex">
+    <label className="ui-field-label">
       OpenAlex API key (optional, this browser only)
       <TextField
         type="password"
@@ -59,6 +77,22 @@ export function SettingsFields({
         }}
       />
     </label>
+      {(openAlexKey ?? localOpenAlex).trim() && (
+        <ConfirmButton
+          variant="text"
+          danger
+          type="button"
+          confirmLabel="Clear OpenAlex key? Tap again"
+          onConfirm={() => {
+            setLocalOpenAlex("");
+            onOpenAlexKey?.("");
+            storageSet(OPENALEX_KEY_STORAGE, "");
+          }}
+        >
+          Clear key
+        </ConfirmButton>
+      )}
+    </div>
   );
 
   return order === "tavily-first" ? (

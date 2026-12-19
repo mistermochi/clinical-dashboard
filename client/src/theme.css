@@ -594,6 +594,18 @@ ol.md-list ol.md-list { list-style: lower-alpha; }
   font-size: var(--fs-15-5); text-decoration: none;
 }
 .ui-btn--skip:hover { color: var(--text); }
+/* Two-tap confirm (audit P1-10): danger reads as danger before
+   arming; the armed state is unmistakable in both themes. */
+.ui-btn--danger { color: var(--danger); }
+.ui-btn--danger:not(.ui-btn--text) { border-color: color-mix(in srgb, var(--danger) 55%, var(--border-strong)); }
+.ui-btn--danger.ui-btn--primary { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.ui-btn--danger.ui-btn--text { text-decoration-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.ui-btn--confirming { text-decoration: none; box-shadow: inset 0 0 0 2px currentColor; }
+.ui-btn--danger.ui-btn--confirming:not(.ui-btn--primary) {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.note-op-row--confirming { box-shadow: inset 0 0 0 2px var(--danger); }
+.note-op-row--confirming .note-op-row-title { color: var(--danger); }
 .ui-btn.related-btn {
   min-height: var(--touch); padding: 9px 16px; font-size: var(--fs-14-5);
   text-align: left; justify-content: flex-start;
@@ -1357,6 +1369,33 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
   min-width: 44px; min-height: 44px; display: inline-flex; align-items: center;
   justify-content: center; gap: 6px; color: var(--dim); font-size: var(--fs-13); font-weight: 650;
 }
+/* Labelled phone header actions (audit P1-8/9): Edit / Actions /
+   Pending n are words, not unlabelled icons or a dot + number. */
+.header-label-btn {
+  appearance: none; border: none; background: none; cursor: pointer; font: inherit;
+  flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 0 7px; border-radius: 6px; color: var(--text);
+  font-size: var(--fs-14); font-weight: 650; white-space: nowrap;
+}
+.header-label-btn:hover { background: var(--hover); }
+.header-label-btn svg { width: 16px; height: 16px; }
+.pending-pill {
+  appearance: none; cursor: pointer; font: inherit; flex: 0 0 auto;
+  min-height: 44px; display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 10px; margin-left: 2px;
+  border: 1px solid color-mix(in srgb, var(--flag) 60%, var(--border-strong));
+  border-radius: var(--radius-pill); background: var(--surface); color: var(--text);
+  font-size: var(--fs-13-5); font-weight: 650; white-space: nowrap;
+}
+.pending-pill:hover { background: var(--hover); }
+.pending-pill-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill);
+  background: var(--flag); color: var(--bg);
+  font-size: var(--fs-11-5); font-weight: 700; line-height: 20px; text-align: center;
+}
+.header-label-btn:focus-visible, .pending-pill:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
 /* sidebars */
 .left-sidebar, .right-sidebar {
   flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0;
@@ -1420,14 +1459,14 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
 .status-bar { display: none; }
 @media (min-width: 768px) {
   .status-bar {
-    height: 24px; flex: 0 0 24px; display: flex; align-items: center; gap: 2px;
+    height: 32px; flex: 0 0 32px; display: flex; align-items: center; gap: 2px;
     padding: 0 8px; border-top: 1px solid var(--border);
     background: var(--panel-bg); color: var(--dim); font-size: var(--fs-12);
     overflow: hidden; white-space: nowrap;
   }
   .status-item {
     appearance: none; border: none; background: none; font: inherit; color: inherit;
-    display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 7px;
+    display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px;
     border-radius: 3px; cursor: pointer;
   }
   .status-item:hover { background: var(--hover); color: var(--text); }
@@ -1440,7 +1479,7 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
 /* tablet: sidebars become overlay drawers, ribbon stays */
 @media (min-width: 768px) and (max-width: 1023px) {
   .left-sidebar, .right-sidebar {
-    position: fixed; top: 38px; bottom: 24px; z-index: 55;
+    position: fixed; top: 38px; bottom: 32px; z-index: 55;
     width: min(320px, 85vw); box-shadow: var(--shadow-pop);
     display: none;
   }
@@ -1450,7 +1489,7 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
     display: flex;
   }
   .drawer-scrim {
-    display: block; position: fixed; inset: 38px 0 24px 44px; z-index: 54;
+    display: block; position: fixed; inset: 38px 0 32px 44px; z-index: 54;
     background: var(--scrim); border: none; cursor: pointer;
   }
   .detail-pane { padding: 16px 22px 48px; }

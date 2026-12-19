@@ -2,7 +2,7 @@
  * (first-run setup) and GitHub settings. Key + model persist in
  * this browser's localStorage only; the key is sent only to
  * openrouter.ai when a Copilot message is sent. */
-import { TextField } from "../../ui/primitives";
+import { ConfirmButton, TextField } from "../../ui/primitives";
 import {
   type CopilotSettings,
   DEFAULT_MODEL,
@@ -43,6 +43,17 @@ export function CopilotSettingsFields({
           onChange={(e) => update({ ...value, apiKey: e.target.value })}
         />
       </label>
+      {value.apiKey.trim() && (
+        <ConfirmButton
+          variant="text"
+          danger
+          type="button"
+          confirmLabel="Clear OpenRouter key? Tap again"
+          onConfirm={() => update({ ...value, apiKey: "" })}
+        >
+          Clear key
+        </ConfirmButton>
+      )}
       <label className="ui-field-label">
         Model
         <TextField
