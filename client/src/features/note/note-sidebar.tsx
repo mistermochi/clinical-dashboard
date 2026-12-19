@@ -18,6 +18,7 @@ import {
   IconX,
 } from "../../ui/icons";
 import { Button, IconButton } from "../../ui/primitives";
+import { preloadEditorChunk } from "../editor/preload";
 import type { ReactNode } from "react";
 
 function OpRow({
@@ -95,7 +96,7 @@ export function NoteSidebarOps({
             {ghBusy ? "Working…" : "Done"}
           </Button>
         ) : (
-          <Button variant="primary" type="button" disabled={busy} onClick={onPrimary}>
+          <Button variant="primary" type="button" disabled={busy} onClick={onPrimary} onPointerEnter={() => preloadEditorChunk()} onFocus={() => preloadEditorChunk()}>
             {IconEdit}Edit
           </Button>
         )}

@@ -14,8 +14,6 @@ import {
   codeBlockPlugin,
   codeMirrorPlugin,
   markdownShortcutPlugin,
-  frontmatterPlugin,
-  diffSourcePlugin,
   searchPlugin,
   realmPlugin,
   addImportVisitor$,
@@ -27,7 +25,8 @@ import {
   InsertImage,
   ListsToggle,
   UndoRedo,
-  DiffSourceToggleWrapper,
+  useCodeBlockEditorContext,
+  type CodeBlockEditorProps,
   type MDXEditorMethods,
 } from "@mdxeditor/editor";
 import "@mdxeditor/editor/style.css";
@@ -55,6 +54,28 @@ const htmlAsTextPlugin = realmPlugin({
     } as never);
   },
 });
+
+/* Plain code-block editor: codeMirrorPlugin pulled in CodeMirror core
+ * plus the full language-data registry (~610KB chunk, ~100 language
+ * chunks) for what is, in clinical notes, plain text. A textarea keeps
+ * code blocks parsing/editing; syntax highlighting lives in the source
+ * editor. */
+function PlainCodeBlockEditor({ code, language }: CodeBlockEditorProps) {
+  const { setCode } = useCodeBlockEditorContext();
+  return (
+    <div className="mdx-code-block">
+      {language ? <div className="mdx-code-block-lang">{language}</div> : null}
+      <textarea
+        aria-label={language ? `Code block (${language})` : "Code block"}
+        value={code}
+        rows={Math.max(2, code.split("\n").length)}
+        spellCheck={false}
+        onChange={(e) => setCode(e.target.value)}
+        onKeyDown={(e) => e.stopPropagation()}
+      />
+    </div>
+  );
+}
 
 export default function MdxEditor(props: {
   value: string;
@@ -113,12 +134,10 @@ export default function MdxEditor(props: {
           codeBlockPlugin({ defaultCodeBlockLanguage: "" }),
           codeMirrorPlugin({ codeBlockLanguages: { "": "Plain text" } }),
           markdownShortcutPlugin(),
-          frontmatterPlugin(),
           searchPlugin(),
-          diffSourcePlugin({ viewMode: "rich-text" }),
           toolbarPlugin({
             toolbarContents: () => (
-              <DiffSourceToggleWrapper>
+              <>
                 <UndoRedo />
                 <BoldItalicUnderlineToggles />
                 <BlockTypeSelect />
@@ -126,7 +145,7 @@ export default function MdxEditor(props: {
                 <CreateLink />
                 <InsertTable />
                 <InsertImage />
-              </DiffSourceToggleWrapper>
+              </>
             ),
           }),
         ]}
