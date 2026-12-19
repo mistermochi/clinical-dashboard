@@ -82,6 +82,7 @@ export function NotePage({
   onCloseSidebar: () => void;
 }) {
   const [showCapture, setShowCapture] = useState(false);
+  const [captureDirty, setCaptureDirty] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
   const [fallback, setFallback] = useState<Outcome | null>(null);
@@ -481,6 +482,9 @@ export function NotePage({
       {showCapture && (
         <Sheet
           label={`Uncertain about ${note.title}`}
+          title="Uncertainty"
+          dirty={captureDirty}
+          discardMessage="Discard this question?"
           onClose={() => setShowCapture(false)}
         >
           <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
@@ -495,6 +499,7 @@ export function NotePage({
               onSubmit={submitCapture}
               onAppend={appendCapture}
               onCancel={() => setShowCapture(false)}
+              onDirtyChange={setCaptureDirty}
             />
           </Suspense>
         </Sheet>

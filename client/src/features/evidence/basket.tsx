@@ -82,13 +82,11 @@ export function BasketBar({
         </button>
       )}
       {open && (
-        <Sheet label="Citation basket" onClose={() => setOpen(false)}>
-          <div className="refine-sheet-head">
-            <h2 className="refine-sheet-title">Basket ({count})</h2>
-            <Button variant="text" type="button" onClick={() => setOpen(false)}>
-              Close
-            </Button>
-          </div>
+        <Sheet
+          label="Citation basket"
+          title={`Basket (${count})`}
+          onClose={() => setOpen(false)}
+        >
           <BasketPanel
             allNotes={allNotes}
             fixedNote={fixedNote}

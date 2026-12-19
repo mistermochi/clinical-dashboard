@@ -301,8 +301,20 @@ export function OpSheet({
     });
   }, [request, overlayFiles, moveQuery]);
 
+  const dirty =
+    name !== initialName ||
+    template !== "blank" ||
+    moveTarget !== null ||
+    moveQuery.trim() !== "" ||
+    protectedAck;
   return (
-    <Sheet label={title} onClose={onClose}>
+    <Sheet
+      label={title}
+      title={title}
+      dirty={dirty}
+      discardMessage="Discard this file change?"
+      onClose={onClose}
+    >
       <p className="files-menu-path mono">
         {request.type === "new-note" || request.type === "new-folder"
           ? `In ${folderLabel(request.folder)}`
@@ -610,7 +622,7 @@ export function ReviewSheet({
   };
 
   return (
-    <Sheet label="Review file changes" onClose={onClose} className="ui-sheet--wide">
+    <Sheet label="Review file changes" title="Review file changes" onClose={onClose} className="ui-sheet--wide">
       {committed.length > 0 && (
         <div className="files-review-committed">
           <p>
@@ -879,7 +891,14 @@ export function StagedNoteEditor({
 }) {
   const [text, setText] = useState(initialContent);
   return (
-    <Sheet label={`Edit ${displayName(path)}`} onClose={onClose} className="ui-sheet--wide">
+    <Sheet
+      label={`Edit ${displayName(path)}`}
+      title={`Edit ${displayName(path)}`}
+      dirty={text !== initialContent}
+      discardMessage="Discard your edits to this staged note?"
+      onClose={onClose}
+      className="ui-sheet--wide"
+    >
       <p className="files-menu-path mono">
         {path} · staged — saving updates the staged change, not GitHub yet
       </p>

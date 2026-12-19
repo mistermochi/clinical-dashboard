@@ -90,19 +90,13 @@ export function PendingTray({
   };
 
   return (
-    <Sheet label="Pending changes" onClose={onClose} className="ui-sheet--wide">
+    <Sheet
+      label="Pending changes"
+      title="Pending changes"
+      onClose={onClose}
+      className="ui-sheet--wide"
+    >
       <div className="pending-tray">
-        <div className="pending-tray-head">
-          <h2 className="pending-tray-title">
-            Pending changes
-            {model.total > 0 && (
-              <Badge className="pending-tray-total">{model.total}</Badge>
-            )}
-          </h2>
-          <Button variant="text" type="button" onClick={onClose}>
-            Close
-          </Button>
-        </div>
         <p className="pending-tray-definition">{PENDING_DEFINITION}</p>
 
         {model.total === 0 ? (

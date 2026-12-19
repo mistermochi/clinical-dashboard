@@ -66,6 +66,7 @@ export function CaptureForm({
   onSubmit,
   onAppend,
   onCancel,
+  onDirtyChange,
 }: {
   note: DisplayNote | null;
   connected: boolean;
@@ -78,6 +79,8 @@ export function CaptureForm({
   onSubmit: (input: CaptureInput) => Promise<CaptureResult>;
   onAppend?: (issue: InboxIssue, input: CaptureInput) => Promise<CaptureResult>;
   onCancel: () => void;
+  /** Lets a hosting Sheet guard backdrop/Escape against silent loss. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [kind, setKind] = useState<InboxKind>(initialKind);
   const [question, setQuestion] = useState("");
@@ -91,6 +94,12 @@ export function CaptureForm({
   useEffect(() => {
     questionRef.current?.focus();
   }, []);
+
+  const dirty =
+    question.trim() !== "" || context.trim() !== "" || priorityHigh || kind !== initialKind;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const input = (): CaptureInput | null => {
     if (!question.trim()) {

@@ -322,25 +322,28 @@ export function CaptureSheet({
         ? `new note “${target.title.trim()}”`
         : "";
 
+  const dirty =
+    step !== "input" ||
+    input.trim() !== initialInput.trim() ||
+    why.trim() !== "" ||
+    search.trim() !== "" ||
+    newTitle.trim() !== "";
   return (
     <Sheet
       label="Capture source to note"
+      title={
+        step === "input"
+          ? "Capture source"
+          : step === "target"
+            ? "Cite into note"
+            : `Review — ${targetLabel}`
+      }
+      dirty={dirty}
+      discardMessage="Discard this capture?"
       onClose={onClose}
       className={step === "review" ? "ui-sheet--wide" : undefined}
     >
       <div className="capture-sheet">
-        <div className="refine-sheet-head">
-          <h2 className="refine-sheet-title">
-            {step === "input"
-              ? "Capture source"
-              : step === "target"
-                ? "Cite into note"
-                : `Review — ${targetLabel}`}
-          </h2>
-          <Button variant="text" type="button" onClick={onClose}>
-            Close
-          </Button>
-        </div>
 
         {step === "input" && (
           <form
@@ -389,9 +392,6 @@ export function CaptureSheet({
             <div className="capture-sheet-actions">
               <Button variant="primary" type="submit" disabled={busy || !input.trim()}>
                 {busy ? "Looking up…" : "Look up"} {IconArrow}
-              </Button>
-              <Button variant="text" quiet type="button" onClick={onClose}>
-                Cancel
               </Button>
             </div>
           </form>

@@ -197,13 +197,7 @@ export function EvidenceItem(props: EvidenceItemProps) {
           })}
       </div>
       {menuOpen && (
-        <Sheet variant="menu" label={`Actions — ${item.title}`} onClose={closeMenu}>
-          <div className="refine-sheet-head">
-            <p className="ev-menu-title">{item.title}</p>
-            <Button variant="text" type="button" onClick={closeMenu}>
-              Close
-            </Button>
-          </div>
+        <Sheet variant="menu" label={`Actions — ${item.title}`} title={item.title} onClose={closeMenu}>
           <div className="ev-menu">
             <button
               type="button"

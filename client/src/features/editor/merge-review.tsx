@@ -16,7 +16,7 @@ import {
   planThreeWayMerge,
   resolveMerge,
 } from "./merge";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 function Lines({ lines, emptyLabel }: { lines: string[]; emptyLabel: string }) {
   if (!lines.length)
@@ -133,6 +133,7 @@ export function MergeReview({
   noteTitle,
   onUse,
   onAbandon,
+  onDirtyChange,
   useLabel = "Continue to review",
 }: {
   context: MergeContext;
@@ -140,6 +141,8 @@ export function MergeReview({
   /** Resolved text + the newer version it was diffed against. */
   onUse: (resolved: string, diffAgainst: string) => void | Promise<void>;
   onAbandon: () => void;
+  /** Lets a hosting Sheet guard backdrop/Escape against losing choices. */
+  onDirtyChange?: (dirty: boolean) => void;
   useLabel?: string;
 }) {
   const [combinedNewer, setCombinedNewer] = useState<string | null>(null);
@@ -158,6 +161,10 @@ export function MergeReview({
     [plan, choices],
   );
   const chosenCount = plan.conflicts.filter((c) => choices[c.id]).length;
+  const dirty = chosenCount > 0 || combinedNewer !== null;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   const allChosen = chosenCount === plan.conflicts.length;
   const isFirstOfTwo =
     stage.id === "newer" && context.branchRaw !== null;
