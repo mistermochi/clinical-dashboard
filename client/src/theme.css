@@ -565,11 +565,6 @@ ol.md-list ol.md-list { list-style: lower-alpha; }
   border-radius: var(--radius-10); padding: 11px 13px; font-size: var(--fs-16); outline: none; font-family: inherit;
 }
 .evidence-email .ui-field:focus, .ui-field-label .ui-field:focus { border-color: var(--text); }
-.refine-sheet-head {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; margin-bottom: 8px;
-}
-.refine-sheet-title { margin: 0; font-size: var(--fs-19); font-weight: 700; }
 /* ---------- UI primitives (ui/primitives.tsx) ---------- */
 .ui-btn {
   appearance: none; cursor: pointer; min-height: 52px; padding: 12px 22px;
@@ -1246,14 +1241,7 @@ select.ui-field { min-height: var(--touch); }
 .quick-add-option:disabled { opacity: 0.5; cursor: default; }
 .quick-add-option-sub { color: var(--dim); font-size: var(--fs-13-5); }
 /* Pending tray (Simplify Phase C): one sheet, grouped sections. */
-.pending-tray-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-}
-.pending-tray-title {
-  display: inline-flex; align-items: center; gap: 10px;
-  margin: 0; font-size: var(--fs-19); font-weight: 700;
-}
-.pending-tray-total, .pending-group-count {
+.pending-group-count {
   min-width: 22px; height: 22px; padding: 0 7px;
   border-radius: var(--radius-pill); background: var(--flag); color: var(--bg);
   font-size: var(--fs-12); font-weight: 700; line-height: 22px; text-align: center;
@@ -1591,7 +1579,6 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .quick-add-option { border-radius: 6px; padding: 9px 11px; }
 .quick-add-option-title { font-size: var(--fs-13-5); }
 .quick-add-option-sub { font-size: var(--fs-12-5); }
-.pending-tray-title { font-size: var(--fs-16); }
 .state-msg { padding: 20px 0; font-size: var(--fs-13-5); }
 /* focus: one accent outline everywhere */
 .ui-btn:focus-visible, .ui-chip:focus-visible, .ui-icon-btn:focus-visible,
@@ -1672,6 +1659,24 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   width: min(880px, 96vw); height: auto; max-height: 94dvh;
   border: 1px solid var(--border-strong); border-radius: 6px; padding: 18px;
 }
+/* Sheet standard head + dirty-discard confirm (UX audit P0-3) */
+.ui-sheet { overscroll-behavior: contain; }
+.ui-sheet:focus { outline: none; }
+.ui-sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 8px;
+}
+.ui-sheet-title { margin: 0; font-size: var(--fs-19); font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.ui-sheet--menu .ui-sheet-head { margin-bottom: 4px; padding: 2px 4px 0 8px; }
+.ui-sheet--menu .ui-sheet-title { font-size: var(--fs-15); }
+.ui-sheet-discard {
+  border: 1px solid var(--border-strong); border-radius: 6px;
+  padding: 10px 12px; margin-bottom: 12px; background: var(--surface, var(--bg));
+}
+.ui-sheet-discard p { margin: 0 0 4px; font-weight: 600; }
+.ui-sheet-discard-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.ui-sheet-discard-actions .ui-btn { min-height: 44px; }
+.ui-sheet-discard-btn { color: var(--danger); }
 @media (max-width: 767px) {
   .ui-sheet-backdrop { align-items: flex-end; justify-content: center; }
   .ui-sheet {

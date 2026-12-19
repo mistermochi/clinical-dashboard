@@ -2,7 +2,7 @@
  * inbox and capture state live in app/ hooks; shell chrome, overlays
  * and per-mode screens live in app/ components; feature screens live
  * in features/. App wires hooks to screens. */
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useServerState } from "./app/server-state";
 import { GH_REPO } from "./github";
 import {
@@ -37,6 +37,7 @@ import {
   clampLeftPanelWidth,
 } from "./app/desktop-panel";
 import { AppRibbon, AppShell } from "./ui/app-shell";
+import { useModalTrap } from "./ui/primitives";
 import { useShellPanels } from "./app/use-shell-panels";
 import { useRouteSync } from "./app/use-route-sync";
 import { useScrollSync } from "./app/use-scroll-sync";
@@ -170,6 +171,31 @@ export function App() {
     openSections, rightVisible,
     listDetailRef, panelDragRef, handlePanelDrag,
   } = panels;
+
+  /* Phone/tablet drawers are modal while open (UX audit P0-3): Tab
+   * stays inside, Escape closes, body scroll locks. No initial-focus
+   * steal or restore — picking a note navigates, focus follows that.
+   * Sheets opened over a drawer stack above it in the same trap. */
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const drawerActive = !isFullDesktop && (drawerOpen || detailsOpen);
+  useEffect(() => {
+    drawerRef.current = drawerActive
+      ? (document.querySelector<HTMLElement>(
+          detailsOpen ? ".right-sidebar" : ".left-sidebar",
+        ) ?? document.querySelector<HTMLElement>(".left-sidebar"))
+      : null;
+  }, [drawerActive, detailsOpen]);
+  useModalTrap({
+    active: drawerActive,
+    containerRef: drawerRef,
+    onClose: () => {
+      setDrawerOpen(false);
+      setDetailsOpen(false);
+    },
+    inert: false,
+    initialFocus: false,
+    restoreFocus: false,
+  });
 
   /* Visited latches start from the cold-load mode too: a deep link
    * to /evidence must mount Evidence on first paint, not after an

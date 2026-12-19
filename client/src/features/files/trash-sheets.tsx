@@ -129,6 +129,7 @@ export function DeleteSheet({
   return (
     <Sheet
       label={folder ? "Move folder to trash" : "Move to trash"}
+      title={folder ? "Move folder to trash" : "Move to trash"}
       onClose={onClose}
       className="ui-sheet--wide"
     >
@@ -292,7 +293,7 @@ export function TrashSheet({
   }, [items]);
 
   return (
-    <Sheet label="Trash" onClose={onClose} className="ui-sheet--wide">
+    <Sheet label="Trash" title="Trash" onClose={onClose} className="ui-sheet--wide">
       <p className="files-trash-note">
         Trashed files live in .trash/ — hidden from the tree and search,
         restorable until deleted permanently. Restore and
@@ -423,9 +424,8 @@ function RestoreSheet({
   );
   const isNote = !item.folder && fileKind(item.originalPath) === "note";
   const extension = isNote ? ".md" : "";
-  const [name, setName] = useState(
-    isNote ? displayName(suggested) : baseOf(suggested),
-  );
+  const initialName = isNote ? displayName(suggested) : baseOf(suggested);
+  const [name, setName] = useState(initialName);
   const destDir = dirOf(item.originalPath);
   const check = validateName(name, {
     siblings: siblingsIn(overlayFiles, destDir),
@@ -440,6 +440,9 @@ function RestoreSheet({
   return (
     <Sheet
       label={`Restore ${trashItemName(item)}`}
+      title={`Restore ${trashItemName(item)}`}
+      dirty={name !== initialName}
+      discardMessage="Discard this restore?"
       onClose={onClose}
     >
       <p className="files-menu-path mono">
@@ -526,7 +529,7 @@ function PermanentSheet({
   const canStage = item.folder ? typed === name : ack;
 
   return (
-    <Sheet label={`Delete ${name} permanently`} onClose={onClose}>
+    <Sheet label={`Delete ${name} permanently`} title={`Delete ${name} permanently`} onClose={onClose}>
       <p className="files-menu-path mono">
         {item.trashPath}
         {item.folder ? "/" : ""}
@@ -602,7 +605,7 @@ function EmptyTrashSheet({
 }) {
   const [ack, setAck] = useState(false);
   return (
-    <Sheet label="Empty trash" onClose={onClose}>
+    <Sheet label="Empty trash" title="Empty trash" onClose={onClose}>
       <p className="files-delete-summary">
         Permanently deletes everything in the trash: {itemCount} item
         {itemCount === 1 ? "" : "s"}, {fileCount} file

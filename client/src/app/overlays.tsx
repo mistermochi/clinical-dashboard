@@ -1,7 +1,7 @@
 /* Shell overlays (moved verbatim from App.tsx, tranche B): quick-add
  * menu, status sheet, Pending tray, basket sheet, capture sheet,
  * quick-add uncertainty, staged editor and merge review. */
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import type { ShellState } from "./shell-state";
 import { GH_REPO } from "../github";
 import { folderPaths } from "../features/files/ops";
@@ -9,7 +9,7 @@ import { frontmatterOverridesFor } from "../features/editor/merge";
 import { draftTitle } from "../features/pending/pending";
 import { PendingTray } from "../features/pending/pending-tray";
 import { IconFolder, IconGear, IconRefresh } from "../ui/icons";
-import { Button, Sheet } from "../ui/primitives";
+import { Sheet } from "../ui/primitives";
 import {
   BasketPanel, CaptureForm, CaptureSheet, MergeReview, StagedNoteEditor,
 } from "./lazy-screens";
@@ -19,10 +19,12 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
   const { connected, ghStatus, connection, bodies, vaultFiles, ensureBody, refreshLive } = vault;
   const { inboxIssues, inboxSyncError, refreshInbox, syncQueuedCaptures } = inbox;
   const queuedMerge = reviewSync.mergeNeeded;
+  const [captureDirty, setCaptureDirty] = useState(false);
+  const [mergeDirty, setMergeDirty] = useState(false);
   return (
         <>
           {quickAddMenu && (
-            <Sheet variant="menu" label="Add" onClose={() => setQuickAddMenu(false)}>
+            <Sheet variant="menu" label="Add" title="Add" onClose={() => setQuickAddMenu(false)}>
               <div className="quick-add-menu">
                 <button
                   type="button"
@@ -68,7 +70,7 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
             </Sheet>
           )}
           {statusSheetOpen && (
-            <Sheet variant="menu" label="Status" onClose={() => setStatusSheetOpen(false)}>
+            <Sheet variant="menu" label="Status" title="Status" onClose={() => setStatusSheetOpen(false)}>
               <p className="status-sheet-state" role="status">
                 <span
                   className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`}
@@ -189,19 +191,11 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
             />
           )}
           {basketSheetOpen && (
-            <Sheet label="Citation basket" onClose={() => setBasketSheetOpen(false)}>
-              <div className="refine-sheet-head">
-                <h2 className="refine-sheet-title">
-                  Basket ({basket.items.length})
-                </h2>
-                <Button
-                  variant="text"
-                  type="button"
-                  onClick={() => setBasketSheetOpen(false)}
-                >
-                  Close
-                </Button>
-              </div>
+            <Sheet
+              label="Citation basket"
+              title={`Basket (${basket.items.length})`}
+              onClose={() => setBasketSheetOpen(false)}
+            >
               <Suspense fallback={null}>
                 <BasketPanel
                   allNotes={notes}
@@ -231,7 +225,13 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
             </Suspense>
           )}
           {quickAdd && (
-            <Sheet label="Quick add" onClose={() => setQuickAdd(false)}>
+            <Sheet
+              label="Quick add"
+              title="Uncertainty"
+              dirty={captureDirty}
+              discardMessage="Discard this question?"
+              onClose={() => setQuickAdd(false)}
+            >
               <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
               <CaptureForm
                 note={null}
@@ -240,6 +240,7 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
                 onSubmit={submitCapture}
                 onAppend={appendCapture}
                 onCancel={() => setQuickAdd(false)}
+                onDirtyChange={setCaptureDirty}
               />
               </Suspense>
             </Sheet>
@@ -261,6 +262,8 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
             <Sheet
               variant="dialog"
               label={`Combine versions — ${queuedMerge.item.noteTitle}`}
+              dirty={mergeDirty}
+              discardMessage="Discard your merge choices?"
               onClose={() => setMergeSheetOpen(false)}
               className="ui-sheet--wide"
             >
@@ -281,6 +284,7 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
                   setMergeSheetOpen(false);
                 }}
                 onAbandon={() => setMergeSheetOpen(false)}
+                onDirtyChange={setMergeDirty}
               />
               </Suspense>
             </Sheet>

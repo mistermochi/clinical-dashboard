@@ -30,6 +30,7 @@ import {
   type VaultAsset,
 } from "./image-resolve";
 import { getCachedImage, saveCachedImage } from "./vault-cache";
+import { useModalTrap } from "./ui/primitives";
 
 export interface VaultImageContextValue {
   /** Every image file in the repo, or null until the tree loads. */
@@ -175,20 +176,13 @@ function Lightbox({
   onClose: () => void;
 }) {
   const [zoomed, setZoomed] = useState(false);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const previousOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.documentElement.style.overflow = previousOverflow;
-    };
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  /* Same modal primitive as sheets: trap, restore, scroll-lock, inert. */
+  useModalTrap({ containerRef: dialogRef, onClose });
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="md-lightbox"
       role="dialog"
       aria-modal="true"

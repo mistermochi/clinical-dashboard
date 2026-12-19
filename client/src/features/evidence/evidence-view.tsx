@@ -878,13 +878,7 @@ export function EvidenceView(
       </div>
 
       {refineOpen && !desktopRail && (
-        <Sheet label="Refine search" onClose={() => setRefineOpen(false)}>
-          <div className="refine-sheet-head">
-            <h2 className="refine-sheet-title">Refine</h2>
-            <Button variant="text" type="button" onClick={() => setRefineOpen(false)}>
-              Close
-            </Button>
-          </div>
+        <Sheet label="Refine search" title="Refine" onClose={() => setRefineOpen(false)}>
           {refineContent}
         </Sheet>
       )}

@@ -195,10 +195,6 @@
 .ev-actions { align-items: center; }
 .ev-pick { min-height: var(--touch); padding: 8px 22px; font-weight: 700; }
 .ev-overflow-btn { margin-left: auto; }
-.ev-menu-title {
-  margin: 0 0 8px; font-weight: 600; font-size: var(--fs-16);
-  line-height: 1.45; overflow-wrap: anywhere;
-}
 .ev-menu-row {
   appearance: none; background: none; border: none; cursor: pointer;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -220,7 +216,6 @@
 }
 .ui-sheet .basket { border: none; padding: 0; margin: 0; }
 .basket-head { justify-content: flex-end; }
-.refine-sheet-head .ev-menu-title { margin: 0; flex: 1; min-width: 0; }
 .chip-row--wrap { flex-wrap: wrap; overflow: visible; }
 @media (max-width: 760px) {
   .evidence-home-form { flex-wrap: nowrap; }

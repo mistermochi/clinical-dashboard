@@ -1396,7 +1396,7 @@ export function Files({
       )}
 
       {menu && (
-        <Sheet variant="menu" label={menu.name} onClose={() => setMenu(null)}>
+        <Sheet variant="menu" label={menu.name} title={menu.name} onClose={() => setMenu(null)}>
           <p className="files-menu-path mono">{menu.path}</p>
           <div className="files-menu">
             <button
@@ -1724,7 +1724,7 @@ function FilePreview({
   }, [file, github, isImage]);
 
   return (
-    <Sheet label={displayName(file.path)} onClose={onClose}>
+    <Sheet label={displayName(file.path)} title={displayName(file.path)} onClose={onClose}>
       <p className="files-menu-path mono">{file.path}</p>
       {isImage &&
         (url ? (

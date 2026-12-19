@@ -141,6 +141,9 @@ export function BulkMoveSheet({
   return (
     <Sheet
       label={`Move ${selection.length} item${selection.length === 1 ? "" : "s"} to…`}
+      title={`Move ${selection.length} item${selection.length === 1 ? "" : "s"} to…`}
+      dirty={dest !== null || query.trim() !== "" || protectedAck}
+      discardMessage="Discard this bulk move?"
       onClose={onClose}
       className="ui-sheet--wide"
     >
@@ -298,6 +301,7 @@ export function BulkTrashSheet({
   return (
     <Sheet
       label={`Move ${selection.length} item${selection.length === 1 ? "" : "s"} to trash`}
+      title={`Move ${selection.length} item${selection.length === 1 ? "" : "s"} to trash`}
       onClose={onClose}
       className="ui-sheet--wide"
     >
