@@ -120,10 +120,17 @@ bun run build
 
 ## Data notes
 
-- D1 holds only what the Muse space's database held: pilot-note
-  review state, flags, uncertainties, and the pending sync queue
-  (queued PRs/captures waiting for GitHub). Your vault stays the
-  source of truth on GitHub.
+- D1 holds staging state, never note content of record: review
+  state, flags, uncertainties, and the pending sync queue (queued
+  PRs/captures waiting for GitHub), plus the evidence pipeline —
+  watch sources, evidence inbox, surveillance jobs, audit log,
+  ingested documents/sections metadata, and extracted
+  recommendations. Ingested guideline PDFs and their parsed
+  section text live in R2 (`DOCS` bucket
+  `clinical-dashboard-docs`); a weekly cron (Mon 09:00 HKT) runs
+  surveillance into the evidence inbox. Your vault stays the
+  source of truth on GitHub; PAT/API keys stay in the browser.
+  Full state map: [docs/architecture.md](docs/architecture.md).
 - The Muse space's existing queue/state does **not** migrate
   automatically. If anything is sitting in the Muse space's Pending
   tray, sync it from there first (or accept re-queueing it here).
@@ -133,14 +140,25 @@ bun run build
 ## Layout
 
 ```
-client/            panel source (src/) + index.html + public/ (PWA)
+client/            panel source (src/) + index.html + preview.html
+                   (dev-only editor harness) + public/ (PWA)
+client/src/app/    shell wiring: routing, lazy screens, panels, hooks
+client/src/features/  lookup, note, editor, review, study, evidence,
+                   files, inbox, capture, pending, copilot, settings
+                   (per-feature CSS beside its components)
+client/src/github/ browser-direct GitHub API modules (github.ts shim)
+client/src/evidence/ deterministic evidence-search modules (evidence.ts shim)
+docs/architecture.md  architecture + state map (four stores, sync/PR
+                   model, evidence pipeline, known gaps)
 shared/actions.ts  zod contract shared by client (types) and Worker
-src/index.ts       Worker entry: /api routing + asset serving
+src/index.ts       Worker entry: /api routing, document ingest, cron
 src/actions.ts     server actions on D1
+src/surveillance.ts weekly evidence surveillance (cron)
 src/access.ts      optional Cloudflare Access JWT verification
-migrations/        D1 schema
+migrations/        D1 schema (0001 review/queue, 0002 evidence inbox,
+                   0003 documents, 0004 recommendations)
 vite.config.ts     Vite build (React + Tailwind v4 -> dist/, code-split)
 client/src/app/routing.ts  URL routes: /review /notes/:slug /evidence /inbox /settings
-tests/             worker action tests (D1 shim over bun:sqlite)
-wrangler.toml      Worker + assets + D1 binding config
+tests/             worker action + surveillance tests (D1 shim)
+wrangler.toml      Worker + assets + D1 + R2 (DOCS) + cron config
 ```
