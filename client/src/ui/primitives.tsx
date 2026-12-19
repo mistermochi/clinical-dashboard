@@ -70,6 +70,97 @@ export function Button({
   );
 }
 
+/**
+ * Two-tap confirm (UX audit P1-10), extracted from the Pending
+ * tray's pattern so every destructive / hard-to-undo one-tap
+ * action shares it: first tap arms (label swaps to the
+ * consequence + "Tap again"), second tap runs. Arming expires
+ * after 4s, on blur, when disabled, and when `resetKey` changes
+ * (e.g. a different note), so a stale armed button can never fire
+ * on the wrong target.
+ */
+export function useTwoTapConfirm(resetKey?: unknown) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    setArmed(false);
+  }, [resetKey]);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  const tap = (run: () => void) => {
+    if (armed) {
+      setArmed(false);
+      run();
+    } else {
+      setArmed(true);
+    }
+  };
+  return { armed, tap, disarm: () => setArmed(false) };
+}
+
+export function ConfirmButton({
+  confirmLabel,
+  confirmAriaLabel,
+  onConfirm,
+  danger = false,
+  resetKey,
+  variant,
+  quiet,
+  skip,
+  className,
+  children,
+  disabled,
+  onBlur,
+  ...props
+}: Omit<ComponentPropsWithRef<"button">, "onClick"> & {
+  /** Armed label: name the consequence, e.g. "Discard draft? Tap again". */
+  confirmLabel: string;
+  confirmAriaLabel?: string;
+  onConfirm: () => void;
+  /** Danger styling from the first render, so Discard never looks
+   *  identical to the safe action beside it (Restore, Keep). */
+  danger?: boolean;
+  resetKey?: unknown;
+  variant?: ButtonVariant;
+  quiet?: boolean;
+  skip?: boolean;
+}) {
+  const { armed, tap, disarm } = useTwoTapConfirm(resetKey);
+  useEffect(() => {
+    if (disabled) disarm();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disabled]);
+  return (
+    <Button
+      variant={variant}
+      quiet={quiet}
+      skip={skip}
+      className={cx(
+        danger && "ui-btn--danger",
+        armed && "ui-btn--confirming",
+        className,
+      )}
+      disabled={disabled}
+      data-confirming={armed || undefined}
+      {...props}
+      aria-label={
+        armed
+          ? (confirmAriaLabel ?? props["aria-label"])
+          : props["aria-label"]
+      }
+      onBlur={(e) => {
+        disarm();
+        onBlur?.(e);
+      }}
+      onClick={() => tap(onConfirm)}
+    >
+      {armed ? confirmLabel : children}
+    </Button>
+  );
+}
+
 export function Chip({
   small,
   className,

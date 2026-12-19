@@ -17,7 +17,7 @@ import { buildDiffModel, diffSummaryText } from "../editor/diff-model";
 import { type StagedOp, opLabel } from "../files/ops";
 
 export const PENDING_DEFINITION =
-  "Counts everything waiting on you, once: staged file changes, editor drafts, basket picks and queued actions. Open PRs and Inbox issues are already submitted, so they don't count.";
+  "Everything waiting on you, counted once — open PRs and Inbox issues don't count.";
 
 export type PendingGroupId =
   | "merge"
@@ -219,7 +219,7 @@ export function buildPendingModel(input: PendingInput): PendingModel {
       key: `op-${op.id}`,
       label: opLabel(op),
     })),
-    actionLabel: "Review in Notes",
+    actionLabel: "Review file changes",
     secondaryLabel: null,
     discardLabel: "Discard all",
   });

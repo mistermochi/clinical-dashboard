@@ -2,7 +2,8 @@
  * construction, header, status bar and the panel resizers. */
 import type { Dispatch, PointerEvent as ReactPointerEvent, RefObject, SetStateAction } from "react";
 import { GH_REPO } from "../github";
-import { IconBack, IconBasket, IconBook, IconDrawer, IconFile, IconFocus, IconFolder, IconGear, IconInbox, IconPanelLeft, IconPanelRight, IconPlus } from "../ui/icons";
+import { IconBack, IconBasket, IconBook, IconDrawer, IconEdit, IconFile, IconFocus, IconFolder, IconGear, IconInbox, IconPanelLeft, IconPanelRight, IconPlus } from "../ui/icons";
+import { preloadEditorChunk } from "../features/editor/preload";
 import { IconButton } from "../ui/primitives";
 import { AppStatusBar, type NavItem } from "../ui/app-shell";
 import type { Mode } from "./vault-merge";
@@ -98,7 +99,7 @@ const settingsItem: NavItem = {
 }
 
 export function ShellHeader({ shell }: { shell: ShellState }) {
-  const { panels, mode, topEntry, topNote, headerTitle, statusLabel, vault, canGoBack, backNote, closeNote, goMode, lastMainMode, pendingCount, statusSheetOpen, setStatusSheetOpen } = shell;
+  const { panels, mode, topEntry, topNote, headerTitle, statusLabel, vault, canGoBack, backNote, closeNote, goMode, lastMainMode, pendingCount, statusSheetOpen, setStatusSheetOpen, setPendingTrayOpen, openEditor } = shell;
   const {
     isPhone, isFullDesktop, drawerOpen, setDrawerOpen, detailsOpen,
     setDetailsOpen, leftVisible, rightVisible, toggleLeft, toggleRight,
@@ -152,29 +153,65 @@ export function ShellHeader({ shell }: { shell: ShellState }) {
           <div className="app-header-actions">
             {isPhone && (
               <>
-                {topEntry && (
-                  <IconButton
+                {/* Labelled, not icon-only (audit P1-9): Edit is in
+                    the header; the drawer toggle says Actions. */}
+                {topEntry && topNote && (
+                  <button
                     type="button"
+                    className="header-label-btn"
+                    aria-label={`Edit ${topNote.title}`}
+                    onPointerEnter={() => preloadEditorChunk()}
+                    onFocus={() => preloadEditorChunk()}
+                    onClick={() => openEditor(topNote, Boolean(topEntry.study))}
+                  >
+                    {IconEdit}Edit
+                  </button>
+                )}
+                {topEntry && (
+                  <button
+                    type="button"
+                    className="header-label-btn"
                     aria-label={detailsOpen ? "Close note actions" : "Note actions and details"}
                     aria-expanded={detailsOpen}
                     onClick={() => setDetailsOpen((v) => !v)}
                   >
-                    {IconPanelRight}
-                  </IconButton>
+                    Actions
+                  </button>
                 )}
-                <button
-                  type="button"
-                  className="status-compact"
-                  aria-label={statusLabel}
-                  aria-expanded={statusSheetOpen}
-                  onClick={() => setStatusSheetOpen(true)}
-                >
-                  <span
-                    className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`}
-                    aria-hidden="true"
-                  />
-                  {pendingCount > 0 && <span aria-hidden="true">{pendingCount}</span>}
-                </button>
+                {/* Pending is a labelled pill, one tap into the tray
+                    (audit P1-8) — not a grey dot + number opening a
+                    status sheet first. With nothing pending the dot
+                    alone opens Status (refresh / connection). */}
+                {pendingCount > 0 ? (
+                  <button
+                    type="button"
+                    className="pending-pill"
+                    aria-label={`Pending changes, ${pendingCount}`}
+                    onClick={() => setPendingTrayOpen(true)}
+                  >
+                    <span
+                      className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`}
+                      aria-hidden="true"
+                    />
+                    Pending
+                    <span className="pending-pill-count" aria-hidden="true">
+                      {pendingCount}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="status-compact"
+                    aria-label={statusLabel}
+                    aria-expanded={statusSheetOpen}
+                    onClick={() => setStatusSheetOpen(true)}
+                  >
+                    <span
+                      className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
               </>
             )}
             {!isPhone && (
@@ -254,7 +291,7 @@ export function ShellStatusBar({ shell }: { shell: ShellState }) {
             <span className="status-item status-static">{wordCount.toLocaleString()} words</span>
           )}
           <span className="status-item status-static">
-            {connected ? "Synced" : "Offline"}
+            {connected ? "Synced" : "Not connected"}
           </span>
         </AppStatusBar>
   );

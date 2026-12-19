@@ -4,7 +4,7 @@ import { dueLabel } from "../../app/helpers";
 import { type DisplayNote, type Notice, typeLabel } from "../../app/types";
 import { type GithubConnection, createIssue, specialtyLabel } from "../../github";
 import { Ic, IconCheck, IconFlag, IconHelp } from "../../ui/icons";
-import { Button } from "../../ui/primitives";
+import { Button, ConfirmButton } from "../../ui/primitives";
 import { invalidateServerState, useAsyncAction } from "../../app/server-state";
 import { type ReactNode, useState } from "react";
 
@@ -120,9 +120,20 @@ export function FlagBanner({
       </p>
       {error && <p className="form-error">{error}</p>}
       <div className="flag-actions">
-        <Button variant="text" type="button" disabled={busy} onClick={accept}>
+        <ConfirmButton
+          variant="text"
+          type="button"
+          disabled={busy}
+          resetKey={flag.id}
+          confirmLabel={
+            github
+              ? "Accept — opens an issue? Tap again"
+              : "Accept — queues an issue? Tap again"
+          }
+          onConfirm={() => void accept()}
+        >
           {ghBusy ? "Opening issue…" : "Accept"}
-        </Button>
+        </ConfirmButton>
         {fallback && (
           <Button variant="text"
             type="button"
@@ -133,16 +144,19 @@ export function FlagBanner({
             Queue instead
           </Button>
         )}
-        <Button variant="text" quiet
+        <ConfirmButton
+          variant="text"
+          danger
           type="button"
-         
           disabled={busy}
-          onClick={() =>
+          resetKey={flag.id}
+          confirmLabel="Dismiss flag? Tap again"
+          onConfirm={() =>
             decide.mutate({ decision: "dismissed", queueOutbox: !github })
           }
         >
           Dismiss
-        </Button>
+        </ConfirmButton>
       </div>
     </div>
   );

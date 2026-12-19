@@ -8,7 +8,7 @@
 import { instantLabel } from "../../app/helpers";
 import { type State } from "../../app/types";
 import { IconExt } from "../../ui/icons";
-import { Badge, Button, Sheet } from "../../ui/primitives";
+import { Badge, Button, ConfirmButton, Sheet } from "../../ui/primitives";
 import {
   PENDING_DEFINITION,
   type PendingGroup,
@@ -34,6 +34,7 @@ export function PendingTray({
   onDiscardGroup,
   onOpenDraft,
   onDiscardDraft,
+  onOpenStatus,
 }: {
   model: PendingModel;
   /** For the queued-actions export + last-synced line. */
@@ -47,8 +48,11 @@ export function PendingTray({
   onDiscardGroup: (group: PendingGroup) => void;
   onOpenDraft: (path: string) => void;
   onDiscardDraft: (path: string) => void;
+  /** Status sheet (connection / Refresh vault): on phone the
+   *  Pending pill replaces the status dot when count > 0, so the
+   *  tray carries the way back to it. */
+  onOpenStatus?: () => void;
 }) {
-  const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const exportJson = () =>
@@ -80,15 +84,6 @@ export function PendingTray({
     }
   };
 
-  const confirmThen = (key: string, run: () => void) => {
-    if (confirmKey === key) {
-      setConfirmKey(null);
-      run();
-    } else {
-      setConfirmKey(key);
-    }
-  };
-
   return (
     <Sheet
       label="Pending changes"
@@ -104,9 +99,8 @@ export function PendingTray({
             Nothing pending — you&apos;re all caught up.
           </p>
         ) : (
-          model.groups.map((group) => {
+          model.groups.map((group, groupIndex) => {
             const error = groupErrors[group.id];
-            const discardKey = `discard-${group.id}`;
             return (
               <section
                 key={group.id}
@@ -120,7 +114,6 @@ export function PendingTray({
                 <p className="pending-group-summary">{group.summary}</p>
                 <ul className="pending-items">
                   {group.items.map((item) => {
-                    const draftDiscardKey = `discard-draft-${item.draftPath}`;
                     return (
                       <li key={item.key} className="pending-item">
                         <span className="pending-item-main">
@@ -141,25 +134,19 @@ export function PendingTray({
                             >
                               Open
                             </Button>
-                            <Button
+                            <ConfirmButton
                               variant="text"
-                              quiet
+                              danger
                               type="button"
-                              aria-label={
-                                confirmKey === draftDiscardKey
-                                  ? `Confirm discard draft: ${item.label}`
-                                  : `Discard draft: ${item.label}`
-                              }
-                              onClick={() =>
-                                confirmThen(draftDiscardKey, () =>
-                                  onDiscardDraft(item.draftPath as string),
-                                )
+                              aria-label={`Discard draft: ${item.label}`}
+                              confirmLabel="Discard draft? Tap again"
+                              confirmAriaLabel={`Confirm discard draft: ${item.label}`}
+                              onConfirm={() =>
+                                onDiscardDraft(item.draftPath as string)
                               }
                             >
-                              {confirmKey === draftDiscardKey
-                                ? "Discard draft?"
-                                : "Discard"}
-                            </Button>
+                              Discard
+                            </ConfirmButton>
                           </span>
                         )}
                       </li>
@@ -175,7 +162,7 @@ export function PendingTray({
                   <div className="pending-group-actions">
                     {group.actionLabel && (
                       <Button
-                        variant="primary"
+                        variant={groupIndex === 0 ? "primary" : "quiet"}
                         type="button"
                         aria-label={`${group.actionLabel} — ${group.title}`}
                         onClick={() => onAction(group)}
@@ -194,23 +181,17 @@ export function PendingTray({
                       </Button>
                     )}
                     {group.discardLabel && (
-                      <Button
+                      <ConfirmButton
                         variant="text"
-                        quiet
+                        danger
                         type="button"
-                        aria-label={
-                          confirmKey === discardKey
-                            ? `Confirm ${group.discardLabel.toLowerCase()} — ${group.title}`
-                            : `${group.discardLabel} — ${group.title}`
-                        }
-                        onClick={() =>
-                          confirmThen(discardKey, () => onDiscardGroup(group))
-                        }
+                        aria-label={`${group.discardLabel} — ${group.title}`}
+                        confirmLabel={`${group.discardLabel}? Tap again`}
+                        confirmAriaLabel={`Confirm ${group.discardLabel.toLowerCase()} — ${group.title}`}
+                        onConfirm={() => onDiscardGroup(group)}
                       >
-                        {confirmKey === discardKey
-                          ? `${group.discardLabel}? Tap again`
-                          : group.discardLabel}
-                      </Button>
+                        {group.discardLabel}
+                      </ConfirmButton>
                     )}
                   </div>
                 )}
@@ -232,6 +213,11 @@ export function PendingTray({
         )}
 
         <div className="pending-tray-foot">
+          {onOpenStatus && (
+            <Button variant="text" quiet type="button" onClick={onOpenStatus}>
+              Status &amp; refresh
+            </Button>
+          )}
           <span>
             Last synced:{" "}
             {state?.lastSyncedAt ? instantLabel(state.lastSyncedAt) : "never"}

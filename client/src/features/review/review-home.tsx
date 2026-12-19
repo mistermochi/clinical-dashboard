@@ -10,7 +10,7 @@ import "./review.css";
 import { dueLabel, instantLabel } from "../../app/helpers";
 import { type DisplayNote, typeLabel } from "../../app/types";
 import { Ic, IconArrow, IconCheck, IconChev, IconClock, IconFlag, IconHelp } from "../../ui/icons";
-import { Badge, Button, Chip, ListRow, Select, TextField } from "../../ui/primitives";
+import { Badge, Button, Chip, ConfirmButton, ListRow, Select, TextField } from "../../ui/primitives";
 import { Study } from "../study/study";
 import { type StudyBatch } from "../study/batches";
 import { type QueueEntry, type QueueLens, lensEntries } from "./queue";
@@ -446,16 +446,28 @@ export function ReviewHome({
             +
           </Chip>
         </span>
-        {week.length > 0 && (
-          <Button
-            variant="text"
-            quiet
-            type="button"
-            onClick={() => review.refreshWeekSet(entries)}
-          >
-            {nextWeekNote ? "Refresh set" : `Pin next ${review.state.weeklyTarget}`}
-          </Button>
-        )}
+        {week.length > 0 &&
+          (nextWeekNote ? (
+            /* Replaces this week's set with no undo (audit P1-10). */
+            <ConfirmButton
+              variant="text"
+              danger
+              type="button"
+              confirmLabel="Refresh set? Replaces this week — tap again"
+              onConfirm={() => review.refreshWeekSet(entries)}
+            >
+              Refresh set
+            </ConfirmButton>
+          ) : (
+            <Button
+              variant="text"
+              quiet
+              type="button"
+              onClick={() => review.refreshWeekSet(entries)}
+            >
+              {`Pin next ${review.state.weeklyTarget}`}
+            </Button>
+          ))}
         <Chip
           small
           type="button"

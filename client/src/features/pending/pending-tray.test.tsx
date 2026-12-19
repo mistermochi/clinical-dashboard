@@ -36,7 +36,7 @@ describe("PendingTray", () => {
       }),
     );
     expect(html).toContain("Nothing pending");
-    expect(html).toContain("Counts everything waiting on you, once");
+    expect(html).toContain("Everything waiting on you, counted once");
     expect(html).not.toContain("pending-group");
   });
 
@@ -70,7 +70,7 @@ describe("PendingTray", () => {
     );
     expect(html).toContain("Pending changes");
     expect(html).toContain("Staged file changes");
-    expect(html).toContain("Review in Notes");
+    expect(html).toContain("Review file changes");
     expect(html).toContain("Discard all");
     expect(html).toContain("Editor drafts");
     expect(html).toContain("Open draft: Graves");

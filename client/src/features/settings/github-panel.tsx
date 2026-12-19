@@ -3,7 +3,7 @@ import "./settings.css";
 import { instantLabel } from "../../app/helpers";
 import { type DiagnosticStep, GH_REPO, type GithubConnection, normalizeToken, testConnection, tokenFormatProblem, tokenStorageWarning } from "../../github";
 import { IconKey, IconSync } from "../../ui/icons";
-import { Button, TextField } from "../../ui/primitives";
+import { Button, ConfirmButton, TextField } from "../../ui/primitives";
 import { CopilotSettingsFields } from "../copilot/copilot-settings";
 import { SettingsFields } from "../../ui/settings-fields";
 import { shortcutUrlTemplate } from "../capture/share-params";
@@ -121,9 +121,15 @@ export function GithubPanel({
             >
               {testing ? "Testing…" : "Test connection"}
             </Button>
-            <Button variant="text" quiet type="button" onClick={onDisconnect}>
+            <ConfirmButton
+              variant="text"
+              danger
+              type="button"
+              confirmLabel="Disconnect? Token must be pasted again — tap again"
+              onConfirm={onDisconnect}
+            >
               Disconnect
-            </Button>
+            </ConfirmButton>
           </div>
           {diagnosticList}
         </>

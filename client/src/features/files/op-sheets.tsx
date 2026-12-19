@@ -9,7 +9,7 @@ import {
   type GithubConnection,
   fetchRepoFile,
 } from "../../github";
-import { Button, Chip, Sheet, TextField } from "../../ui/primitives";
+import { Button, Chip, ConfirmButton, Sheet, TextField } from "../../ui/primitives";
 import { MarkdownEditor } from "../editor/markdown-editor";
 import {
   type LinkWarning,
@@ -663,14 +663,26 @@ export function ReviewSheet({
             ))}
           </ul>
           {!pr && queuedId === null && (
-            <Button variant="text" quiet type="button" onClick={onClearCommitted}>
+            <ConfirmButton
+              variant="text"
+              danger
+              type="button"
+              confirmLabel="Stop overlaying these? Tap again"
+              onConfirm={onClearCommitted}
+            >
               Stop overlaying these
-            </Button>
+            </ConfirmButton>
           )}
           {pr && (
-            <Button variant="text" quiet type="button" onClick={onClearCommitted}>
+            <ConfirmButton
+              variant="text"
+              danger
+              type="button"
+              confirmLabel="Stop overlaying? PR unchanged — tap again"
+              onConfirm={onClearCommitted}
+            >
               Stop overlaying (PR unchanged)
-            </Button>
+            </ConfirmButton>
           )}
         </div>
       )}
@@ -807,6 +819,7 @@ export function ReviewSheet({
                 <Button
                   variant="primary"
                   type="button"
+                  className="ui-btn--danger"
                   onClick={() => {
                     onDiscardStaged();
                     onClose();
@@ -819,8 +832,8 @@ export function ReviewSheet({
               <>
                 <Button
                   variant="text"
-                  quiet
                   type="button"
+                  className="ui-btn--danger"
                   onClick={() => setConfirmDiscard(true)}
                 >
                   Discard staged

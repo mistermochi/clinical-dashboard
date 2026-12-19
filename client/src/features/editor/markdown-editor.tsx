@@ -2,7 +2,7 @@
  * opens, keeping it out of the main bundle. Also the shared quiet
  * draft/snapshot banner and the pending-images bar the editor shows.
  * Properties live in properties-editor.tsx. */
-import { Button } from "../../ui/primitives";
+import { Button, ConfirmButton } from "../../ui/primitives";
 import { type PendingImage } from "./draft-store";
 import { type EditorSession } from "./use-editor-session";
 import { type EditorNoteRef } from "./wikilink";
@@ -150,9 +150,15 @@ export function EditorBanner({ session }: { session: EditorSession }) {
           <Button variant="text" type="button" onClick={session.restoreClosedPr}>
             Restore that version as a draft
           </Button>{" "}
-          <Button variant="text" type="button" onClick={session.dismissClosedPr}>
+          <ConfirmButton
+            variant="text"
+            danger
+            type="button"
+            confirmLabel="Dismiss restore offer? Tap again"
+            onConfirm={session.dismissClosedPr}
+          >
             Dismiss
-          </Button>
+          </ConfirmButton>
         </p>
       )}
       {session.restoreError && <p role="alert">{session.restoreError}</p>}
@@ -162,13 +168,15 @@ export function EditorBanner({ session }: { session: EditorSession }) {
           <Button variant="text" type="button" onClick={session.restoreDraft}>
             Restore
           </Button>{" "}
-          <Button
+          <ConfirmButton
             variant="text"
+            danger
             type="button"
-            onClick={session.discardPendingDraft}
+            confirmLabel="Discard draft? Tap again"
+            onConfirm={session.discardPendingDraft}
           >
             Discard
-          </Button>
+          </ConfirmButton>
         </p>
       )}
       {showRestored && (
@@ -180,9 +188,15 @@ export function EditorBanner({ session }: { session: EditorSession }) {
           {session.baseChanged
             ? " — the note changed on GitHub since this draft started. Review carefully before submitting."
             : "."}{" "}
-          <Button variant="text" type="button" onClick={session.discardDraft}>
+          <ConfirmButton
+            variant="text"
+            danger
+            type="button"
+            confirmLabel="Discard draft? Tap again"
+            onConfirm={session.discardDraft}
+          >
             Discard draft
-          </Button>
+          </ConfirmButton>
         </p>
       )}
       {session.snapshotNote && <p role="status">{session.snapshotNote}</p>}

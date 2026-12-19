@@ -17,7 +17,7 @@ import {
   IconRefresh,
   IconX,
 } from "../../ui/icons";
-import { Button, IconButton } from "../../ui/primitives";
+import { Button, ConfirmButton, IconButton, useTwoTapConfirm } from "../../ui/primitives";
 import { preloadEditorChunk } from "../editor/preload";
 import type { ReactNode } from "react";
 
@@ -27,30 +27,45 @@ function OpRow({
   sub,
   disabled,
   onClick,
+  confirmTitle,
+  confirmSub,
+  resetKey,
 }: {
   icon: ReactNode;
   title: string;
   sub: string;
   disabled?: boolean;
   onClick: () => void;
+  /** Two-tap confirm (audit P1-10) for outcomes that open/queue
+   *  GitHub work: first tap arms with the consequence as the sub. */
+  confirmTitle?: string;
+  confirmSub?: string;
+  resetKey?: unknown;
 }) {
+  const { armed, tap, disarm } = useTwoTapConfirm(resetKey);
+  const confirming = armed && confirmTitle !== undefined;
   return (
     <button
       type="button"
-      className="note-op-row"
+      className={`note-op-row${confirming ? " note-op-row--confirming" : ""}`}
       disabled={disabled}
-      onClick={onClick}
+      data-confirming={confirming || undefined}
+      onBlur={disarm}
+      onClick={() => (confirmTitle ? tap(onClick) : onClick())}
     >
       <span className="note-op-row-title">
         {icon}
-        {title}
+        {confirming ? confirmTitle : title}
       </span>
-      <span className="note-op-row-sub">{sub}</span>
+      <span className="note-op-row-sub">
+        {confirming && confirmSub ? confirmSub : sub}
+      </span>
     </button>
   );
 }
 
 export function NoteSidebarOps({
+  noteSlug,
   study,
   busy,
   ghBusy,
@@ -67,6 +82,8 @@ export function NoteSidebarOps({
   onSkip,
   onReveal,
 }: {
+  /** Resets armed confirms when the note changes. */
+  noteSlug?: string;
   /** Opened from the Study queue: primary is Done, Edit is secondary. */
   study: boolean;
   busy: boolean;
@@ -91,10 +108,17 @@ export function NoteSidebarOps({
       <p className="side-label note-ops-label">Actions</p>
       <div className="note-ops-primary">
         {study ? (
-          <Button variant="primary" type="button" disabled={busy} onClick={onPrimary}>
+          <ConfirmButton
+            variant="primary"
+            type="button"
+            disabled={busy}
+            resetKey={noteSlug}
+            confirmLabel="Done? Tap again"
+            onConfirm={onPrimary}
+          >
             {IconCheck}
             {ghBusy ? "Working…" : "Done"}
-          </Button>
+          </ConfirmButton>
         ) : (
           <Button variant="primary" type="button" disabled={busy} onClick={onPrimary} onPointerEnter={() => preloadEditorChunk()} onFocus={() => preloadEditorChunk()}>
             {IconEdit}Edit
@@ -144,6 +168,9 @@ export function NoteSidebarOps({
             sub={ghBusy ? "Working…" : "Mark reviewed, no change needed"}
             disabled={busy}
             onClick={onSecondary}
+            confirmTitle="Done? Tap again"
+            confirmSub="Mark reviewed — opens or queues a review PR"
+            resetKey={noteSlug}
           />
         )}
         <OpRow
@@ -164,6 +191,9 @@ export function NoteSidebarOps({
           sub="Flag for the review queue"
           disabled={busy}
           onClick={onNeedsUpdate}
+          confirmTitle="Needs update? Tap again"
+          confirmSub="Opens an update issue, or queues it offline"
+          resetKey={noteSlug}
         />
         {study && (
           <OpRow

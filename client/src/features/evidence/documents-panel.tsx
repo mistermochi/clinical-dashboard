@@ -1,6 +1,6 @@
 /* Phase 2 ingestion UI: upload / URL intake, document list + sections. */
 import { api } from "../../api";
-import { Button, TextField } from "../../ui/primitives";
+import { Button, ConfirmButton, TextField } from "../../ui/primitives";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Doc = { id: number; title: string; issuer: string | null; year: number | null;
@@ -181,10 +181,15 @@ export function DocumentsPanel() {
             ))}</ol>
           )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <Button variant="quiet" type="button" disabled={!!busy}
-              onClick={() => void extract(d.id)}>
+            <ConfirmButton variant="quiet" type="button" disabled={!!busy}
+              confirmLabel={
+                useLlmFor(d.id)
+                  ? "Extract — may use Copilot credit? Tap again"
+                  : "Extract recommendations? Tap again"
+              }
+              onConfirm={() => void extract(d.id)}>
               {busy === `extract-${d.id}` ? "Extracting…" : "Extract recommendations"}
-            </Button>
+            </ConfirmButton>
             <label>
               <input type="checkbox" checked={useLlmFor(d.id)}
                 onChange={(e) => setUseLlmFor(d.id, e.target.checked)} /> LLM extraction/structuring

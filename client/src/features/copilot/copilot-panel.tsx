@@ -6,7 +6,7 @@
 import "./copilot.css";
 import { copyText } from "../../app/helpers";
 import { Markdown } from "../../markdown";
-import { Button, Chip } from "../../ui/primitives";
+import { Button, Chip, ConfirmButton } from "../../ui/primitives";
 import { CopilotSettingsFields } from "./copilot-settings";
 import {
   type CopilotContextToggles,
@@ -266,9 +266,15 @@ export function CopilotPanel({
             </Button>
           )}
           {thread.turns.length > 0 && !thread.streaming && (
-            <Button variant="text" type="button" onClick={clearThread}>
+            <ConfirmButton
+              variant="text"
+              danger
+              type="button"
+              confirmLabel="Clear chat? Tap again"
+              onConfirm={clearThread}
+            >
               Clear chat
-            </Button>
+            </ConfirmButton>
           )}
           <Button
             variant="text"

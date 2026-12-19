@@ -3,7 +3,7 @@ import { api } from "../../api";
 import { dueLabel } from "../../app/helpers";
 
 import { Ic, IconArrow, IconBack, IconCheck, IconChev, IconFlag } from "../../ui/icons";
-import { Button, IconButton, ListRow, ProgressBar } from "../../ui/primitives";
+import { Button, ConfirmButton, IconButton, ListRow, ProgressBar } from "../../ui/primitives";
 import { OUTCOME_CLASS, OUTCOME_ICON } from "../note/flag-banner";
 import { invalidateServerState, useAsyncAction } from "../../app/server-state";
 import { useState } from "react";
@@ -129,14 +129,17 @@ export function Study({
                 Notes {IconArrow}
               </Button>
             )}
-            <Button variant="quiet"
+            <ConfirmButton
+              variant="quiet"
+              danger
               type="button"
-             
               disabled={redo.isPending}
-              onClick={() => redo.mutate(batch.due)}
+              resetKey={batch.due}
+              confirmLabel="Redo — clears batch outcomes? Tap again"
+              onConfirm={() => redo.mutate(batch.due)}
             >
               Redo
-            </Button>
+            </ConfirmButton>
           </div>
         </div>
       ) : (
