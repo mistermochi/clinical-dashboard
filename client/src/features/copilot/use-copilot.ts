@@ -131,28 +131,35 @@ export function useCopilot({
     [],
   );
 
-  const send = useCallback(
-    async (question: string, sentContext: string[]) => {
-      const slug = noteSlugRef.current;
-      if (!slug || !context || !question.trim()) return;
-      const history: ChatMessage[] = (
-        threads[slug]?.turns ?? []
-      )
-        .filter((turn) => turn.text.trim() && !turn.error)
-        .map((turn) => ({ role: turn.role, content: turn.text }));
-      const userTurn: CopilotTurn = {
-        id: nextTurnId++,
-        role: "user",
-        text: question.trim(),
-        sentContext,
-      };
+  /* One stream run. `appendUser` distinguishes a fresh Send (adds
+   * the user turn) from Retry (re-runs the last question in place:
+   * the failed assistant turn is replaced, the user turn is not
+   * duplicated, and history excludes the failed exchange). */
+  const runStream = useCallback(
+    async (
+      slug: string,
+      question: string,
+      sentContext: string[],
+      history: ChatMessage[],
+      appendUser: boolean,
+    ) => {
+      if (!context) return;
       const assistantId = nextTurnId++;
       patchThread(slug, (t) => ({
         streaming: true,
         turns: [
-          ...t.turns,
-          userTurn,
-          { id: assistantId, role: "assistant", text: "" },
+          ...(appendUser
+            ? [
+                ...t.turns,
+                {
+                  id: nextTurnId++,
+                  role: "user" as const,
+                  text: question.trim(),
+                  sentContext,
+                },
+              ]
+            : t.turns.slice(0, -1)),
+          { id: assistantId, role: "assistant" as const, text: "" },
         ],
       }));
       const controller = new AbortController();
@@ -180,7 +187,7 @@ export function useCopilot({
         const message =
           e instanceof CopilotError
             ? e.message
-            : "Copilot failed unexpectedly. Send again to retry.";
+            : "Copilot failed unexpectedly. Use Retry to send again.";
         patchAssistant(
           e instanceof CopilotError && e.kind === "aborted"
             ? { stopped: true }
@@ -191,8 +198,43 @@ export function useCopilot({
         patchThread(slug, (t) => ({ ...t, streaming: false }));
       }
     },
-    [context, settings, threads, toggles, patchThread],
+    [context, settings, toggles, patchThread],
   );
+
+  const send = useCallback(
+    async (question: string, sentContext: string[]) => {
+      const slug = noteSlugRef.current;
+      if (!slug || !context || !question.trim()) return;
+      if (threads[slug]?.streaming) return;
+      const history: ChatMessage[] = (threads[slug]?.turns ?? [])
+        .filter((turn) => turn.text.trim() && !turn.error)
+        .map((turn) => ({ role: turn.role, content: turn.text }));
+      await runStream(slug, question, sentContext, history, true);
+    },
+    [context, threads, runStream],
+  );
+
+  /* Retry the last question after an error turn — no retyping, no
+   * duplicate user turn. No-op unless the thread ends in error. */
+  const retry = useCallback(async () => {
+    const slug = noteSlugRef.current;
+    const current = threads[slug];
+    if (!slug || !context || !current || current.streaming) return;
+    const last = current.turns[current.turns.length - 1];
+    const lastUser = [...current.turns].reverse().find((t) => t.role === "user");
+    if (!last || last.role !== "assistant" || !last.error || !lastUser) return;
+    const history: ChatMessage[] = current.turns
+      .slice(0, current.turns.indexOf(lastUser))
+      .filter((turn) => turn.text.trim() && !turn.error)
+      .map((turn) => ({ role: turn.role, content: turn.text }));
+    await runStream(
+      slug,
+      lastUser.text,
+      lastUser.sentContext ?? [],
+      history,
+      false,
+    );
+  }, [context, threads, runStream]);
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
@@ -222,6 +264,7 @@ export function useCopilot({
     context,
     thread,
     send,
+    retry,
     stop,
     clearThread,
     clearSelection,

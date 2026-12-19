@@ -268,3 +268,115 @@
 .evidence-filter-slot .evidence-home-form .ui-field { width: 100%; min-height: 36px; font-size: var(--fs-13-5); padding: 6px 10px; }
 .evidence-filter-slot .evidence-home-form .ui-btn { min-height: 34px; width: 100%; }
 .evidence-filter-slot .chip-row { flex-wrap: wrap; overflow: visible; }
+
+/* ---------- guideline inbox + Documents (audit P1-11) ----------
+   Same section rhythm as CitedSources: hairline top, 15.5px
+   semibold head, ev-item-style rows, dim meta, token colours only
+   so light/dark stay cohesive. Buttons shrink from the 52px
+   primitive default to the 44px touch token in this dense list. */
+.guideline-section { margin-top: 28px; border-top: 1px solid var(--border); }
+.guideline-head {
+  display: flex; align-items: center; gap: 12px; min-height: 52px;
+  padding: 10px 2px 2px;
+}
+.guideline-heading {
+  flex: 1; min-width: 0; margin: 0;
+  font-size: var(--fs-15-5); font-weight: 600; color: var(--text);
+}
+.guideline-subheading {
+  font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--dim);
+  margin: 18px 0 2px;
+}
+.guideline-list { border-top: 1px solid var(--border); margin-top: 6px; }
+.guideline-item { padding: 12px 2px; border-bottom: 1px solid var(--border); }
+.guideline-title-link {
+  display: flex; align-items: center; min-height: var(--touch);
+  color: var(--text); font-weight: 600; font-size: var(--fs-15);
+  line-height: 1.45; text-decoration: none; overflow-wrap: anywhere;
+}
+.guideline-title-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.guideline-meta {
+  color: var(--dim); font-size: var(--fs-13-5); line-height: 1.5;
+  margin: 2px 0 0; overflow-wrap: anywhere;
+}
+.guideline-badge-accepted {
+  background: var(--diff-add-bg); border-color: var(--done); color: var(--done);
+}
+.guideline-badge-failed {
+  background: var(--flag-bg); border-color: var(--flag-line); color: var(--flag);
+}
+.guideline-actions {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 6px 14px; margin-top: 8px;
+}
+.guideline-actions .ui-btn,
+.documents-intake .ui-btn {
+  min-height: var(--touch); padding: 8px 16px; font-size: var(--fs-14);
+}
+.guideline-actions .ui-btn--text { padding-left: 0; padding-right: 0; }
+.guideline-empty { color: var(--dim); font-size: var(--fs-14); margin: 10px 2px 4px; }
+.guideline-notice { margin: 10px 0 4px; }
+.guideline-notice .ui-btn { min-height: var(--touch); flex: 0 0 auto; }
+.guideline-notice-text {
+  color: var(--dim); font-size: var(--fs-13-5); line-height: 1.5;
+  margin: 8px 2px 4px; overflow-wrap: anywhere;
+}
+.guideline-item-error {
+  color: var(--flag); font-size: var(--fs-13-5); line-height: 1.5;
+  margin: 6px 0 0; overflow-wrap: anywhere;
+}
+.guideline-item-error .ui-btn { min-height: 32px; font-size: inherit; }
+.guideline-extract-msg {
+  color: var(--dim); font-size: var(--fs-13-5); line-height: 1.55;
+  margin: 8px 0 0; overflow-wrap: anywhere;
+}
+.documents-intake {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  margin: 6px 0 4px;
+}
+.documents-intake .documents-url {
+  flex: 1 1 220px; min-width: 0; min-height: var(--touch);
+  padding: 8px 12px; font-size: var(--fs-15);
+}
+.guideline-item .documents-title {
+  min-height: var(--touch); padding: 6px 0; text-align: left;
+  justify-content: flex-start;
+  font-size: var(--fs-15); font-weight: 600; color: var(--text);
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.guideline-item .documents-title:hover {
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.documents-sections {
+  color: var(--dim); font-size: var(--fs-13-5); line-height: 1.6;
+  margin: 8px 0 4px; padding-left: 22px;
+}
+.documents-llm-toggle {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: var(--touch); cursor: pointer;
+  color: var(--dim); font-size: var(--fs-13-5); font-weight: 600;
+}
+.documents-llm-toggle input[type="checkbox"] {
+  width: 20px; height: 20px; margin: 0; flex: 0 0 auto;
+  accent-color: var(--accent);
+}
+.documents-recs { margin-top: 10px; }
+.documents-rec { padding: 10px 0; border-top: 1px solid var(--border); }
+.documents-rec-head { font-size: var(--fs-13-5); margin: 0; overflow-wrap: anywhere; }
+.documents-rec-statement {
+  font-size: var(--fs-14-5); line-height: 1.6; margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.documents-rec-quote {
+  margin: 8px 0 0; padding: 8px 12px;
+  border-left: 3px solid var(--border-strong);
+  background: var(--panel-bg); color: var(--dim);
+  font-size: var(--fs-13-5); line-height: 1.55; overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  /* Upload on its own row, then URL + Fetch together. */
+  .documents-intake .ui-btn:first-child { flex: 1 1 100%; }
+  .documents-intake .documents-url { flex: 1 1 auto; font-size: var(--fs-16); }
+  .guideline-actions .ui-btn--quiet { flex: 0 1 auto; }
+}
