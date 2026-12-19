@@ -1,21 +1,19 @@
-/* Lazy editor entry (Phase 1): CodeMirror loads only when an editor
- * surface opens, keeping it out of the main bundle. Also the shared
- * quiet draft/snapshot banner and the pending-images bar the
- * editor shows. Properties live in properties-editor.tsx. */
+/* Lazy editor entry: MDXEditor loads only when an editor surface
+ * opens, keeping it out of the main bundle. Also the shared quiet
+ * draft/snapshot banner and the pending-images bar the editor shows.
+ * Properties live in properties-editor.tsx. */
 import { Button } from "../../ui/primitives";
 import { type PendingImage } from "./draft-store";
 import { type EditorSession } from "./use-editor-session";
+import { type EditorNoteRef } from "./wikilink";
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
-import { storageGet, storageSet } from "../../storage";
-import { preloadEditorChunk } from "./preload";
 
-const CodeMirrorEditor = lazy(() => import("./codemirror-editor"));
 const MdxEditor = lazy(() => import("./mdx-editor"));
 
 /** Lazy-chunk failure (e.g. redeploy changed chunk hashes while the
  *  tab was open) must never leave "Loading editor…" forever. */
 export class EditorLoadBoundary extends Component<
-  { children: ReactNode; onUseSource: () => void },
+  { children: ReactNode },
   { error: Error | null }
 > {
   override state = { error: null as Error | null };
@@ -25,11 +23,9 @@ export class EditorLoadBoundary extends Component<
     return (
       <div role="alert">
         <p className="md-editor-loading">
-          Editor failed to load — the app may have updated.{" "}
-          <button type="button" onClick={() => location.reload()}>Reload</button>{" "}
-          <button type="button" onClick={this.props.onUseSource}>
-            Use source editor
-          </button>
+          Editor failed to load — the app may have updated. Your draft is
+          saved on this device.{" "}
+          <button type="button" onClick={() => location.reload()}>Reload</button>
         </p>
       </div>
     );
@@ -54,7 +50,6 @@ function LoadingWithTimeout() {
     </p>
   );
 }
-export const EDITOR_ENGINE_KEY = "clinical-notes.editor-engine";
 
 export function MarkdownEditor(props: {
   value: string;
@@ -62,48 +57,20 @@ export function MarkdownEditor(props: {
   ariaLabel: string;
   autoFocus?: boolean;
   variant: "page" | "sheet";
-  notes?: readonly {
-    title: string;
-    aliases: readonly string[];
-    body?: string;
-  }[];
+  notes?: readonly EditorNoteRef[];
   repoPath?: string;
   noteSlug?: string;
   pendingImages?: readonly PendingImage[];
   onAddPendingImages?: (images: PendingImage[]) => void;
   onCursorChange?: (offset: number) => void;
+  onOpenNote?: (slug: string, heading?: string) => void;
 }) {
-  const [engine, setEngine] = useState<"codemirror" | "mdx">(() =>
-    storageGet(EDITOR_ENGINE_KEY) === "mdx" ? "mdx" : "codemirror",
-  );
-  const toggle = () => {
-    const next = engine === "mdx" ? "codemirror" : "mdx";
-    storageSet(EDITOR_ENGINE_KEY, next);
-    setEngine(next);
-  };
   return (
-    <>
-      <div className="md-editor-engine-toggle">
-        <button type="button" onClick={toggle} onPointerEnter={() => preloadEditorChunk(engine === "mdx" ? "codemirror" : "mdx")} onFocus={() => preloadEditorChunk(engine === "mdx" ? "codemirror" : "mdx")}>
-          {engine === "mdx" ? "Use source editor" : "Try visual editor"}
-        </button>
-      </div>
-      <EditorLoadBoundary
-        key={engine}
-        onUseSource={() => {
-          storageSet(EDITOR_ENGINE_KEY, "codemirror");
-          setEngine("codemirror");
-        }}
-      >
-        <Suspense fallback={<LoadingWithTimeout />}>
-          {engine === "mdx" ? (
-            <MdxEditor {...props} />
-          ) : (
-            <CodeMirrorEditor {...props} />
-          )}
-        </Suspense>
-      </EditorLoadBoundary>
-    </>
+    <EditorLoadBoundary>
+      <Suspense fallback={<LoadingWithTimeout />}>
+        <MdxEditor {...props} />
+      </Suspense>
+    </EditorLoadBoundary>
   );
 }
 

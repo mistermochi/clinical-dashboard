@@ -1,4 +1,4 @@
-/* The one note editor (Simplify Phase B): full-page live-preview
+/* The one note editor (Simplify Phase B): full-page visual
  * editing, then a review step with an exact diff before anything is
  * submitted. Plain edit shows no review clutter; opened from Review
  * or with a non-empty basket, the review step adds the outcome row,
@@ -121,6 +121,7 @@ export function UpdateEditor({
   ensureBody,
   bodyLoading,
   initialInsert,
+  onOpenNote,
 }: {
   note: DisplayNote;
   allNotes: DisplayNote[];
@@ -140,6 +141,8 @@ export function UpdateEditor({
    *  the sidebar. Applied only after draft restore settles, then it
    *  is ordinary draft text through diff review — never auto-saved. */
   initialInsert?: { mode: InsertMode; text: string } | null;
+  /** Follow a wikilink from inside the editor (draft flushed first). */
+  onOpenNote?: (slug: string, heading?: string) => void;
 }) {
   const queryClient = useQueryClient();
   const basket = useBasket();
@@ -831,6 +834,15 @@ export function UpdateEditor({
               onAddPendingImages={editor.addPendingImages}
               onCursorChange={(offset) =>
                 rememberCursor(note.repoPath, offset)
+              }
+              onOpenNote={
+                onOpenNote
+                  ? (slug, heading) => {
+                      void editor.flushDraft().then(() =>
+                        onOpenNote(slug, heading),
+                      );
+                    }
+                  : undefined
               }
             />
           ) : (

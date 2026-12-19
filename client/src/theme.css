@@ -1572,17 +1572,6 @@ select.ui-field { min-height: var(--touch); }
 }
 
 
-/* ---------- markdown editor (Phase 1) ---------- */
-.md-editor { display: flex; flex-direction: column; min-height: 0; }
-.md-editor-host { flex: 1; min-height: 0; }
-.md-editor-host .cm-editor { height: 100%; }
-.md-editor--sheet {
-  margin-top: 10px; border: 1px solid var(--border-strong);
-  border-radius: var(--radius-10); overflow: visible;
-}
-.md-editor--sheet .md-editor-host { height: min(46dvh, 520px); }
-.md-editor--sheet .cm-editor { border-radius: var(--radius-10) var(--radius-10) 0 0; }
-.md-editor--page { flex: 1; min-height: 0; }
 .md-editor-loading { color: var(--dim); font-size: var(--fs-14-5); padding: 18px 2px; }
 .md-editor-banner { padding: 0 2px; }
 .md-editor-banner p {
@@ -1591,37 +1580,7 @@ select.ui-field { min-height: var(--touch); }
 }
 .md-editor-banner .ui-btn { min-height: var(--touch); padding: 4px 8px; }
 
-/* thumb toolbar: pinned above the keyboard (visualViewport in JS) */
-.md-toolbar {
-  position: sticky; bottom: 0; z-index: 20;
-  display: flex; align-items: center; gap: 2px;
-  padding: 4px 6px;
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--border);
-}
-.md-editor--sheet .md-toolbar { border-radius: 0 0 var(--radius-10) var(--radius-10); }
-.md-toolbar-spacer { flex: 1; }
-.md-tool {
-  appearance: none; border: none; background: none; cursor: pointer;
-  width: var(--touch); height: var(--touch); flex: 0 0 auto;
-  display: grid; place-items: center;
-  color: var(--dim); border-radius: var(--radius-10);
-  font-family: inherit; font-size: var(--fs-16);
-}
-.md-tool:hover { color: var(--text); background: var(--hover); }
-.md-tool:disabled { opacity: 0.35; cursor: default; background: none; }
-.md-tool:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.md-tool-glyph { font-size: var(--fs-17); line-height: 1; }
-.md-tool-bold { font-weight: 800; }
-.md-tool-italic { font-style: italic; font-family: Georgia, serif; }
-/* ---------- live preview (editor Phase 5) ---------- */
-.md-editor { position: relative; }
-.md-toolbar { overflow-x: auto; scrollbar-width: none; }
-.md-toolbar::-webkit-scrollbar { display: none; }
-.md-tool-mode[aria-pressed="true"] { color: var(--text); background: var(--hover); }
-
-/* completion popup: above the thumb toolbar, clear of the keyboard */
+/* completion popup: clear of the keyboard */
 .md-completion {
   position: absolute; left: 8px; right: 8px; bottom: 56px; z-index: 30;
   max-width: 520px;
@@ -1629,7 +1588,6 @@ select.ui-field { min-height: var(--touch); }
   border-radius: var(--radius-14); box-shadow: var(--shadow-pop);
   padding: 4px; max-height: min(46dvh, 360px); overflow-y: auto;
 }
-.md-editor--page .md-completion { left: 16px; right: 16px; margin: 0 auto; }
 .md-completion-item {
   appearance: none; border: none; background: none; cursor: pointer;
   display: flex; align-items: center; gap: 10px; width: 100%;
@@ -1692,139 +1650,6 @@ select.ui-field { min-height: var(--touch); }
 }
 .note-editor-images { color: var(--dim); font-size: var(--fs-14); line-height: 1.6; overflow-wrap: anywhere; }
 
-/* decoration styling inside CodeMirror */
-.cm-content .lp-heading { font-weight: 700; }
-.cm-content .lp-h1 { font-size: 1.5em; line-height: 1.3; }
-.cm-content .lp-h2 { font-size: 1.3em; line-height: 1.35; }
-.cm-content .lp-h3 { font-size: 1.15em; }
-.cm-content .lp-strong { font-weight: 700; }
-.cm-content .lp-em { font-style: italic; }
-.cm-content .lp-strike { text-decoration: line-through; }
-.cm-content .lp-highlight { background: var(--md-hl-bg); border-radius: var(--radius-2); padding: 0 2px; }
-.cm-content .lp-link { color: var(--md-link); text-decoration: underline; text-underline-offset: 2px; }
-.cm-content .lp-wiki {
-  color: var(--md-link); background: var(--hover);
-  border-radius: var(--radius-5); padding: 0 5px;
-}
-.cm-content .lp-wiki-broken {
-  color: var(--dim); background: none;
-  text-decoration: underline dashed; text-underline-offset: 3px;
-}
-.cm-content .lp-tag {
-  color: var(--dim); background: var(--hover);
-  border-radius: var(--radius-pill); padding: 0 7px; font-size: 0.92em;
-}
-.cm-content .lp-code-inline {
-  font-family: ui-monospace, "IBM Plex Mono", monospace; font-size: 0.92em;
-  background: var(--md-code-bg); border-radius: var(--radius-5); padding: 0 4px;
-}
-.cm-content .lp-code-line {
-  font-family: ui-monospace, "IBM Plex Mono", monospace; font-size: 0.92em;
-  background: var(--md-code-bg);
-}
-.cm-content .lp-table-line {
-  font-family: ui-monospace, "IBM Plex Mono", monospace; font-size: 0.9em;
-  color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere;
-}
-.cm-content .lp-quote {
-  box-shadow: inset 3px 0 0 var(--border-strong);
-  color: var(--dim); font-style: italic;
-}
-.cm-content .lp-callout {
-  box-shadow: inset 3px 0 0 var(--callout-note);
-  background: color-mix(in srgb, var(--callout-note) 7%, transparent);
-}
-.cm-content .lp-callout-warning, .cm-content .lp-callout-caution {
-  box-shadow: inset 3px 0 0 var(--callout-warning);
-  background: color-mix(in srgb, var(--callout-warning) 8%, transparent);
-}
-.cm-content .lp-callout-danger, .cm-content .lp-callout-error {
-  box-shadow: inset 3px 0 0 var(--callout-danger);
-  background: color-mix(in srgb, var(--callout-danger) 8%, transparent);
-}
-.cm-content .lp-callout-tip, .cm-content .lp-callout-success {
-  box-shadow: inset 3px 0 0 var(--callout-tip);
-  background: color-mix(in srgb, var(--callout-tip) 8%, transparent);
-}
-.cm-content .lp-callout-title { font-weight: 700; }
-.cm-content .lp-prop-line { font-size: 0.88em; }
-.cm-content .lp-prop {
-  color: var(--text-faint); background: var(--hover);
-  border-radius: var(--radius-5); padding: 0 6px;
-}
-.cm-content .lp-blockref {
-  color: var(--text-faint); background: var(--hover);
-  border-radius: var(--radius-pill); padding: 0 8px; font-size: 0.85em;
-}
-.cm-content .lp-footnote { color: var(--md-link); font-size: 0.85em; vertical-align: super; }
-.cm-content .lp-footnote-def { color: var(--dim); font-size: 0.94em; }
-.cm-content .lp-quiet, .cm-content .lp-quiet-line { color: var(--text-faint); }
-.cm-content .lp-hr {
-  display: inline-block; width: 100%; height: 1px;
-  background: var(--border-strong); vertical-align: middle;
-}
-.cm-content .lp-checkbox {
-  appearance: none; border: none; background: none; cursor: pointer;
-  display: inline-grid; place-items: center;
-  width: 28px; height: 28px; margin: -4px 2px -4px -4px;
-  vertical-align: middle; color: var(--on-accent);
-  font: inherit;
-}
-.cm-content .lp-checkbox-box {
-  display: grid; place-items: center;
-  width: 19px; height: 19px;
-  border: 1.8px solid var(--border-strong); border-radius: 5px;
-  color: transparent;
-}
-.cm-content .lp-checkbox.is-checked .lp-checkbox-box {
-  background: var(--accent); border-color: var(--accent); color: var(--on-accent);
-}
-.cm-content .lp-image { display: block; margin: 8px 0; }
-.cm-content .lp-image img {
-  max-width: 100%; max-height: 360px; width: auto; height: auto;
-  border-radius: var(--radius-10); border: 1px solid var(--border);
-  display: block;
-}
-.cm-content .lp-image-placeholder {
-  display: inline-flex; align-items: center; min-height: var(--touch);
-  padding: 6px 12px; color: var(--dim); font-size: var(--fs-13-5);
-  border: 1px dashed var(--border-strong); border-radius: var(--radius-10);
-}
-
-/* rendered table (live preview): same calm styling as note-view
-   tables; scrolls sideways on phone, header sticks when tall.
-   Tap reveals the source lines for editing. */
-.cm-content .lp-table-host { display: block; margin: 10px 0; box-sizing: border-box; }
-.cm-content .lp-table-wrap {
-  overflow: auto; -webkit-overflow-scrolling: touch;
-  max-height: min(70dvh, 640px); max-width: 100%;
-  border: 1px solid var(--border); border-radius: var(--radius-10);
-  background: var(--bg); cursor: pointer;
-}
-.cm-content .lp-table {
-  border-collapse: collapse; width: 100%;
-  font-size: var(--fs-15); line-height: 1.55;
-}
-.cm-content .lp-table th, .cm-content .lp-table td {
-  padding: 9px 14px; text-align: left; vertical-align: top;
-  border-bottom: 1px solid var(--border); min-width: 110px;
-}
-.cm-content .lp-table th:first-child, .cm-content .lp-table td:first-child { min-width: 140px; }
-.cm-content .lp-table thead th {
-  position: sticky; top: 0; z-index: 1; font-weight: 700; font-size: var(--fs-13-5);
-  background: var(--hover); border-bottom: 1px solid var(--border-strong);
-  white-space: nowrap;
-}
-.cm-content .lp-table tbody tr:last-child td { border-bottom: none; }
-.cm-content .lp-table tbody tr:nth-child(even) td {
-  background: color-mix(in srgb, var(--hover) 55%, transparent);
-}
-@media (max-width: 760px) {
-  .cm-content .lp-table th, .cm-content .lp-table td { padding: 8px 11px; min-width: 80px; }
-  .cm-content .lp-table th:first-child, .cm-content .lp-table td:first-child { min-width: 80px; }
-}
-
-
 /* inline editor: replaces the note body in the usual note pane */
 .note-editor {
   display: flex; flex-direction: column;
@@ -1843,7 +1668,6 @@ select.ui-field { min-height: var(--touch); }
 }
 .note-editor-status { color: var(--dim); font-size: var(--fs-13); flex: 0 0 auto; }
 .note-editor .md-editor-banner { padding: 10px 16px 0; max-width: var(--column); }
-.note-editor .md-editor--page .cm-content { margin: 0 auto; width: 100%; }
 .note-editor-error { padding: 10px 16px 0; max-width: var(--column); margin: 0 auto; width: 100%; }
 .note-editor-empty {
   color: var(--dim); font-size: var(--fs-15); line-height: 1.6;
@@ -1851,7 +1675,6 @@ select.ui-field { min-height: var(--touch); }
 }
 @media (min-width: 1024px) {
   .note-editor-head { padding-left: 28px; padding-right: 28px; }
-  .note-editor .md-toolbar { padding-left: 28px; padding-right: 28px; }
 }
 @media (max-width: 760px) {
   .note-editor-head .ui-btn { padding: 10px 16px; font-size: var(--fs-14-5); }
@@ -3102,7 +2925,7 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   .right-sidebar, .app-shell.details-open .right-sidebar { transition: none; }
 }
 
-/* MDXEditor prototype: inherit app type, minimal chrome.
+/* MDXEditor: inherit app type, minimal chrome.
  * MDXEditor ships its own Radix slate/blue scales, switched only by a
  * .dark-theme class we never set — so in dark mode it rendered
  * near-black text on the app's dark background with a light toolbar.
@@ -3110,9 +2933,9 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
  * switch with prefers-color-scheme, so both modes stay cohesive.
  * Specificity (two classes) beats its hashed single-class root rule
  * regardless of stylesheet order. */
-.md-editor-engine-toggle { display: flex; justify-content: flex-end; padding: 2px 0; }
-.md-editor-engine-toggle button { color: var(--dim); font-size: var(--fs-13, 13px); background: none; border: none; cursor: pointer; }
-.mdx-editor { flex: 1; min-height: 0; overflow-y: auto; }
+.mdx-editor { position: relative; flex: 1; min-height: 0; overflow-y: auto; }
+.mdx-editor--sheet { height: min(46dvh, 520px); margin-top: 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-10); padding: 8px; }
+.mdx-editor .md-completion { bottom: 12px; }
 .mdx-editor [contenteditable] { outline: none; }
 .mdx-editor .mdxeditor,
 .mdxeditor.mdx-editor-theme {
@@ -3156,6 +2979,7 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   font-family: inherit;
 }
 .mdx-editor .mdxeditor-toolbar {
+  overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap;
   background: var(--panel-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -3213,7 +3037,55 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .mdx-editor [contenteditable] th,
 .mdx-editor [contenteditable] td { padding: 8px 12px; text-align: left; vertical-align: top; }
 .mdx-editor [contenteditable] strong { font-weight: 700; }
-.mdx-editor .cm-editor { background: var(--panel-bg); color: var(--text); }
-.mdx-editor .cm-editor .cm-gutters { background: var(--panel-bg); color: var(--text-faint); border-right-color: var(--border); }
-.mdx-editor .cm-editor .cm-activeLine,
-.mdx-editor .cm-editor .cm-activeLineGutter { background: transparent; }
+.mdx-code-block { background: var(--panel-bg); border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 14px; }
+.mdx-code-block-lang { color: var(--dim); font-size: var(--fs-12, 12px); padding: 6px 12px 0; }
+.mdx-code-block textarea { width: 100%; box-sizing: border-box; background: transparent; border: none; outline: none; resize: vertical; color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-14, 14px); line-height: 1.55; padding: 10px 12px; }
+
+/* Wikilinks / embeds inside the editor */
+.wiki-host { display: inline; }
+.wiki-link-wrap { display: inline-flex; align-items: baseline; gap: 1px; }
+.wiki-edit-btn {
+  appearance: none; border: none; background: none; cursor: pointer;
+  color: var(--text-faint); padding: 2px; margin: 0 1px;
+  border-radius: var(--radius-4, 4px); line-height: 1; vertical-align: baseline;
+  opacity: 0.55;
+}
+.wiki-edit-btn:hover, .wiki-edit-btn:focus-visible { color: var(--text); background: var(--hover); opacity: 1; }
+.wiki-embed-wrap { display: block; position: relative; }
+.wiki-embed-wrap > .wiki-edit-btn { position: absolute; top: 8px; right: 8px; }
+.wiki-image-embed { display: block; position: relative; margin: 6px 0 14px; }
+.wiki-image-embed > .wiki-edit-btn {
+  position: absolute; top: 6px; right: 6px; background: var(--surface);
+  border: 1px solid var(--border); opacity: 0.9; padding: 6px;
+}
+.wiki-popover {
+  position: fixed; z-index: 60; display: block; box-sizing: border-box;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-14);
+  box-shadow: var(--shadow-pop); padding: 12px; font-size: var(--fs-14);
+}
+.wiki-popover-field { display: block; margin-bottom: 10px; }
+.wiki-popover-field > span { display: block; color: var(--dim); font-size: var(--fs-12-5); font-weight: 600; margin-bottom: 4px; }
+.wiki-popover-field input {
+  width: 100%; box-sizing: border-box; min-height: var(--touch);
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-8);
+  padding: 6px 10px; font: inherit;
+}
+.wiki-popover-actions { display: flex; align-items: center; gap: 8px; }
+.wiki-popover-spacer { flex: 1; }
+.wiki-popover-actions button {
+  appearance: none; cursor: pointer; min-height: var(--touch);
+  background: none; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-8); color: var(--text);
+  padding: 6px 14px; font: inherit; font-weight: 600;
+}
+.wiki-popover-actions .wiki-popover-save { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.wiki-popover-actions .wiki-popover-save:disabled { opacity: 0.45; cursor: default; }
+.wiki-popover-actions .wiki-popover-remove { border: none; color: var(--danger); padding-left: 2px; }
+.mdx-editor .mdxeditor-toolbar::-webkit-scrollbar { display: none; }
+@media (max-width: 760px) {
+  .mdx-editor .mdxeditor-toolbar { gap: 0; padding: 2px; }
+  .mdx-editor .mdxeditor-toolbar button { padding: 4px; }
+  .mdx-editor .mdxeditor-toolbar [role="combobox"] { max-width: 104px; }
+}

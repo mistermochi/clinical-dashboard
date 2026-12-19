@@ -171,7 +171,7 @@ export default {
     // SPA fallback returns index.html (200) for missing hashed chunks;
     // a dynamic import then dies inside Suspense ("Loading editor…"
     // forever after a redeploy changes chunk hashes). 404 instead so
-    // the client error boundary can offer retry / source editor.
+    // the client error boundary can offer reload.
     if (
       url.pathname.startsWith("/assets/") &&
       (assetRes.headers.get("content-type") ?? "").includes("text/html")

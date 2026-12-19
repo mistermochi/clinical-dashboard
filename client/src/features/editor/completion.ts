@@ -1,8 +1,8 @@
 /* Editor completion (Phase 5): [[ wikilinks from the vault index
  * (titles + aliases), ![[ asset picker from the image index, # tags
  * from loaded note bodies. Pure context detection + ranking; the
- * popup itself is React in codemirror-editor.tsx, positioned above
- * the thumb toolbar so it stays clear of the on-screen keyboard. */
+ * popup itself is React in mdx-editor.tsx, positioned above the
+ * editor bottom so it stays clear of the on-screen keyboard. */
 
 export type CompletionKind = "wikilink" | "asset" | "tag";
 
