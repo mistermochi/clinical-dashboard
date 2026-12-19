@@ -20,7 +20,7 @@ export function FileTree({
 
 export function FileTreeFolder({
   name,
-  path: _path,
+  path,
   expanded,
   onToggle,
   onRowClick,
@@ -58,6 +58,7 @@ export function FileTreeFolder({
       <div
         ref={rowRef}
         role="treeitem"
+        aria-level={path.split("/").length}
         aria-expanded={expanded}
         aria-selected={selected || active || undefined}
         aria-label={name}
@@ -123,7 +124,7 @@ export function FileTreeFolder({
 
 export function FileTreeFile({
   name,
-  path: _path,
+  path,
   selected,
   active,
   rowRef,
@@ -148,6 +149,7 @@ export function FileTreeFile({
     <div
       ref={rowRef}
       role="treeitem"
+      aria-level={path.split("/").length}
       aria-selected={selected || active}
       aria-current={active ? "page" : undefined}
       aria-label={name}

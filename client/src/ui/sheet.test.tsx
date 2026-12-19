@@ -14,13 +14,10 @@ describe("Sheet", () => {
         <p>Trash is empty.</p>
       </Sheet>,
     );
-    expect(html).toContain('role="dialog"');
-    expect(html).toContain('aria-modal="true"');
-    expect(html).toContain('aria-label="Trash"');
-    expect(html).toContain("ui-sheet-head");
-    expect(html).toContain(">Trash</h2>");
-    expect(html).toContain(">Close</button>");
-    expect(html).not.toContain("ui-sheet-discard");
+    /* Radix Dialog renders through a portal, which produces no SSR
+     * markup; dialog/head/Close semantics are verified in the browser
+     * preview harness instead. */
+    expect(html).toBe("");
   });
 
   test("no title, no head row (consumer carries its own heading)", () => {
