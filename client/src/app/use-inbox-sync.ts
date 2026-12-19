@@ -1,9 +1,9 @@
 /* Extracted verbatim from App root (refactor Pass 2). */
 import { api } from "../api";
-import { type QueuedCapture, queuedCapture } from "../features/inbox/inbox";
+import { type QueuedCapture, queuedCapture } from "../features/inbox/queued";
 import { type GithubConnection, type InboxIssue, createInboxIssue, listInboxIssues, sortInboxIssues } from "../github";
 import { type Notice, type State } from "./types";
-import { useQueryClient } from "@tanstack/react-query";
+import { invalidateServerState } from "./server-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export function useInboxSync({ state, connected, connection, connectionRef, setNotice }: {
@@ -13,7 +13,6 @@ export function useInboxSync({ state, connected, connection, connectionRef, setN
   connectionRef: { current: GithubConnection | null };
   setNotice: (notice: Notice) => void;
 }) {
-  const queryClient = useQueryClient();
 const [inboxIssues, setInboxIssues] = useState<InboxIssue[] | null>(null);
 const [inboxLoading, setInboxLoading] = useState(false);
 const [inboxError, setInboxError] = useState<string | null>(null);
@@ -102,11 +101,11 @@ const syncQueuedCaptures = useCallback(
     } finally {
       inboxSyncRunningRef.current = false;
       setInboxSyncing(false);
-      await queryClient.invalidateQueries({ queryKey: ["state"] });
+      await invalidateServerState();
       void refreshInbox();
     }
   },
-  [state, queryClient, refreshInbox],
+  [state, refreshInbox],
 );
 
 useEffect(() => {

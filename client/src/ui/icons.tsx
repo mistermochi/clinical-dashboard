@@ -114,15 +114,6 @@ export const IconLink = (
     <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
   </Ic>
 );
-export const IconBranch = (
-  <Ic size={16}>
-    <circle cx="6" cy="6" r="2.5" />
-    <circle cx="6" cy="18" r="2.5" />
-    <circle cx="18" cy="8" r="2.5" />
-    <path d="M6 8.5v7" />
-    <path d="M18 10.5c0 4-5 3-8.5 5" />
-  </Ic>
-);
 export const IconInbox = (
   <Ic>
     <path d="M22 12h-6l-2 3h-4l-2-3H2" />
@@ -213,12 +204,6 @@ export const IconPanelRight = (
   <Ic>
     <rect x="3" y="4" width="18" height="16" rx="2" />
     <path d="M15 4v16" />
-  </Ic>
-);
-export const IconList = (
-  <Ic>
-    <path d="M8 6h13M8 12h13M8 18h13" />
-    <path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
   </Ic>
 );
 export const IconBasket = (

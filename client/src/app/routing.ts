@@ -51,3 +51,31 @@ export function parseRoute(pathname: string): RouteState | null {
   if (mode === "github") slug = null;
   return { mode, slug };
 }
+
+/* History plumbing (replaces react-router, which only ever carried
+ * one wildcard route): navigatePath pushes/replaces and notifies;
+ * usePathname tracks popstate (back/forward) plus our own pushes. */
+import { useEffect, useState } from "react";
+
+const NAV_EVENT = "clinical-notes:navigate";
+
+export function navigatePath(path: string, opts?: { replace?: boolean }): void {
+  if (path === window.location.pathname && !opts?.replace) return;
+  if (opts?.replace) window.history.replaceState(null, "", path);
+  else window.history.pushState(null, "", path);
+  window.dispatchEvent(new Event(NAV_EVENT));
+}
+
+export function usePathname(): string {
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const onChange = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", onChange);
+    window.addEventListener(NAV_EVENT, onChange);
+    return () => {
+      window.removeEventListener("popstate", onChange);
+      window.removeEventListener(NAV_EVENT, onChange);
+    };
+  }, []);
+  return pathname;
+}

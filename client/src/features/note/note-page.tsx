@@ -12,12 +12,15 @@ import {
   type ReviewOutcome,
   type ReviewStateApi,
 } from "../review/review-state";
-import { CaptureForm } from "../inbox/capture-form";
 import { FlagBanner, Meta } from "./flag-banner";
 import { RelatedNotes } from "./related";
 import { OriginalBody } from "./original-body";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { invalidateServerState, useAsyncAction } from "../../app/server-state";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+
+const CaptureForm = lazy(() =>
+  import("../inbox/capture-form").then((m) => ({ default: m.CaptureForm })),
+);
 import { createPortal } from "react-dom";
 
 export function NotePage({
@@ -78,7 +81,6 @@ export function NotePage({
    *  where the sidebar stays beside the note. */
   onCloseSidebar: () => void;
 }) {
-  const queryClient = useQueryClient();
   const [showCapture, setShowCapture] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
@@ -110,7 +112,7 @@ export function NotePage({
     return () => clearTimeout(timer);
   }, [heading, query, note]);
 
-  const record = useMutation({
+  const record = useAsyncAction({
     mutationFn: (args: {
       outcome: Outcome;
       uncertaintyText?: string;
@@ -146,7 +148,7 @@ export function NotePage({
     setActionError(null);
     setFallback(null);
     review.recordOutcome(note, reviewOutcomeFor(outcome), { prUrl });
-    await queryClient.invalidateQueries({ queryKey: ["state"] });
+    await invalidateServerState();
     if (study) onAdvance(note, outcome);
   };
 
@@ -481,6 +483,7 @@ export function NotePage({
           label={`Uncertain about ${note.title}`}
           onClose={() => setShowCapture(false)}
         >
+          <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
             <CaptureForm
               note={note}
               connected={Boolean(github)}
@@ -493,6 +496,7 @@ export function NotePage({
               onAppend={appendCapture}
               onCancel={() => setShowCapture(false)}
             />
+          </Suspense>
         </Sheet>
       )}
     </article>

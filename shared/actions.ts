@@ -197,52 +197,9 @@ export const actionSchemas = {
     request: z.object({ batchDue: dateStr }),
     response: z.object({ ok: z.boolean() }),
   },
-  getSyncQueue: {
-    request: z.object({}),
-    response: z.object({
-      pending: z.array(outboxOut),
-      pendingCount: z.number(),
-      lastSyncedAt: z.string().nullable(),
-    }),
-  },
   markSynced: {
     request: z.object({ ids: z.array(z.number().int().positive()).max(500) }),
     response: z.object({ marked: z.number(), lastSyncedAt: z.string() }),
-  },
-  upsertNotes: {
-    request: z.object({
-      notes: z
-        .array(
-          z.object({
-            slug: z.string().min(1).max(200),
-            title: z.string().min(1).max(300),
-            specialty: z.string().min(1).max(100),
-            volatility: z.enum(["high", "medium", "low"]),
-            depth: z.enum(["stub", "core"]),
-            status: z.string().min(1).max(100),
-            reviewDue: dateStr,
-            evidenceLastChecked: dateStr.nullable().optional(),
-            evidenceSources: z.array(z.string().max(300)).max(50).optional(),
-            keywords: z.string().max(2000).optional(),
-            aliases: z.array(z.string().max(200)).max(30).optional(),
-            repoPath: z.string().min(1).max(500),
-          }),
-        )
-        .min(1)
-        .max(200),
-    }),
-    response: z.object({ inserted: z.number(), updated: z.number() }),
-  },
-  refreshDaily: {
-    request: z.object({}),
-    response: z.object({
-      pendingCount: z.number(),
-      pendingKinds: z.record(z.string(), z.number()),
-      notesTotal: z.number(),
-      flagsPending: z.number(),
-      lastSyncedAt: z.string().nullable(),
-      refreshedAt: z.string(),
-    }),
   },
   listEvidenceInbox: {
     request: z.object({}),
