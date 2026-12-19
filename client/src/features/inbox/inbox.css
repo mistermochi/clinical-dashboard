@@ -111,3 +111,15 @@
 .inbox-bar .pending-count { color: var(--flag); font-weight: 600; }
 .inbox-bar { font-size: var(--fs-13); margin-bottom: 10px; }
 .capture-form { border-radius: 6px; padding: 12px; }
+
+/* Queued captures tappable (audit P1-15) */
+.queued-row-btn {
+  appearance: none; border: none; background: none; cursor: pointer;
+  display: block; width: 100%; text-align: left; font: inherit;
+  color: var(--text); padding: 2px 0; min-height: var(--touch);
+}
+.queued-row-btn .inbox-tags { margin-bottom: 4px; }
+.queued-row-btn .queued-q { display: block; }
+.queued-detail { padding: 4px 0 6px; }
+.queued-detail p { margin: 0 0 4px; color: var(--dim); overflow-wrap: anywhere; }
+.queued-detail .u-row { margin-top: 2px; }

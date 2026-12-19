@@ -204,6 +204,12 @@ export const actionSchemas = {
     request: z.object({ ids: z.array(z.number().int().positive()).max(500) }),
     response: z.object({ marked: z.number(), lastSyncedAt: z.string() }),
   },
+  /* Drop queued outbox rows without syncing them (Inbox queued
+   * captures Discard, audit P1-15). Deletes, unlike markSynced. */
+  discardPending: {
+    request: z.object({ ids: z.array(z.number().int().positive()).max(500) }),
+    response: z.object({ discarded: z.number() }),
+  },
   listEvidenceInbox: {
     request: z.object({}),
     response: z.object({ items: z.array(z.object({

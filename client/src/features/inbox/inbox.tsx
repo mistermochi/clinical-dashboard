@@ -5,7 +5,7 @@ import { type DisplayNote, KIND_LABEL_UI, type Notice, ageDays, ageLabel } from 
 import { type GithubConnection, type InboxIssue, type InboxKind, type IssueComment, addIssueComment, closeIssue, displayIssueBody, listIssueComments, reopenIssue, sortInboxIssues } from "../../github";
 import { Markdown } from "../../markdown";
 import { IconBook, IconCheck, IconChev, IconClock, IconComment, IconExt, IconFlag, IconLink, IconSync } from "../../ui/icons";
-import { Badge, Button, Chip, IconButton, ListRow, TextArea } from "../../ui/primitives";
+import { Badge, Button, Chip, ConfirmButton, IconButton, ListRow, TextArea } from "../../ui/primitives";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type QueuedCapture } from "./queued";
 
@@ -27,8 +27,9 @@ export function InboxIssueRow({
   const [open, setOpen] = useState(false);
   const [comments, setComments] = useState<IssueComment[] | null>(null);
   const [commentsError, setCommentsError] = useState<string | null>(null);
-  const [commentText, setCommentText] = useState("");
-  const [answer, setAnswer] = useState("");
+  /* One box, three submit actions (audit P1-15): comment vs
+   * resolve were two near-identical textareas. */
+  const [draftText, setDraftText] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const answerPostedRef = useRef<string | null>(null);
@@ -68,7 +69,7 @@ export function InboxIssueRow({
 
   const addComment = async () => {
     if (!github) return;
-    const text = commentText.trim();
+    const text = draftText.trim();
     if (!text) {
       setError("Write the comment first.");
       return;
@@ -78,7 +79,7 @@ export function InboxIssueRow({
     try {
       const comment = await addIssueComment(github, issue.number, text);
       setComments((prev) => [...(prev ?? []), comment]);
-      setCommentText("");
+      setDraftText("");
       onIssueChanged({ ...issue, comments: issue.comments + 1 });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not post that comment.");
@@ -89,32 +90,33 @@ export function InboxIssueRow({
 
   const resolve = async (mode: "answered" | "note-updated") => {
     if (!github) return;
-    const text = answer.trim();
-    if (!text) {
-      setError("Write the answer first.");
+    const text = draftText.trim();
+    /* "Note updated" needs no answer text (audit P1-15). */
+    if (!text && mode === "answered") {
+      setError("Write the answer first — or use Note updated.");
       return;
     }
     setBusy(mode);
     setError(null);
     try {
-      if (answerPostedRef.current !== text) {
+      if (answerPostedRef.current !== `${mode}:${text}`) {
         const comment = await addIssueComment(
           github,
           issue.number,
           [
             "## Resolution",
             "",
-            text,
-            "",
+            ...(text ? [text, ""] : []),
             mode === "note-updated"
               ? "Closed as resolved — note updated."
               : "Closed as resolved — answered, no note change needed.",
           ].join("\n"),
         );
-        answerPostedRef.current = text;
+        answerPostedRef.current = `${mode}:${text}`;
         setComments((prev) => [...(prev ?? []), comment]);
       }
       await closeIssue(github, issue.number);
+      setDraftText("");
       onIssueChanged({
         ...issue,
         state: "closed",
@@ -130,7 +132,7 @@ export function InboxIssueRow({
     } catch (e) {
       setError(
         e instanceof Error
-          ? `${e.message}${answerPostedRef.current === text ? " Answer posted; tap resolve again to retry closing." : ""}`
+          ? `${e.message}${answerPostedRef.current === `${mode}:${text}` ? " Answer posted; tap resolve again to retry closing." : ""}`
           : "Could not resolve that. Try again.",
       );
     } finally {
@@ -273,60 +275,44 @@ export function InboxIssueRow({
             )}
             {github && issue.state === "open" && (
               <div className="comment-form">
-                <label htmlFor={`comment-${issue.number}`}>Add comment</label>
+                <label htmlFor={`reply-${issue.number}`}>Comment or resolve</label>
                 <TextArea
-                  id={`comment-${issue.number}`}
-                  value={commentText}
+                  id={`reply-${issue.number}`}
+                  value={draftText}
                   maxLength={8000}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  placeholder="Finding or source"
-                  rows={2}
+                  onChange={(e) => setDraftText(e.target.value)}
+                  placeholder="Finding, source or answer"
+                  rows={3}
                 />
-                <Button variant="text"
-                  type="button"
-                 
-                  disabled={busy !== null}
-                  onClick={() => void addComment()}
-                >
-                  {busy === "comment" ? "Posting…" : "Post"}
-                </Button>
+                <div className="u-row">
+                  <Button variant="text"
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void addComment()}
+                  >
+                    {busy === "comment" ? "Posting…" : "Post comment"}
+                  </Button>
+                  <Button variant="text"
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void resolve("answered")}
+                  >
+                    {IconCheck}
+                    {busy === "answered" ? "Closing…" : "Answered"}
+                  </Button>
+                  <Button variant="text"
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void resolve("note-updated")}
+                  >
+                    {IconBook}
+                    {busy === "note-updated" ? "Closing…" : "Note updated"}
+                  </Button>
+                </div>
               </div>
             )}
           </div>
 
-          {github && issue.state === "open" && (
-            <div className="resolve-form">
-              <label htmlFor={`resolve-${issue.number}`}>Resolve</label>
-              <TextArea
-                id={`resolve-${issue.number}`}
-                value={answer}
-                maxLength={8000}
-                onChange={(e) => setAnswer(e.target.value)}
-                placeholder="Answer, with source"
-                rows={3}
-              />
-              <div className="u-row">
-                <Button variant="text"
-                  type="button"
-                 
-                  disabled={busy !== null}
-                  onClick={() => void resolve("answered")}
-                >
-                  {IconCheck}
-                  {busy === "answered" ? "Closing…" : "Answered"}
-                </Button>
-                <Button variant="text"
-                  type="button"
-                 
-                  disabled={busy !== null}
-                  onClick={() => void resolve("note-updated")}
-                >
-                  {IconBook}
-                  {busy === "note-updated" ? "Closing…" : "Note updated"}
-                </Button>
-              </div>
-            </div>
-          )}
           {error && <p className="form-error">{error}</p>}
         </div>
       )}
@@ -345,6 +331,7 @@ export function Inbox({
   syncError,
   onRefresh,
   onSyncQueued,
+  onDiscardQueued,
   onOpenNote,
   onNotice,
   onIssueChanged,
@@ -361,6 +348,8 @@ export function Inbox({
   syncError: string | null;
   onRefresh: () => void;
   onSyncQueued: () => void;
+  /** Discard one queued capture (audit P1-15 dead end). */
+  onDiscardQueued?: (pendingId: number) => Promise<void>;
   onOpenNote: (slug: string, heading?: string) => void;
   onNotice: (notice: Notice) => void;
   onIssueChanged: (issue: InboxIssue) => void;
@@ -371,6 +360,9 @@ export function Inbox({
   const [kindFilter, setKindFilter] = useState<InboxKind | "all">("all");
   const [highOnly, setHighOnly] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
+  const [resolvedCount, setResolvedCount] = useState(20);
+  const [queuedOpen, setQueuedOpen] = useState<number | null>(null);
+  const [discardError, setDiscardError] = useState<string | null>(null);
 
   const open = useMemo(
     () => sortInboxIssues((issues ?? []).filter((i) => i.state === "open")),
@@ -433,22 +425,70 @@ export function Inbox({
             {IconClock}Queued ({queued.length})
           </h2>
           <ul>
-            {queued.map((q) => (
+            {queued.map((q) => {
+              const expanded = queuedOpen === q.pendingId;
+              const linked = q.draft.notePath
+                ? notes.find((n) => n.repoPath.toLowerCase() === q.draft.notePath?.toLowerCase())
+                : q.draft.noteTitle
+                  ? notes.find((n) => normText(n.title) === normText(q.draft.noteTitle ?? ""))
+                  : undefined;
+              return (
               <li key={q.pendingId}>
-                <Badge className={`kind-tag kind-${q.draft.kind}`}>
-                  {KIND_LABEL_UI[q.draft.kind]}
-                </Badge>
-                {q.draft.priorityHigh && (
-                  <Badge className="kind-priority">{IconFlag}High</Badge>
+                <button
+                  type="button"
+                  className="queued-row-btn"
+                  aria-expanded={expanded}
+                  aria-label={`${expanded ? "Hide" : "Show"} queued capture: ${q.draft.question}`}
+                  onClick={() => setQueuedOpen(expanded ? null : q.pendingId)}
+                >
+                  <span className="inbox-tags">
+                    <Badge className={`kind-tag kind-${q.draft.kind}`}>
+                      {KIND_LABEL_UI[q.draft.kind]}
+                    </Badge>
+                    {q.draft.priorityHigh && (
+                      <Badge className="kind-priority">{IconFlag}High</Badge>
+                    )}
+                  </span>
+                  <span className="queued-q">{q.draft.question}</span>
+                  <span className="row-meta">
+                    {ageLabel(q.createdAt)}
+                    {q.draft.noteTitle ? ` · ${q.draft.noteTitle}` : ""}
+                    {" · queued — opens as an issue on sync"}
+                  </span>
+                </button>
+                {expanded && (
+                  <div className="queued-detail">
+                    {q.draft.context && <p>{q.draft.context}</p>}
+                    <div className="u-row">
+                      {linked && (
+                        <Button variant="text" type="button" onClick={() => onOpenNote(linked.slug)}>
+                          {IconLink}{linked.title}
+                        </Button>
+                      )}
+                      {onDiscardQueued && (
+                        <ConfirmButton
+                          variant="text"
+                          danger
+                          type="button"
+                          confirmLabel="Discard queued capture? Tap again"
+                          onConfirm={() => {
+                            setDiscardError(null);
+                            onDiscardQueued(q.pendingId).catch((e: unknown) =>
+                              setDiscardError(e instanceof Error ? e.message : "Could not discard that capture."),
+                            );
+                          }}
+                        >
+                          Discard
+                        </ConfirmButton>
+                      )}
+                    </div>
+                  </div>
                 )}
-                <span className="queued-q">{q.draft.question}</span>
-                <span className="row-meta">
-                  {ageLabel(q.createdAt)}
-                  {q.draft.noteTitle ? ` · ${q.draft.noteTitle}` : ""}
-                </span>
               </li>
-            ))}
+              );
+            })}
           </ul>
+          {discardError && <p className="form-error" role="alert">{discardError}</p>}
           {github && (
             <Button variant="text"
               type="button"
@@ -534,7 +574,7 @@ export function Inbox({
           </Button>
           {showResolved && (
             <ul className="notes-list inbox-list">
-              {resolved.slice(0, 20).map((issue) => (
+              {resolved.slice(0, resolvedCount).map((issue) => (
                 <InboxIssueRow
                   key={issue.number}
                   issue={issue}
@@ -546,6 +586,12 @@ export function Inbox({
                 />
               ))}
             </ul>
+          )}
+          {showResolved && resolved.length > resolvedCount && (
+            <Button variant="text" quiet type="button"
+              onClick={() => setResolvedCount((c) => c + 20)}>
+              Show more resolved ({resolved.length - resolvedCount} remaining)
+            </Button>
           )}
         </div>
       )}

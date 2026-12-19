@@ -61,6 +61,8 @@ export interface ShellState {
   notesVisited: boolean;
   foldersVisited: boolean;
   evidenceVisited: boolean;
+  studyVisited: boolean;
+  inboxVisited: boolean;
   notesSegment: "search" | "folders";
   chooseNotesSegment: (segment: "search" | "folders") => void;
   setNotesSegment: (segment: "search" | "folders") => void;

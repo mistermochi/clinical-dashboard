@@ -427,7 +427,7 @@ const doCiteItem = async (item: EvidenceItem) => {
     return;
   }
   if (!github) {
-    setError("Connect GitHub (gear, top right) to cite into a note — or copy the Obsidian reference instead.");
+    setError("Connect GitHub in Settings to cite into a note — or copy the Obsidian reference instead.");
     return;
   }
   if (citingKey) return;

@@ -82,3 +82,8 @@
 @media (prefers-reduced-motion: reduce) {
   .cited-sources-chev { transition: none; }
 }
+
+/* Touch targets (audit P1-13) */
+@media (pointer: coarse) {
+  .capture-linked, .quick-add-option { min-height: var(--touch); }
+}
