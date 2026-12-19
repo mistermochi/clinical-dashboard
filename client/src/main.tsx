@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ErrorBoundary } from "./ui/error-boundary";
 import "./theme.css";
 
 const rootEl = document.getElementById("root");
@@ -13,7 +14,11 @@ createRoot(rootEl).render(
     {/* Class kept from the Muse space: theme.css safe-area rules
         select on it. */}
     <div className="hatch-space-root" data-hatch-space-root>
-      <App />
+      {/* Shell boundary: a render crash anywhere shows Reload /
+          Go to Notes, never an empty root. */}
+      <ErrorBoundary variant="shell">
+        <App />
+      </ErrorBoundary>
     </div>
   </StrictMode>,
 );

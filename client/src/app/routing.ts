@@ -52,6 +52,46 @@ export function parseRoute(pathname: string): RouteState | null {
   return { mode, slug };
 }
 
+export interface InitialNav {
+  mode: Mode;
+  lastMainMode: Mode;
+  slug: string | null;
+}
+
+/** Navigation state for the very first render, from the URL the app
+ *  was cold-loaded on (refresh / deep link / PWA relaunch). Starting
+ *  from a fixed "notes, no note" and letting an effect correct it
+ *  made URL<->state sync fight itself: under StrictMode's double
+ *  effects the state->URL effect ran with the stale initial state
+ *  and navigated away from the deep link, then back, until React
+ *  hit Maximum update depth and blanked the root. Unknown paths and
+ *  "/" start on Notes; the sync effect replaces the URL. */
+export function initialNavFromPath(pathname: string): InitialNav {
+  const parsed = parseRoute(pathname);
+  if (!parsed) return { mode: "notes", lastMainMode: "notes", slug: null };
+  return {
+    mode: parsed.mode,
+    lastMainMode: parsed.mode === "github" ? "notes" : parsed.mode,
+    slug: parsed.slug,
+  };
+}
+
+/** True when `pathname` already says exactly this mode + open note
+ *  (alias spellings like /study count; Settings ignores the retained
+ *  note). The state->URL effect no-ops then, which makes sync
+ *  idempotent: cold load, StrictMode effect replay and popstate all
+ *  leave the URL alone instead of pushing a competing entry. */
+export function routeRepresentsState(
+  pathname: string,
+  mode: Mode,
+  slug: string | null,
+): boolean {
+  const parsed = parseRoute(pathname);
+  if (!parsed) return false;
+  const effectiveSlug = mode === "github" ? null : slug;
+  return parsed.mode === mode && parsed.slug === effectiveSlug;
+}
+
 /* History plumbing (replaces react-router, which only ever carried
  * one wildcard route): navigatePath pushes/replaces and notifies;
  * usePathname tracks popstate (back/forward) plus our own pushes. */

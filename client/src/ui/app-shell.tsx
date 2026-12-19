@@ -27,6 +27,7 @@ export interface NavItem {
 export function AppShell({
   ribbon,
   header,
+  alerts,
   statusbar,
   overlay,
   children,
@@ -34,6 +35,9 @@ export function AppShell({
 }: {
   ribbon: ReactNode;
   header: ReactNode;
+  /** Shell-level notice/error strip: visible in every mode and
+   *  viewport, unlike pane content a phone layout may hide. */
+  alerts?: ReactNode;
   statusbar?: ReactNode;
   overlay?: ReactNode;
   children: ReactNode;
@@ -44,6 +48,7 @@ export function AppShell({
       {ribbon}
       <div className="app-column">
         {header}
+        {alerts}
         <div className="workbench">{children}</div>
         {statusbar}
       </div>
