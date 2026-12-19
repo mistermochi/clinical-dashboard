@@ -2,6 +2,7 @@
 import { type ApiResponse, api } from "../api";
 import { type CaptureDraft, type InboxIssue, type InboxKind } from "../github";
 import { cap } from "./helpers";
+import type { InsertMode } from "../features/copilot/openrouter";
 /**
  * Input limits mirroring shared/actions.ts (the Muse space generated
  * these from the zod schemas with a build macro; here they are literal
@@ -98,3 +99,26 @@ export function ageLabel(iso: string): string {
   if (days === 1) return "1d ago";
   return `${days}d ago`;
 }
+
+/** Shell overlay state shapes (moved from App.tsx, tranche B). */
+export interface CaptureSource {
+  fixedNote: DisplayNote | null;
+  input: string;
+  titleHint: string;
+}
+export interface StagedEdit {
+  path: string;
+  content: string;
+}
+/** The one editor, with whether it carries review context. */
+export interface EditorNoteState {
+  note: DisplayNote;
+  reviewContext: boolean;
+  /** Copilot reply to place in the draft once (explicit tap). */
+  initialInsert?: { mode: InsertMode; text: string } | null;
+}
+/** List selection callback shared by the shell screens. */
+export type SelectNote = (
+  slug: string,
+  opts?: { query?: string; study?: boolean; evidence?: boolean },
+) => void;

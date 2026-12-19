@@ -1,0 +1,304 @@
+/* Shell chrome (moved verbatim from App.tsx, tranche B): nav item
+ * construction, header, status bar and the panel resizers. */
+import type { Dispatch, PointerEvent as ReactPointerEvent, RefObject, SetStateAction } from "react";
+import { GH_REPO } from "../github";
+import { IconBack, IconBasket, IconBook, IconDrawer, IconFile, IconFocus, IconFolder, IconGear, IconInbox, IconPanelLeft, IconPanelRight, IconPlus } from "../ui/icons";
+import { IconButton } from "../ui/primitives";
+import { AppStatusBar, type NavItem } from "../ui/app-shell";
+import type { Mode } from "./vault-merge";
+import type { ShellPanels } from "./use-shell-panels";
+import type { ShellState } from "./shell-state";
+
+/** Ribbon/drawer nav items + mode switching (panel reveal rules). */
+export function buildNavItems({
+  mode, hasNote, studyRemaining, quickAddMenu, connected, panels,
+  goMode, goNotes, refreshInbox, setQuickAddMenu,
+}: {
+  mode: Mode;
+  hasNote: boolean;
+  studyRemaining: number;
+  quickAddMenu: boolean;
+  connected: boolean;
+  panels: ShellPanels;
+  goMode: (next: Mode) => void;
+  goNotes: (segment?: "search" | "folders") => void;
+  refreshInbox: () => Promise<void>;
+  setQuickAddMenu: Dispatch<SetStateAction<boolean>>;
+}): { navItems: NavItem[]; addItem: NavItem; settingsItem: NavItem } {
+  const { leftVisible, toggleLeft, isFullDesktop, isTablet, setLeftCollapsed, setDrawerOpen, setDetailsOpen } = panels;
+  const topEntry = hasNote ? true : undefined;
+const switchMode = (next: Mode, segment?: "search" | "folders") => {
+    if (mode === next && !topEntry) {
+      toggleLeft();
+      return;
+    }
+    if (segment) goNotes(segment);
+    else goMode(next);
+    if (isFullDesktop) setLeftCollapsed(false);
+    else if (isTablet) setDrawerOpen(true);
+    else setDrawerOpen(false);
+    setDetailsOpen(false);
+  };
+const navItems: NavItem[] = [
+  {
+    id: "study",
+    label: "Review",
+    icon: IconBook,
+    badge: studyRemaining,
+    ariaLabel: studyRemaining > 0 ? `Review, ${studyRemaining} remaining this week` : "Review",
+    current: mode === "study",
+    expanded: mode === "study" ? leftVisible : undefined,
+    onClick: () => switchMode("study"),
+  },
+  {
+    id: "notes",
+    label: "Notes",
+    icon: IconFolder,
+    current: mode === "notes",
+    expanded: mode === "notes" ? leftVisible : undefined,
+    onClick: () => switchMode("notes"),
+  },
+  {
+    id: "evidence",
+    label: "Evidence",
+    icon: IconFile,
+    current: mode === "evidence",
+    expanded: mode === "evidence" ? leftVisible : undefined,
+    onClick: () => switchMode("evidence"),
+  },
+  {
+    id: "inbox",
+    label: "Inbox",
+    icon: IconInbox,
+    current: mode === "inbox",
+    expanded: mode === "inbox" ? leftVisible : undefined,
+    onClick: () => {
+      switchMode("inbox");
+      if (connected) void refreshInbox();
+    },
+  },
+];
+const addItem: NavItem = {
+  id: "add",
+  label: "Add",
+  icon: IconPlus,
+  ariaLabel: "Add",
+  expanded: quickAddMenu,
+  onClick: () => setQuickAddMenu(true),
+};
+const settingsItem: NavItem = {
+  id: "github",
+  label: "GitHub settings",
+  shortLabel: "GitHub",
+  icon: IconGear,
+  current: mode === "github",
+  onClick: () => switchMode("github"),
+};
+  return { navItems, addItem, settingsItem };
+}
+
+export function ShellHeader({ shell }: { shell: ShellState }) {
+  const { panels, mode, topEntry, topNote, headerTitle, statusLabel, vault, canGoBack, backNote, closeNote, goMode, lastMainMode, pendingCount, statusSheetOpen, setStatusSheetOpen } = shell;
+  const {
+    isPhone, isFullDesktop, drawerOpen, setDrawerOpen, detailsOpen,
+    setDetailsOpen, leftVisible, rightVisible, toggleLeft, toggleRight,
+    focusMode,
+  } = panels;
+  const { connected, ghStatus } = vault;
+  return (
+      <header className="app-header">
+        <div className="app-header-inner">
+          {!isFullDesktop && (
+            <IconButton
+              type="button"
+              aria-label={
+                isPhone
+                  ? drawerOpen
+                    ? "Close menu"
+                    : "Open menu"
+                  : drawerOpen
+                    ? "Close panel"
+                    : "Open panel"
+              }
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen((v) => !v)}
+            >
+              {IconDrawer}
+            </IconButton>
+          )}
+          {topEntry ? (
+            <IconButton
+              type="button"
+              aria-label={canGoBack ? "Back" : "Close note"}
+              onClick={canGoBack ? backNote : closeNote}
+            >
+              {IconBack}
+            </IconButton>
+          ) : mode === "github" && isPhone ? (
+            <IconButton
+              type="button"
+              aria-label="Back"
+              onClick={() => goMode(lastMainMode)}
+            >
+              {IconBack}
+            </IconButton>
+          ) : null}
+          <h1 className="app-title">
+            {topNote && !isPhone ? topNote.title : headerTitle}
+          </h1>
+          {topNote && !isPhone && (
+            <span className="app-header-path mono">{topNote.repoPath}</span>
+          )}
+          <div className="app-header-actions">
+            {isPhone && (
+              <>
+                {topEntry && (
+                  <IconButton
+                    type="button"
+                    aria-label={detailsOpen ? "Close note actions" : "Note actions and details"}
+                    aria-expanded={detailsOpen}
+                    onClick={() => setDetailsOpen((v) => !v)}
+                  >
+                    {IconPanelRight}
+                  </IconButton>
+                )}
+                <button
+                  type="button"
+                  className="status-compact"
+                  aria-label={statusLabel}
+                  aria-expanded={statusSheetOpen}
+                  onClick={() => setStatusSheetOpen(true)}
+                >
+                  <span
+                    className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`}
+                    aria-hidden="true"
+                  />
+                  {pendingCount > 0 && <span aria-hidden="true">{pendingCount}</span>}
+                </button>
+              </>
+            )}
+            {!isPhone && (
+              <>
+                <IconButton
+                  type="button"
+                  aria-label={leftVisible ? "Collapse left panel" : "Expand left panel"}
+                  aria-expanded={leftVisible}
+                  title="Toggle left panel (Ctrl/Cmd+\\)"
+                  onClick={toggleLeft}
+                >
+                  {IconPanelLeft}
+                </IconButton>
+                {topNote && mode !== "github" && (
+                <IconButton
+                  type="button"
+                  aria-label={rightVisible ? "Collapse right panel" : "Expand right panel"}
+                  aria-expanded={rightVisible}
+                  title="Toggle right panel (Ctrl/Cmd+Shift+\\)"
+                  onClick={toggleRight}
+                >
+                  {IconPanelRight}
+                </IconButton>
+                )}
+                <IconButton
+                  type="button"
+                  aria-label="Focus mode"
+                  title="Focus mode: collapse both panels"
+                  onClick={focusMode}
+                >
+                  {IconFocus}
+                </IconButton>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+  );
+}
+
+export function ShellStatusBar({ shell }: { shell: ShellState }) {
+  const { panels, statusLabel, statusSheetOpen, setStatusSheetOpen, vault, pendingCount, setPendingTrayOpen, basket, topNote, wordCount } = shell;
+  const { showSidebarSection } = panels;
+  const { connected, ghStatus, connection, vaultEntries, indexedCount } = vault;
+  return (
+        <AppStatusBar>
+          <button
+            type="button"
+            className="status-item"
+            aria-label={statusLabel}
+            aria-expanded={statusSheetOpen}
+            onClick={() => setStatusSheetOpen(true)}
+          >
+            <span className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`} aria-hidden="true" />
+            {connected ? GH_REPO : ghStatus === "connecting" ? "Connecting…" : "Not connected"}
+          </button>
+          <span className="status-item status-static">{connection?.baseBranch ?? "main"}</span>
+          <button
+            type="button"
+            className="status-item"
+            aria-label={`Pending changes, ${pendingCount}`}
+            onClick={() => setPendingTrayOpen(true)}
+          >
+            Pending {pendingCount}
+          </button>
+          <button
+            type="button"
+            className="status-item"
+            aria-label={`Citation basket, ${basket.items.length} picked`}
+            onClick={() => showSidebarSection("basket")}
+          >
+            {IconBasket} Basket {basket.items.length}
+          </button>
+          <span className="status-spacer" />
+          {vault.indexing && <span className="status-item status-static">Indexing {indexedCount}/{vaultEntries?.length ?? 0}</span>}
+          {topNote && wordCount > 0 && (
+            <span className="status-item status-static">{wordCount.toLocaleString()} words</span>
+          )}
+          <span className="status-item status-static">
+            {connected ? "Synced" : "Offline"}
+          </span>
+        </AppStatusBar>
+  );
+}
+
+/** Drag/keyboard panel divider (left + right share this; the right
+ *  panel grows leftwards, so its arrow keys invert). */
+export function PanelResizer({
+  side, value, min, max, defaultValue, clamp, onChange, dragRef, onDragMove,
+}: {
+  side: "left" | "right";
+  value: number;
+  min: number;
+  max: number;
+  defaultValue: number;
+  clamp: (w: number) => number;
+  onChange: Dispatch<SetStateAction<number>>;
+  dragRef: RefObject<boolean>;
+  onDragMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
+}) {
+  return (
+    <div
+      className={`panel-resizer panel-resizer--${side}`}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Resize ${side} panel`}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      tabIndex={0}
+      onPointerDown={(e) => {
+        dragRef.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={onDragMove}
+      onPointerUp={() => { dragRef.current = false; }}
+      onPointerCancel={() => { dragRef.current = false; }}
+      onDoubleClick={() => onChange(defaultValue)}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 48 : 16;
+        const dir = side === "left" ? 1 : -1;
+        if (e.key === "ArrowLeft") { e.preventDefault(); onChange((w) => clamp(w - dir * step)); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); onChange((w) => clamp(w + dir * step)); }
+      }}
+    />
+  );
+}
