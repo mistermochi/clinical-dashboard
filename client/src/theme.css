@@ -3176,3 +3176,43 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .mdx-editor [contenteditable] th,
 .mdx-editor [contenteditable] td { border-color: var(--border); color: var(--text); }
 .mdx-editor [contenteditable] th { background: var(--panel-bg); }
+
+/* MDXEditor content typography: Tailwind preflight resets headings
+ * and lists, and MDXEditor relies on browser defaults, so without
+ * this the editor renders flat. Mirror the reading view (.md). */
+.mdx-editor [contenteditable] { font-size: var(--fs-16-5); line-height: 1.6; overflow-wrap: break-word; }
+.mdx-editor [contenteditable] > *:first-child { margin-top: 0; }
+.mdx-editor [contenteditable] p { margin: 0 0 12px; }
+.mdx-editor [contenteditable] h1,
+.mdx-editor [contenteditable] h2,
+.mdx-editor [contenteditable] h3,
+.mdx-editor [contenteditable] h4,
+.mdx-editor [contenteditable] h5,
+.mdx-editor [contenteditable] h6 { line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+.mdx-editor [contenteditable] h1 { font-size: var(--fs-30); margin: 26px 0 12px; }
+.mdx-editor [contenteditable] h2 { font-size: var(--fs-24); margin: 24px 0 10px; }
+.mdx-editor [contenteditable] h3 { font-size: var(--fs-20); margin: 20px 0 8px; }
+.mdx-editor [contenteditable] h4 { font-size: var(--fs-17-5); margin: 18px 0 8px; }
+.mdx-editor [contenteditable] h5 { font-size: var(--fs-16); margin: 16px 0 6px; }
+.mdx-editor [contenteditable] h6 { font-size: var(--fs-14-5); margin: 14px 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.mdx-editor [contenteditable] ul,
+.mdx-editor [contenteditable] ol { margin: 0 0 12px; padding-left: 26px; }
+.mdx-editor [contenteditable] ul { list-style: disc; }
+.mdx-editor [contenteditable] ol { list-style: decimal; }
+.mdx-editor [contenteditable] ul ul { list-style: circle; }
+.mdx-editor [contenteditable] ul ul ul { list-style: square; }
+.mdx-editor [contenteditable] ol ol { list-style: lower-alpha; }
+.mdx-editor [contenteditable] li { margin-bottom: 4px; }
+.mdx-editor [contenteditable] li::marker { color: var(--text-faint); }
+.mdx-editor [contenteditable] li > ul,
+.mdx-editor [contenteditable] li > ol { margin: 4px 0 6px; }
+.mdx-editor [contenteditable] li[role="checkbox"] { list-style: none; }
+.mdx-editor [contenteditable] blockquote { margin: 0 0 14px; padding: 2px 0 2px 18px; border-left: 3px solid var(--border-strong); }
+.mdx-editor [contenteditable] hr { border: none; border-top: 1px solid var(--border-strong); margin: 24px 0; }
+.mdx-editor [contenteditable] table { border-collapse: collapse; margin: 0 0 16px; font-size: var(--fs-15); line-height: 1.55; }
+.mdx-editor [contenteditable] th,
+.mdx-editor [contenteditable] td { padding: 8px 12px; text-align: left; vertical-align: top; }
+.mdx-editor [contenteditable] strong { font-weight: 700; }
+.mdx-code-block { background: var(--panel-bg); border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 14px; }
+.mdx-code-block-lang { color: var(--dim); font-size: var(--fs-12, 12px); padding: 6px 12px 0; }
+.mdx-code-block textarea { width: 100%; box-sizing: border-box; background: transparent; border: none; outline: none; resize: vertical; color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-14, 14px); line-height: 1.55; padding: 10px 12px; }
