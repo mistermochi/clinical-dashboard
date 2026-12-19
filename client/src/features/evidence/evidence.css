@@ -380,3 +380,19 @@
   .documents-intake .documents-url { flex: 1 1 auto; font-size: var(--fs-16); }
   .guideline-actions .ui-btn--quiet { flex: 0 1 auto; }
 }
+
+/* Touch targets (audit P1-13) */
+@media (pointer: coarse) {
+  .evidence-stale .ui-btn--text, .evidence-home-form .ui-field,
+  .evidence-home-form .ui-btn, .note-details .refine-btn,
+  .note-details .ev-section-head,
+  .note-details .evidence-summary > summary,
+  .evidence-filter-slot .evidence-home-form .ui-field,
+  .evidence-filter-slot .evidence-home-form .ui-btn,
+  .guideline-item-error .ui-btn, .ev-menu-row, .ev-menu-links a,
+  .evidence-summary > summary, .ev-related > summary {
+    min-height: var(--touch);
+  }
+  .evidence-home-form .ui-field,
+  .evidence-filter-slot .evidence-home-form .ui-field { font-size: 16px; }
+}

@@ -112,11 +112,17 @@ useEffect(() => {
   if (connected && queuedCaptures.length > 0) void syncQueuedCaptures(false);
 }, [connected, queuedCaptures.length, syncQueuedCaptures]);
 
+  /** Discard one queued capture from the outbox (audit P1-15). */
+  const discardQueued = useCallback(async (pendingId: number) => {
+    await api.discardPending({ ids: [pendingId] });
+    await invalidateServerState();
+  }, []);
+
   const clearInbox = useCallback(() => {
     setInboxIssues(null);
     setInboxError(null);
     setInboxSyncError(null);
     inboxSyncAttemptedRef.current = new Set();
   }, []);
-  return { inboxIssues, inboxLoading, inboxError, inboxSyncing, inboxSyncError, queuedCaptures, openInboxCount, refreshInbox, handleIssueChanged, syncQueuedCaptures, clearInbox };
+  return { inboxIssues, inboxLoading, inboxError, inboxSyncing, inboxSyncError, queuedCaptures, openInboxCount, refreshInbox, handleIssueChanged, syncQueuedCaptures, discardQueued, clearInbox };
 }

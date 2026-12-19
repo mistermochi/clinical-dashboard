@@ -208,6 +208,17 @@ export function App() {
   useEffect(() => {
     if (mode === "notes") setNotesVisited(true);
   }, [mode]);
+  /* Review/Inbox keep mounted once visited (audit P1-17): view,
+   * filters, expanded issue and comment drafts survive mode
+   * switches, like Notes already did. */
+  const [studyVisited, setStudyVisited] = useState(() => mode === "study");
+  useEffect(() => {
+    if (mode === "study") setStudyVisited(true);
+  }, [mode]);
+  const [inboxVisited, setInboxVisited] = useState(() => mode === "inbox");
+  useEffect(() => {
+    if (mode === "inbox") setInboxVisited(true);
+  }, [mode]);
   const [evidenceVisited, setEvidenceVisited] = useState(
     () => mode === "evidence",
   );
@@ -642,6 +653,7 @@ const wordCount = topNote
     canGoBack, reviewComplete, notes, visibleNotes, notice, setNotice, pendingCount,
     pendingModel, pendingDrafts, pendingUpdatePaths, queueEntries, batches,
     batchIdx, setBatchIdx, notesVisited, foldersVisited, evidenceVisited,
+    studyVisited, inboxVisited,
     notesSegment, chooseNotesSegment, setNotesSegment, revealPath,
     setRevealPath, filesIntent, setFilesIntent, setExtraNote, captureSource,
     setCaptureSource, stagedEdit, setStagedEdit, editorNote, setEditorNote,

@@ -2,10 +2,10 @@
  *   This week (default) — calm: the week's few notes, one plain reason
  *   each, one Start button, one quiet Queue entry. No scores, counts,
  *   filters or settings are ambient here.
- *   Queue — everything else on demand: lenses, search/filters, scoring,
- *   week size/refresh, pin/snooze, pilot batches. Queue rows show title
- *   + one reason; score, badges and row actions live in a per-row Why
- *   disclosure. */
+ *   Queue — calm by default (audit P1-14): lens chips + rows only.
+ *   Week size/refresh, scope, search/filters and scoring live behind
+ *   Filter. Rows show title + one reason, with Why and Pin/Snooze
+ *   inline in the row foot; score/badges/Evidence/Edit in Why. */
 import "./review.css";
 import { dueLabel, instantLabel } from "../../app/helpers";
 import { type DisplayNote, typeLabel } from "../../app/types";
@@ -175,21 +175,16 @@ export function ReviewHome({
     ? entryByPath.get(nextWeek.path)?.note
     : undefined;
 
-  /** Row actions, only inside the Queue row's Why disclosure. */
-  const rowActions = (entry: QueueEntry) => {
+  /** Pin/Snooze inline in the row foot (audit P1-14) — not only
+   *  inside Why. Evidence/Edit stay in the Why disclosure. */
+  const pinSnooze = (entry: QueueEntry) => {
     const note = entry.note;
     const inWeek = week.some((i) => i.path === note.repoPath);
     const snoozed = review.snoozedPaths.has(note.repoPath);
     return (
-      <div className="review-row-actions">
-        <Chip small type="button" onClick={() => onEvidence(note)}>
-          Evidence
-        </Chip>
-        <Chip small type="button" onClick={() => onEdit(note)}>
-          Edit
-        </Chip>
+      <>
         {snoozed ? (
-          <Chip small type="button" onClick={() => review.unsnooze(note.repoPath)}>
+          <Chip small type="button" className="review-row-pin" onClick={() => review.unsnooze(note.repoPath)}>
             Unsnooze
           </Chip>
         ) : (
@@ -197,6 +192,7 @@ export function ReviewHome({
             <Chip
               small
               type="button"
+              className="review-row-pin"
               aria-pressed={inWeek}
               onClick={() =>
                 inWeek ? review.removeFromWeek(note.repoPath) : review.pinToWeek(note)
@@ -233,11 +229,22 @@ export function ReviewHome({
             ))}
           </span>
         )}
-      </div>
+      </>
     );
   };
 
-  /** Score, badges and actions — inside the Why disclosure only. */
+  const rowActions = (entry: QueueEntry) => (
+    <div className="review-row-actions">
+      <Chip small type="button" onClick={() => onEvidence(entry.note)}>
+        Evidence
+      </Chip>
+      <Chip small type="button" onClick={() => onEdit(entry.note)}>
+        Edit
+      </Chip>
+    </div>
+  );
+
+  /** Score, badges, Evidence/Edit — inside the Why disclosure. */
   const whyPanel = (entry: QueueEntry) => (
     <div className="review-why">
       {entry.badges.length > 0 && (
@@ -373,17 +380,28 @@ export function ReviewHome({
     <section aria-label="Review queue">
       <div className="review-week-head">
         <h2 className="review-h">Queue</h2>
+        <Chip
+          small
+          type="button"
+          className="review-filter-entry"
+          aria-pressed={filtersActive}
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((o) => !o)}
+        >
+          Filter{filtersActive ? " · on" : ""}
+        </Chip>
         <Button
           variant="text"
           quiet
           type="button"
-          className="review-queue-entry"
           onClick={() => setView("week")}
         >
           This week
         </Button>
       </div>
 
+      {filtersOpen && (
+      <>
       <p className="review-scope" role="status">
         {vaultTotal > 0 ? (
           <>
@@ -468,17 +486,9 @@ export function ReviewHome({
               {`Pin next ${review.state.weeklyTarget}`}
             </Button>
           ))}
-        <Chip
-          small
-          type="button"
-          className="review-filter-entry"
-          aria-pressed={filtersActive}
-          aria-expanded={filtersOpen || filtersActive}
-          onClick={() => setFiltersOpen((o) => !o)}
-        >
-          Filter{filtersActive ? " · on" : ""}
-        </Chip>
       </div>
+      </>
+      )}
 
       <div className="chip-row" role="group" aria-label="Queue lens">
         {LENSES.map((l) => (
@@ -550,6 +560,7 @@ export function ReviewHome({
         </>
       )}
 
+      {filtersOpen && (
       <details className="review-scoring">
         <summary>Scoring</summary>
         <p>
@@ -561,6 +572,7 @@ export function ReviewHome({
           notes not yet indexed score only on known signals.
         </p>
       </details>
+      )}
 
       {visible.length === 0 ? (
         <p className="no-result">
@@ -607,6 +619,7 @@ export function ReviewHome({
                   >
                     Why
                   </Button>
+                  {pinSnooze(entry)}
                 </div>
                 {whyOpen && whyPanel(entry)}
               </li>

@@ -538,6 +538,18 @@ const handlers: { [N in ActionName]: Handler<N> } = {
     return { marked, lastSyncedAt: new Date(now).toISOString() };
   },
 
+  async discardPending(db, args) {
+    let discarded = 0;
+    for (const id of args.ids) {
+      const res = await db
+        .prepare("DELETE FROM outbox WHERE id = ? AND synced_at IS NULL")
+        .bind(id)
+        .run();
+      discarded += res.meta.changes ?? 0;
+    }
+    return { discarded };
+  },
+
   async listEvidenceInbox(db) {
     const { results } = await db.prepare(
       `SELECT e.*, w.label AS source_label, w.hierarchy_tier AS tier

@@ -20,8 +20,9 @@
   --bg: #ffffff;
   --surface: #ffffff;
   --text: #22252a;
-  --dim: #666c76;
-  --text-faint: #9aa0a9;
+  --dim: #525963;
+  /* >=4.5:1 on bg/panel/hover/active (was 2.63:1) */
+  --text-faint: #5f6670;
   --border: #dedfe4;
   --border-strong: #c9ccd2;
   --hover: #e9e9ee;
@@ -86,8 +87,9 @@
     --bg: #1f2023;
     --surface: #1f2023;
     --text: #dcdddf;
-    --dim: #9a9da3;
-    --text-faint: #6e7278;
+    --dim: #a8abb2;
+    /* >=4.5:1 on bg/panel/hover/active (was 3.37:1) */
+    --text-faint: #9ea3ab;
     --border: #34363c;
     --border-strong: #45484f;
     --hover: #2e2f34;
@@ -95,7 +97,7 @@
     --ribbon-bg: #1a1b1e;
     --panel-active: #37324f;
     --accent: #8f7ff0;
-    --on-accent: #ffffff;
+    --on-accent: #1f2023;
     --flag: #e3b959;
     --flag-bg: #221c0e;
     --flag-line: #4a3d18;
@@ -469,7 +471,7 @@ ol.md-list ol.md-list { list-style: lower-alpha; }
 }
 .chip-row::-webkit-scrollbar { display: none; }
 .chip-row-specialty { margin-bottom: 16px; }
-.chip-count { font-size: var(--fs-12); font-weight: 600; opacity: 0.65; }
+.chip-count { font-size: var(--fs-12); font-weight: 600; opacity: 0.85; }
 .group-head {
   font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.07em;
   text-transform: uppercase; color: var(--text-faint);
@@ -574,7 +576,7 @@ ol.md-list ol.md-list { list-style: lower-alpha; }
   font-family: inherit;
 }
 .ui-btn:hover { border-color: var(--text); }
-.ui-btn:disabled { opacity: 0.55; cursor: default; }
+.ui-btn:disabled { opacity: 0.65; cursor: default; }
 .ui-btn--primary {
   background: var(--accent); border-color: var(--accent); color: var(--on-accent);
   padding-left: 26px; padding-right: 26px;
@@ -634,10 +636,13 @@ ol.md-list ol.md-list { list-style: lower-alpha; }
 .ui-icon-btn:disabled { opacity: 0.45; cursor: default; }
 .ui-icon-btn[aria-pressed="true"] { color: var(--text); background: var(--hover); }
 .ui-badge {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  vertical-align: middle;
   font-size: var(--fs-11-5); font-weight: 700; letter-spacing: 0.03em;
   border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
   padding: 2px 9px; color: var(--dim);
 }
+.ui-badge svg { width: 13px; height: 13px; flex: 0 0 auto; }
 .ui-badge--tag {
   display: inline-flex; align-items: center; gap: 5px;
   font-size: var(--fs-11); letter-spacing: 0.05em; text-transform: uppercase;
@@ -2032,4 +2037,37 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   .mdx-editor .mdxeditor-toolbar { gap: 0; padding: 2px; }
   .mdx-editor .mdxeditor-toolbar button { padding: 4px; }
   .mdx-editor .mdxeditor-toolbar [role="combobox"] { max-width: 104px; }
+}
+
+/* ================================================================
+   Touch targets (audit P1-13): on coarse pointers every control
+   is at least 44px tall (icon buttons 44x44), whatever the mouse
+   density above says. Inline text links inside prose are exempt
+   (WCAG target-size exception); standalone action links are not.
+   Feature CSS loads after this file, so these selectors carry a
+   body prefix to win over single-class feature rules.
+   ================================================================ */
+@media (pointer: coarse) {
+  body .ui-btn, body .ui-btn--text, body .ui-chip, body .ui-chip--small,
+  body .ui-segmented button, body .side-row, body .details-section-head,
+  body .note-op-row, body .status-item, body .header-label-btn,
+  body .pending-pill, body .status-compact, body select.ui-field,
+  body .ui-list-row, body summary.md-callout-head,
+  body .md-frontmatter summary, body .diff-gap,
+  body .note-path a, body .vault-scope .ui-btn--text {
+    min-height: var(--touch);
+  }
+  body .ui-icon-btn, body .app-header .ui-icon-btn,
+  body .side-head .ui-icon-btn, body .ribbon-btn {
+    width: var(--touch); height: var(--touch); min-width: var(--touch);
+  }
+  body .search-row { min-height: 48px; }
+  body .search-row .ui-field { min-height: var(--touch); font-size: 16px; }
+  body input[type="checkbox"], body input[type="radio"] {
+    width: 24px; height: 24px; flex: 0 0 auto;
+  }
+  body label:has(> input[type="checkbox"]),
+  body label:has(> input[type="radio"]) { min-height: var(--touch); }
+  body .md-checkbox { width: 20px; height: 20px; }
+  body .md-tool { width: var(--touch); height: var(--touch); }
 }

@@ -1,4 +1,5 @@
-/* Evidence declutter budgets: slim card (≤3 visible actions, ≤2
+/* Evidence declutter budgets: slim card (≤4 visible actions incl.
+ * Cite per audit P1-18, ≤2
  * badges), sticky basket bar, refine summary defaults.
  * Run: bun test declutter.test.tsx */
 import { type EvidenceItem as EvidenceItemData } from "../../evidence";
@@ -63,14 +64,15 @@ function renderCard(item: EvidenceItemData = ITEM): string {
 }
 
 describe("slim evidence card", () => {
-  test("at most three visible actions: Pick, disclosure, overflow", () => {
+  test("at most four visible actions: Pick, Cite, disclosure, overflow", () => {
     const html = renderCard();
     const buttons = html.match(/<button/g) ?? [];
-    expect(buttons.length).toBeLessThanOrEqual(3);
+    expect(buttons.length).toBeLessThanOrEqual(4);
     expect(html).toContain("Pick");
+    // Cite is visible, not hidden behind overflow (audit P1-18).
+    expect(html).toContain("Cite in note: Hypertension guideline 2026");
     expect(html).toContain("More actions: Hypertension guideline 2026");
-    // Overflow contents are not rendered until opened.
-    expect(html).not.toContain("Cite in note");
+    // Remaining overflow contents are not rendered until opened.
     expect(html).not.toContain("Save to Inbox");
     expect(html).not.toContain("Cited by");
     expect(html).not.toContain("BibTeX");

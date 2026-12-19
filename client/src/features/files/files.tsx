@@ -182,6 +182,7 @@ export function Files({
   const [updateLinks, setUpdateLinks] = useState(true);
   const [editingStaged, setEditingStaged] = useState<OverlayFile | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
     path: string;
     folder: boolean;
@@ -909,7 +910,7 @@ export function Files({
 
   const renderRow = (
     target: MenuTarget,
-    opts: { depth?: number; showPath?: boolean; count?: number } = {},
+    opts: { depth?: number; showPath?: boolean; count?: number; tree?: boolean; treeFirst?: boolean } = {},
   ) => {
     const isFolder = target.kind === "folder";
     const isOpen = isFolder && expanded.has(target.path);
@@ -982,6 +983,16 @@ export function Files({
           type="button"
           className="files-row-main"
           data-note-row={!isFolder && !selectMode ? target.path : undefined}
+          role={opts.tree ? "treeitem" : undefined}
+          aria-level={opts.tree ? (opts.depth ?? 0) + 1 : undefined}
+          aria-selected={opts.tree ? activePath === target.path : undefined}
+          tabIndex={
+            opts.tree
+              ? focusedPath === target.path || (!focusedPath && opts.treeFirst)
+                ? 0
+                : -1
+              : undefined
+          }
           aria-expanded={isFolder && !selectMode ? isOpen : undefined}
           aria-current={activePath === target.path ? "page" : undefined}
           aria-label={
@@ -1173,6 +1184,7 @@ export function Files({
           <Button
             variant="text"
             type="button"
+            className="files-toolbar-secondary"
             onClick={() =>
               setOpRequest({ type: "new-folder", folder: toolbarFolder })
             }
@@ -1180,12 +1192,14 @@ export function Files({
             + Folder
           </Button>
           <Chip
+            className="files-toolbar-secondary"
             aria-pressed={foldersFirst}
             onClick={() => setFoldersFirst((v) => !v)}
           >
             Folders first
           </Chip>
           <Chip
+            className="files-toolbar-secondary"
             aria-label={`Sort by name, currently ${ascending ? "A to Z" : "Z to A"}`}
             onClick={() => setAscending((v) => !v)}
           >
@@ -1195,9 +1209,20 @@ export function Files({
             variant="text"
             quiet
             type="button"
+            className="files-toolbar-secondary"
             onClick={() => setExpanded(new Set())}
           >
             Collapse all
+          </Button>
+          <Button
+            variant="text"
+            quiet
+            type="button"
+            className="files-view-btn"
+            aria-expanded={viewOpen}
+            onClick={() => setViewOpen(true)}
+          >
+            View
           </Button>
           <Button
             variant="text"
@@ -1374,8 +1399,8 @@ export function Files({
         <>
           {section("pinned", "Pinned", pinnedTargets)}
           {section("recent", "Recent", recentTargets)}
-          <div className="files-tree">
-            {rows.map(({ node, depth }) =>
+          <div className="files-tree" role="tree" aria-label="Vault files">
+            {rows.map(({ node, depth }, i) =>
               renderRow(
                 {
                   path: node.path,
@@ -1385,7 +1410,7 @@ export function Files({
                   size: node.size,
                   staged: node.staged,
                 },
-                { depth, count: node.fileCount },
+                { depth, count: node.fileCount, tree: true, treeFirst: i === 0 },
               ),
             )}
             {rows.length === 0 && (
@@ -1393,6 +1418,30 @@ export function Files({
             )}
           </div>
         </>
+      )}
+
+      {viewOpen && (
+        <Sheet variant="menu" label="View options" title="View" onClose={() => setViewOpen(false)}>
+          <div className="files-menu">
+            <button type="button" className="files-menu-item" aria-pressed={foldersFirst}
+              onClick={() => setFoldersFirst((v) => !v)}>
+              Folders first{foldersFirst ? " ✓" : ""}
+            </button>
+            <button type="button" className="files-menu-item"
+              aria-label={`Sort by name, currently ${ascending ? "A to Z" : "Z to A"}`}
+              onClick={() => setAscending((v) => !v)}>
+              Sort {ascending ? "A–Z" : "Z–A"}
+            </button>
+            <button type="button" className="files-menu-item"
+              onClick={() => { setExpanded(new Set()); setViewOpen(false); }}>
+              Collapse all
+            </button>
+            <button type="button" className="files-menu-item"
+              onClick={() => { setOpRequest({ type: "new-folder", folder: toolbarFolder }); setViewOpen(false); }}>
+              + Folder
+            </button>
+          </div>
+        </Sheet>
       )}
 
       {menu && (

@@ -185,3 +185,17 @@
 @media (max-width: 767px) {
   .continue-btn { min-height: 48px; }
 }
+
+/* Touch targets (audit P1-13) + queue row foot actions inline right
+ * (audit P1-14: Pin/Snooze beside Why, not only inside it) */
+.review-row-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+}
+.review-row-foot .review-row-pin { margin-left: auto; }
+.review-snooze-options { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+@media (pointer: coarse) {
+  .review-scope .ui-btn--text, .review-row-foot .ui-btn--text,
+  .continue-btn, .review-scoring > summary, .review-pilot > summary {
+    min-height: var(--touch);
+  }
+}

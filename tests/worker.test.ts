@@ -118,6 +118,26 @@ describe("worker actions on D1", () => {
     expect(after.lastSyncedAt).not.toBeNull();
   });
 
+  test("discardPending drops queued rows without syncing (P1-15)", async () => {
+    const db = makeDb();
+    await fixtureNotes(db);
+    await runAction(db, "logSearchMiss", { query: "orthostatic vitals" });
+    const before = (await runAction(db, "getState", {})) as {
+      pending: { id: number }[];
+    };
+    expect(before.pending.length).toBe(1);
+    const res = (await runAction(db, "discardPending", {
+      ids: [before.pending[0]!.id],
+    })) as { discarded: number };
+    expect(res.discarded).toBe(1);
+    const after = (await runAction(db, "getState", {})) as {
+      pendingCount: number;
+      lastSyncedAt: string | null;
+    };
+    expect(after.pendingCount).toBe(0);
+    expect(after.lastSyncedAt).toBeNull();
+  });
+
   test("uncertain requires text; captures and search misses queue once", async () => {
     const db = makeDb();
     const state = (await fixtureNotes(db)) as {

@@ -12,7 +12,7 @@ import { Files, Inbox, ReviewHome } from "./lazy-screens";
 import type { ShellState } from "./shell-state";
 
 export function LeftPanel({ shell }: { shell: ShellState }) {
-  const { panels, scroll, mode, navItems, addItem, settingsItem, topEntry, topNote, state, queueEntries, review, vault, inbox, filesSync, reviewSync, basket, pendingUpdatePaths, batches, batchIdx, setBatchIdx, selectNote, openEditor, goMode, goNotes, notesVisited, notesSegment, chooseNotesSegment, visibleNotes, notes, submitSearchMiss, foldersVisited, scanBodies, revealPath, setRevealPath, setExtraNote, setNotice, filesIntent, setFilesIntent, handleOpenNote, setPendingTrayOpen, setBasketSheetOpen, pendingCount, reviewComplete } = shell;
+  const { panels, scroll, mode, navItems, addItem, settingsItem, topEntry, topNote, state, queueEntries, review, vault, inbox, filesSync, reviewSync, basket, pendingUpdatePaths, batches, batchIdx, setBatchIdx, selectNote, openEditor, goMode, goNotes, notesVisited, studyVisited, inboxVisited, notesSegment, chooseNotesSegment, visibleNotes, notes, submitSearchMiss, foldersVisited, scanBodies, revealPath, setRevealPath, setExtraNote, setNotice, filesIntent, setFilesIntent, handleOpenNote, setPendingTrayOpen, setBasketSheetOpen, pendingCount, reviewComplete } = shell;
   const { isFullDesktop, isDesktop, toggleLeft, setDrawerOpen, setEvidenceSlot, showSidebarSection } = panels;
   const { listPaneRef, handleListKeyDown, leftScrollRef, leftKey } = scroll;
   const {
@@ -21,7 +21,7 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
   } = vault;
   const {
     inboxIssues, inboxLoading, inboxError, inboxSyncing, inboxSyncError,
-    queuedCaptures, refreshInbox, handleIssueChanged, syncQueuedCaptures,
+    queuedCaptures, refreshInbox, handleIssueChanged, syncQueuedCaptures, discardQueued,
   } = inbox;
   return (
         <aside className="left-sidebar pb-safe" aria-label="Left panel">
@@ -54,7 +54,8 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
               leftScrollRef.current.set(leftKey, e.currentTarget.scrollTop);
           }}
         >
-          {state && mode === "study" && (
+          {state && (mode === "study" || studyVisited) && (
+            <div hidden={mode !== "study"}>
             <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
             <ReviewHome
               entries={queueEntries}
@@ -83,6 +84,7 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
               goGithub={() => goMode("github")}
             />
             </Suspense>
+            </div>
           )}
           {state && (mode === "notes" || notesVisited) && (
             <div hidden={mode !== "notes"}>
@@ -148,7 +150,8 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
               </div>
             </div>
           )}
-          {state && mode === "inbox" && (
+          {state && (mode === "inbox" || inboxVisited) && (
+            <div hidden={mode !== "inbox"}>
             <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
             <Inbox
               notes={notes}
@@ -161,6 +164,7 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
               syncError={inboxSyncError}
               onRefresh={() => void refreshInbox()}
               onSyncQueued={() => void syncQueuedCaptures(true)}
+              onDiscardQueued={discardQueued}
               onOpenNote={(slug, heading) =>
                 heading ? handleOpenNote(slug, heading) : selectNote(slug)
               }
@@ -170,6 +174,7 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
               onOpenPending={() => setPendingTrayOpen(true)}
             />
             </Suspense>
+            </div>
           )}
         </div>
           {mode === "evidence" && (

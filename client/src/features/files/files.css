@@ -280,3 +280,24 @@
 @media (max-width: 767px) {
   .left-sidebar .files-search .ui-field { font-size: 16px; }
 }
+
+/* Touch targets (audit P1-13) */
+@media (pointer: coarse) {
+  .files-toolbar .ui-btn--text, .files-crumb, .files-row-main,
+  .files-section-head, .files-staged-bar .ui-btn, .files-menu-item {
+    min-height: var(--touch);
+  }
+  .files-row-menu, .files-row-check, .files-row-expand {
+    width: var(--touch); height: var(--touch); min-width: var(--touch);
+  }
+  .files-check input, .files-link-mode input[type="radio"] {
+    width: 24px; height: 24px;
+  }
+}
+/* Phone toolbar (audit P1-16): + Note / View / Trash / Select only;
+ * Folders-first, sort, collapse and + Folder live in the View menu. */
+.files-view-btn { display: none; }
+@media (max-width: 767px) {
+  .files-toolbar .files-toolbar-secondary { display: none; }
+  .files-toolbar .files-view-btn { display: inline-flex; }
+}

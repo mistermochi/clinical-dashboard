@@ -1,7 +1,8 @@
 /* Slim evidence card (declutter pass): title, one meta line, at most
- * two priority badges, snippet, and three visible actions — Pick,
- * a Why/Abstract disclosure, and a ••• overflow sheet holding copy
- * formats, cite, save, related and source links. */
+ * two priority badges, snippet, and visible actions — Pick, Cite
+ * (audit P1-18: not hidden behind overflow), a Why/Abstract
+ * disclosure, and a ••• overflow sheet holding copy formats, save,
+ * related and source links. */
 import { type EvidenceItem, type SeenRecord, regionBadgeLabel, regionForItem } from "../../evidence";
 import { type DisplayNote } from "../../app/types";
 import { IconCheck, IconDots, IconExt } from "../../ui/icons";
@@ -138,6 +139,29 @@ export function EvidenceItem(props: EvidenceItemProps) {
             onClick={() => basket.toggle(item)}
           >
             {picked ? <>{IconCheck} Picked</> : "Pick"}
+          </Chip>
+          {/* Cite visible, not only in overflow. With no target note
+              picked yet it opens the menu, where the picker lives,
+              instead of erroring after the fact. */}
+          <Chip
+            type="button"
+            className="ev-cite"
+            disabled={citingKey === item.key}
+            aria-label={
+              citePicker && !citePicker.slug
+                ? `Cite in note, pick a note first: ${item.title}`
+                : `Cite in note: ${item.title}`
+            }
+            onClick={() => {
+              if (citePicker && !citePicker.slug) setMenuOpen(true);
+              else void gatedAction(item, "cite");
+            }}
+          >
+            {citingKey === item.key
+              ? "Opening PR…"
+              : citePicker && !citePicker.slug
+                ? "Cite…"
+                : "Cite"}
           </Chip>
           {hasDisclosure && (
             <Button

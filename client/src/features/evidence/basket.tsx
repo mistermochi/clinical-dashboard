@@ -148,7 +148,7 @@ export function BasketPanel({
       return;
     }
     if (!github) {
-      setError("Connect GitHub (gear, top right) to cite into a note — or copy the Obsidian references instead.");
+      setError("Connect GitHub in Settings to cite into a note — or copy the Obsidian references instead.");
       return;
     }
     setCiting(true);
@@ -187,7 +187,7 @@ export function BasketPanel({
       return;
     }
     if (!github) {
-      setError("Connect GitHub (gear, top right) to cite into a note — or copy the Obsidian references instead.");
+      setError("Connect GitHub in Settings to cite into a note — or copy the Obsidian references instead.");
       return;
     }
     setChecking(true);

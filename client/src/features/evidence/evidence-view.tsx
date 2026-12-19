@@ -600,17 +600,10 @@ export function EvidenceView(
           {s.result && s.resultStale && !s.searching && (
             <p className="evidence-stale" role="status">
               Query or filters changed since this search —{" "}
-              {desktopRail ? (
-                "tap Search again in the left panel to update the results below."
-              ) : (
-                <>
-                  open{" "}
-                  <Button variant="text" type="button" onClick={() => setRefineOpen(true)}>
-                    Refine
-                  </Button>{" "}
-                  and tap Search again to update the results below.
-                </>
-              )}
+              <Button variant="text" type="button" onClick={() => void s.runSearch(true)}>
+                Search again
+              </Button>{" "}
+              to update the results below.
             </p>
           )}
           {s.error && (

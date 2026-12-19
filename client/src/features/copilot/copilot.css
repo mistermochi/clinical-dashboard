@@ -46,3 +46,8 @@
 .copilot-turn-actions .ui-btn--quiet {
   min-height: var(--touch); padding: 8px 16px; font-size: var(--fs-14);
 }
+
+/* Touch targets (audit P1-13) */
+@media (pointer: coarse) {
+  .copilot-turn-actions .ui-btn { min-height: var(--touch); }
+}
