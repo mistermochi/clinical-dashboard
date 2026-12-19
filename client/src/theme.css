@@ -45,17 +45,17 @@
   /* colour */
   --bg: #ffffff;
   --surface: #ffffff;
-  --text: #22252a;
-  --dim: #525963;
+  --text: #09090b;
+  --dim: #71717a;
   /* >=4.5:1 on bg/panel/hover/active (was 2.63:1) */
-  --text-faint: #5f6670;
-  --border: #dedfe4;
-  --border-strong: #c9ccd2;
-  --hover: #e9e9ee;
-  --panel-bg: #f4f4f6;
-  --ribbon-bg: #ececef;
-  --panel-active: #e6e2f7;
-  --accent: #5b4bc4;
+  --text-faint: #71717a;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --hover: #f4f4f5;
+  --panel-bg: #fafafa;
+  --ribbon-bg: #fafafa;
+  --panel-active: #f4f4f5;
+  --accent: #18181b;
   --on-accent: #ffffff;
   --flag: #8a5a00;
   --flag-bg: #fdf8ec;
@@ -96,9 +96,9 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
   /* radius */
-  --radius-2: 2px; --radius-3: 3px; --radius-5: 5px; --radius-8: 6px;
-  --radius-10: 6px; --radius: 6px; --radius-14: 6px;
-  --radius-16: 6px; --radius-18: 6px; --radius-pill: 6px;
+  --radius-2: 2px; --radius-3: 4px; --radius-5: 6px; --radius-8: 8px;
+  --radius-10: 8px; --radius: 8px; --radius-14: 10px;
+  --radius-16: 12px; --radius-18: 12px; --radius-pill: 9999px;
   /* layout */
   --column: 74ch;
   --column-wide: 1180px;
@@ -110,20 +110,20 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1f2023;
-    --surface: #1f2023;
-    --text: #dcdddf;
-    --dim: #a8abb2;
+    --bg: #09090b;
+    --surface: #09090b;
+    --text: #fafafa;
+    --dim: #a1a1aa;
     /* >=4.5:1 on bg/panel/hover/active (was 3.37:1) */
-    --text-faint: #9ea3ab;
-    --border: #34363c;
-    --border-strong: #45484f;
-    --hover: #2e2f34;
-    --panel-bg: #26272b;
-    --ribbon-bg: #1a1b1e;
-    --panel-active: #37324f;
-    --accent: #8f7ff0;
-    --on-accent: #1f2023;
+    --text-faint: #a1a1aa;
+    --border: #27272a;
+    --border-strong: #3f3f46;
+    --hover: #27272a;
+    --panel-bg: #18181b;
+    --ribbon-bg: #09090b;
+    --panel-active: #27272a;
+    --accent: #fafafa;
+    --on-accent: #09090b;
     --flag: #e3b959;
     --flag-bg: #221c0e;
     --flag-line: #4a3d18;
@@ -2446,4 +2446,138 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   .sh-dialog-panel {
     animation: none !important;
   }
+}
+
+/* shadcn normalization: neutral zinc surfaces, consistent 8px controls,
+   restrained shadows and hairline borders across all screens. */
+.ui-btn,
+.ui-chip,
+.ui-field,
+select.ui-field,
+.ui-segmented,
+.ui-notice,
+.ui-list-row,
+.search-row,
+.sh-select-trigger,
+.sh-select-item,
+.sh-dropdown-surface,
+.sh-dropdown-item {
+  border-radius: var(--radius);
+}
+
+.ui-btn {
+  min-height: 36px;
+  border-radius: 6px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.ui-btn--primary {
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.ui-btn--text {
+  box-shadow: none;
+}
+.ui-chip {
+  font-weight: 500;
+  border-radius: 6px;
+}
+.ui-icon-btn,
+.ribbon-btn,
+.app-header .ui-icon-btn,
+.side-head .ui-icon-btn {
+  border-radius: 6px;
+}
+.ui-field {
+  background: var(--background, var(--surface));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.ui-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ui-segmented {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  padding: 3px;
+  gap: 2px;
+}
+.ui-segmented button {
+  border-radius: 5px;
+  border: none !important;
+  font-weight: 500;
+}
+.ui-segmented button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border) !important;
+  font-weight: 500;
+}
+.ui-list-row {
+  border-radius: 6px;
+}
+.ui-list-row.is-active {
+  background: var(--panel-active);
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+.search-row {
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.app-ribbon {
+  background: var(--panel-bg);
+}
+.ribbon-btn.is-active {
+  color: var(--text);
+  background: var(--panel-active);
+}
+.ribbon-btn.is-active::before {
+  display: none;
+}
+.app-header,
+.side-head,
+.status-bar {
+  border-color: var(--border);
+}
+.side-head {
+  background: var(--panel-bg);
+}
+.details-section {
+  border-bottom-color: var(--border);
+}
+.ui-sheet,
+.sh-drawer-panel,
+.sh-dialog-panel,
+.sh-menu-panel,
+.sh-dropdown-surface {
+  border-color: var(--border);
+  box-shadow: 0 10px 38px rgba(0, 0, 0, 0.12);
+}
+.ui-sheet,
+.sh-dialog-panel {
+  border-radius: 10px;
+}
+.ui-notice {
+  border-radius: 8px;
+  background: var(--panel-bg);
+  box-shadow: none;
+}
+.ui-badge {
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--panel-bg);
+  font-weight: 500;
+}
+.sh-select-item,
+.sh-dropdown-item {
+  border-radius: 6px;
+}
+.sh-select-trigger {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.sh-dropdown-label {
+  color: var(--dim);
+  font-weight: 600;
 }
