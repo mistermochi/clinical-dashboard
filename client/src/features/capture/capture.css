@@ -1,0 +1,84 @@
+/* Capture-to-note sheet + cited-sources styles, split from
+ * theme.css (audit item 9). Imported by the lazy capture
+ * components. Original relative order preserved; quick-add
+ * menu styles stayed in theme.css (eager shell overlay). */
+/* capture-to-note sheet + derived cited-sources view */
+.capture-sheet label {
+  display: block; font-weight: 600; font-size: var(--fs-15);
+  margin: 14px 0 8px;
+}
+.capture-sheet label .optional {
+  color: var(--text-faint); font-weight: 500; font-size: var(--fs-13);
+}
+.capture-sheet .ui-field { width: 100%; }
+.capture-sheet textarea.ui-field { resize: vertical; line-height: 1.55; }
+.capture-sheet-actions {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  margin-top: 20px; position: sticky; bottom: 0;
+  background: var(--bg); padding: 10px 0 6px;
+}
+.capture-sheet-actions .ui-btn { min-height: var(--touch); }
+.capture-source-meta {
+  color: var(--dim); font-size: var(--fs-13-5); margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+.capture-source-meta a {
+  color: var(--dim); font-weight: 600; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px;
+}
+.capture-warning {
+  border: 1px solid var(--flag-line); background: var(--flag-bg);
+  border-radius: var(--radius-10); padding: 10px 14px;
+  font-size: var(--fs-14); margin: 12px 0 0;
+}
+.capture-gate {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  margin-top: 12px;
+}
+.capture-target-label {
+  font-weight: 600; font-size: var(--fs-15); margin: 18px 0 8px;
+}
+.capture-targets { display: flex; flex-direction: column; gap: 8px; }
+.capture-target {
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  min-height: 52px; padding: 10px 14px; width: 100%;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-10);
+  background: var(--surface); color: var(--text); cursor: pointer;
+  font: inherit;
+}
+.capture-target[aria-pressed="true"] {
+  border-color: var(--accent); background: var(--hover);
+}
+.capture-target-title { font-weight: 600; font-size: var(--fs-15); }
+.capture-target-reason {
+  color: var(--dim); font-size: var(--fs-13); margin-left: auto;
+  text-align: right; overflow-wrap: anywhere;
+}
+.capture-new { margin-top: 4px; }
+.capture-block-preview pre {
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  border: 1px solid var(--border); border-radius: var(--radius-10);
+  padding: 14px; font-size: var(--fs-13-5); line-height: 1.55;
+  background: var(--hover); margin: 12px 0 0;
+}
+.cited-sources { margin-top: 28px; border-top: 1px solid var(--border); }
+.cited-sources-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; width: 100%; min-height: 52px; padding: 10px 2px;
+  background: none; border: none; cursor: pointer; font: inherit;
+  color: var(--text); font-weight: 600; font-size: var(--fs-15-5);
+  text-align: left;
+}
+.cited-sources-count { color: var(--dim); font-weight: 500; font-size: var(--fs-13-5); }
+.cited-sources-chev { display: inline-flex; transition: transform 0.15s ease; }
+.cited-sources-chev.is-open { transform: rotate(180deg); }
+.cited-sources-tools {
+  display: flex; gap: 10px; align-items: center; margin-bottom: 12px;
+}
+.cited-sources-tools .ui-field { flex: 1; min-width: 0; }
+.cited-sources-backlinks {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cited-sources-chev { transition: none; }
+}

@@ -6,6 +6,7 @@
  *   week size/refresh, pin/snooze, pilot batches. Queue rows show title
  *   + one reason; score, badges and row actions live in a per-row Why
  *   disclosure. */
+import "./review.css";
 import { dueLabel, instantLabel } from "../../app/helpers";
 import { type DisplayNote, typeLabel } from "../../app/types";
 import { Ic, IconArrow, IconCheck, IconChev, IconClock, IconFlag, IconHelp } from "../../ui/icons";

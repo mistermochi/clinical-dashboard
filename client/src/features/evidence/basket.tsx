@@ -1,5 +1,6 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 1250-1651. */
 
+import "./evidence.css";
 import { cap, copyText, dueLabel } from "../../app/helpers";
 import { useBasket } from "./basket-store";
 export { BASKET_EVENT, BASKET_KEY, loadBasket, saveBasket, useBasket } from "./basket-store";

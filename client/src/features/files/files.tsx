@@ -15,6 +15,7 @@
  * Review previews every link a rename/move would update (toggle on
  * by default); with the toggle off, the Phase 2 warning + ack apply.
  */
+import "./files.css";
 import { REPO } from "../../app/helpers";
 import type { DisplayNote, Notice } from "../../app/types";
 import {

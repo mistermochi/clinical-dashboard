@@ -1,0 +1,37 @@
+/* Copilot panel styles, split from theme.css (audit item 9).
+ * Imported by the lazy CopilotPanel. Original relative order
+ * preserved. */
+/* Copilot Phase 1 — right-sidebar chat section. Flat, hairline,
+   same density as Properties/Evidence; no floating elements. */
+.copilot-panel { font-size: var(--fs-13); }
+.copilot-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 6px; }
+.copilot-chips .ui-chip:disabled { opacity: 0.45; cursor: default; }
+.copilot-sends { color: var(--dim); font-size: var(--fs-12); line-height: 1.4; margin: 0 2px 8px; }
+.copilot-turns { display: flex; flex-direction: column; gap: 10px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+.copilot-turn { border-top: 1px solid var(--border); padding-top: 8px; }
+.copilot-turn:first-child { border-top: none; padding-top: 0; }
+.copilot-turn.is-user .copilot-turn-text { font-weight: 600; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.copilot-turn-meta { color: var(--dim); font-size: var(--fs-12); margin: 4px 0 0; }
+.copilot-md { font-size: var(--fs-13-5); line-height: 1.5; overflow-wrap: anywhere; }
+.copilot-md > *:first-child { margin-top: 0; }
+.copilot-md > *:last-child { margin-bottom: 0; }
+.copilot-turn-actions { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; }
+.copilot-form { margin-top: 10px; }
+.copilot-input {
+  width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px;
+  font: inherit; font-size: var(--fs-13-5); line-height: 1.45;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--border-strong, var(--border)); border-radius: 6px;
+  padding: 8px 10px;
+}
+.copilot-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.copilot-form-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 8px; }
+.copilot-settings { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.copilot-meta { color: var(--dim); font-size: var(--fs-12); line-height: 1.45; margin: 10px 2px 0; overflow-wrap: anywhere; }
+.copilot-warning { color: var(--dim); font-size: var(--fs-12); font-weight: 600; margin: 6px 2px 2px; }
+@media (max-width: 767px) {
+  .copilot-turns { max-height: none; overflow: visible; }
+  .copilot-input { font-size: var(--fs-16, 16px); }
+  .copilot-form-actions .ui-btn { min-height: 44px; }
+  .copilot-turn-actions .ui-btn { min-height: 40px; }
+}

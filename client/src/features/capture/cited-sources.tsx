@@ -3,6 +3,7 @@
  * citing-note backlinks. Nothing is stored: the notes are the only
  * record, so the list cannot go stale. Retraction flags are checked
  * on demand against Crossref (one request per DOI, capped). */
+import "./capture.css";
 import { crossrefCheck } from "../../evidence";
 import { IconChev, IconExt } from "../../ui/icons";
 import { Badge, Button, Chip, TextField } from "../../ui/primitives";

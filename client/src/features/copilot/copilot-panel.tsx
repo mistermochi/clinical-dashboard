@@ -3,6 +3,7 @@
  * exactly what a send includes. Replies are suggestion-only —
  * Copy, or Insert at cursor / Append, which open the editor draft
  * for review; nothing writes to the note or GitHub from here. */
+import "./copilot.css";
 import { copyText } from "../../app/helpers";
 import { Markdown } from "../../markdown";
 import { Button, Chip } from "../../ui/primitives";

@@ -1,4 +1,5 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 4878-5051. */
+import "./settings.css";
 import { instantLabel } from "../../app/helpers";
 import { type DiagnosticStep, GH_REPO, type GithubConnection, normalizeToken, testConnection, tokenFormatProblem, tokenStorageWarning } from "../../github";
 import { IconKey, IconSync } from "../../ui/icons";
