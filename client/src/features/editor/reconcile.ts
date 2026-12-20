@@ -13,7 +13,7 @@ type Node = {
   position?: { start: { offset: number }; end: { offset: number } };
 };
 
-const parse = (md: string): Node[] =>
+export const parse = (md: string): Node[] =>
   (fromMarkdown(md, {
     extensions: [gfm()],
     mdastExtensions: [gfmFromMarkdown()],
@@ -108,6 +108,31 @@ export function reconcileMarkdown(original: string, serialised: string): string 
     return reconcileBlocks(
       original,
       parse(original),
+      serialised,
+      parse(serialised),
+      original.length,
+    );
+  } catch {
+    return serialised;
+  }
+}
+
+/**
+ * Same as reconcileMarkdown, but the original side is pre-parsed once per
+ * edit session (baseRef.current never changes mid-session) so the mdast
+ * parse of the original is not repeated on every keystroke. Only the
+ * serialised output — which changes on every change — is parsed here.
+ */
+export function reconcileMarkdownFromNodes(
+  original: string,
+  originalNodes: Node[],
+  serialised: string,
+): string {
+  if (original === serialised) return original;
+  try {
+    return reconcileBlocks(
+      original,
+      originalNodes,
       serialised,
       parse(serialised),
       original.length,
