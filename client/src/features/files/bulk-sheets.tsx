@@ -3,7 +3,14 @@
  * per-item skips named — then the composed ops stage together and
  * land in the same one PR from Review. */
 import { todayLocal } from "../../github";
-import { Button, Sheet, TextField } from "../../ui/primitives";
+import { Button, Sheet } from "../../ui/primitives";
+import {
+  SelectRoot,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   type BulkCompose,
   type SelectionItem,
@@ -106,16 +113,12 @@ export function BulkMoveSheet({
   onClose: () => void;
 }) {
   const [dest, setDest] = useState<string | null>(initialDest ?? null);
-  const [query, setQuery] = useState("");
   const [protectedAck, setProtectedAck] = useState(false);
   const [keepEmpty, setKeepEmpty] = useState(true);
 
   const folders = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return ["", ...folderPaths(overlayFiles)].filter(
-      (dir) => !q || (dir || "vault root").toLowerCase().includes(q),
-    );
-  }, [overlayFiles, query]);
+    return ["", ...folderPaths(overlayFiles)];
+  }, [overlayFiles]);
 
   const compose = useMemo(
     () =>
@@ -142,40 +145,31 @@ export function BulkMoveSheet({
     <Sheet
       label={`Move ${selection.length} item${selection.length === 1 ? "" : "s"} to…`}
       title={`Move ${selection.length} item${selection.length === 1 ? "" : "s"} to…`}
-      dirty={dest !== null || query.trim() !== "" || protectedAck}
+      dirty={dest !== null || protectedAck}
       discardMessage="Discard this bulk move?"
       onClose={onClose}
       className="ui-sheet--wide"
     >
-      <div className="search-row files-search">
-        <TextField
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search folders"
-          aria-label="Search folders"
-          autoComplete="off"
-        />
-      </div>
-      <div
-        className="files-move-list"
-        role="listbox"
-        aria-label="Destination folder"
+      <SelectRoot
+        value={dest ?? ""}
+        onValueChange={(value) => setDest(value === "" ? null : value)}
       >
-        {folders.slice(0, 100).map((dir) => (
-          <button
-            key={dir || "(root)"}
-            type="button"
-            role="option"
-            aria-selected={dest === dir}
-            className={`files-move-item${dest === dir ? " is-selected" : ""}`}
-            onClick={() => setDest(dir)}
-          >
-            {dir ? `${dir}/` : "Vault root"}
-          </button>
-        ))}
-        {folders.length === 0 && <p className="no-result">No folders match.</p>}
-      </div>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder="Vault root" />
+        </SelectTrigger>
+        <SelectContent>
+          {folders.map((dir) => (
+            <SelectItem key={dir} value={dir ?? ""}>
+              {dir ? `${dir}/` : "Vault root"}
+            </SelectItem>
+          ))}
+          {folders.length === 0 && (
+            <span className="px-2 py-1 text-sm text-muted-foreground">
+              No folders match.
+            </span>
+          )}
+        </SelectContent>
+      </SelectRoot>
       {compose && dest !== null && (
         <>
           <p className="files-dest mono">

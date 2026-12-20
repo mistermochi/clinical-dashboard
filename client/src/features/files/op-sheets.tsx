@@ -11,6 +11,13 @@ import {
 } from "../../github";
 import { Button, Chip, ConfirmButton, Sheet, TextField } from "../../ui/primitives";
 import {
+  SelectRoot,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   type LinkWarning,
   type StagedOp,
   type TreeEntry,
@@ -125,7 +132,6 @@ export function OpSheet({
   const [protectedAck, setProtectedAck] = useState(false);
   const [keepEmpty, setKeepEmpty] = useState(true);
   const [moveTarget, setMoveTarget] = useState<string | null>(null);
-  const [moveQuery, setMoveQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -295,16 +301,14 @@ export function OpSheet({
       if (dir === current) return false;
       if (request.folder && (dir === request.path || dir.startsWith(`${request.path}/`)))
         return false;
-      const q = moveQuery.trim().toLowerCase();
-      return !q || (dir || "vault root").toLowerCase().includes(q);
+      return true;
     });
-  }, [request, overlayFiles, moveQuery]);
+  }, [request, overlayFiles]);
 
   const dirty =
     name !== initialName ||
     template !== "blank" ||
     moveTarget !== null ||
-    moveQuery.trim() !== "" ||
     protectedAck;
   return (
     <Sheet
@@ -320,36 +324,28 @@ export function OpSheet({
           : request.path}
       </p>
       {request.type === "move" ? (
-        <>
-          <div className="search-row files-search">
-            <TextField
-              type="search"
-              value={moveQuery}
-              onChange={(e) => setMoveQuery(e.target.value)}
-              placeholder="Search folders"
-              aria-label="Search folders"
-              autoComplete="off"
-            />
-          </div>
-          <div className="files-move-list" role="listbox" aria-label="Destination folder">
-            {moveFolders.slice(0, 100).map((dir) => (
-              <button
-                key={dir || "(root)"}
-                type="button"
-                role="option"
-                aria-selected={moveTarget === dir}
-                className={`files-move-item${moveTarget === dir ? " is-selected" : ""}`}
-                onClick={() => setMoveTarget(dir)}
-              >
+        <SelectRoot
+          value={moveTarget ?? ""}
+          onValueChange={(value) =>
+            setMoveTarget(value === "" ? null : value)
+          }
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Vault root" />
+          </SelectTrigger>
+          <SelectContent>
+            {moveFolders.map((dir) => (
+              <SelectItem key={dir} value={dir ?? ""}>
                 {dir ? `${dir}/` : "Vault root"}
-              </button>
+              </SelectItem>
             ))}
             {moveFolders.length === 0 && (
-              <p className="no-result">No folders match.</p>
+              <span className="px-2 py-1 text-sm text-muted-foreground">
+                No folders match.
+              </span>
             )}
-          </div>
-          {destPath && <p className="files-dest mono">→ {destPath}</p>}
-        </>
+          </SelectContent>
+        </SelectRoot>
       ) : (
         <>
           <label className="files-form-label" htmlFor="files-op-name">
