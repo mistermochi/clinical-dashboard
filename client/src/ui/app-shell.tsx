@@ -4,10 +4,9 @@ import type { ReactNode } from "react";
  * Obsidian-style shell (redesign Phase 1).
  * Desktop/tablet: 44px icon ribbon, collapsible left sidebar, one main
  * pane (exactly one note open at a time — no note tabs), collapsible
- * right sidebar, 24px status bar. Phone: top bar with a hamburger that
- * opens the left drawer (global nav + current panel), full-page
- * content, and no bottom bar. The same nav items drive the ribbon and
- * the phone drawer.
+ * right sidebar, 32px status bar. Phone: top bar with a hamburger that
+ * opens a navigation-only drawer; the selected screen remains in the
+ * workspace instead of being repeated inside the drawer.
  */
 
 export interface NavItem {
@@ -105,7 +104,7 @@ export function AppRibbon({
   );
 }
 
-/** 24px status bar: vault, branch, pending, basket, sync, word count.
+/** 32px status bar: vault, branch, pending, basket, sync, word count.
  *  Replaces the old floating status pill. Desktop/tablet only; on
  *  phone the same state folds into the top bar. */
 export function AppStatusBar({ children }: { children: ReactNode }) {
@@ -117,9 +116,9 @@ export function AppStatusBar({ children }: { children: ReactNode }) {
 }
 
 
-/** Phone drawer navigation: the ribbon's items as a compact grid at
- *  the top of the left drawer, above the current panel. CSS shows it
- *  only while the phone drawer is open; there is no bottom bar. */
+/** Phone drawer navigation: the ribbon's items as a compact grid.
+ *  This is separate from the current screen so opening the menu never
+ *  renders a second copy of the active mode's content. */
 export function AppDrawerNav({
   items,
   onItem,

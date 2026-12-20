@@ -46,7 +46,10 @@ export function useAppKeyboard({
         if (field) {
           e.preventDefault();
           if (isFullDesktop) setLeftCollapsed(false);
-          else if (!isPhone) setDrawerOpen(true);
+          else if (!isPhone) {
+            setDetailsOpen(false);
+            setDrawerOpen(true);
+          }
           requestAnimationFrame(() => field.focus());
         }
       }

@@ -69,6 +69,22 @@ describe("ShellHeader (phone)", () => {
     expect(html).toContain("status-compact");
   });
 
+  test("phone menu toggle controls the standalone navigation drawer", () => {
+    const html = renderToString(<ShellHeader shell={shellWith({})} />);
+    expect(html).toContain('aria-controls="mobile-nav-drawer"');
+    expect(html).toContain('aria-controls="right-sidebar"');
+  });
+
+  test("settings shows settings navigation when a note is retained by history", () => {
+    const html = renderToString(
+      <ShellHeader shell={shellWith({ mode: "github", headerTitle: "GitHub" })} />,
+    );
+    expect(html).toContain(">GitHub</h1>");
+    expect(html).toContain('aria-label="Back"');
+    expect(html).not.toContain("Note actions and details");
+    expect(html).not.toContain("Edit Acne vulgaris");
+  });
+
   test("nothing pending: status dot alone, no pill", () => {
     const html = renderToString(
       <ShellHeader shell={shellWith({ pendingCount: 0 })} />,

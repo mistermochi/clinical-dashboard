@@ -39,6 +39,7 @@ export function RightSidebar({ shell }: { shell: ShellState }) {
           onDragMove={handleRightPanelDrag}
         />
         <aside
+          id="right-sidebar"
           className="right-sidebar pb-safe"
           aria-label="Note actions and details"
           inert={!isFullDesktop && !detailsOpen ? true : undefined}

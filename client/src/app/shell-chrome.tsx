@@ -122,20 +122,16 @@ export function ShellHeader({ shell }: { shell: ShellState }) {
                     : "Open panel"
               }
               aria-expanded={drawerOpen}
-              onClick={() => setDrawerOpen((v) => !v)}
+              aria-controls={isPhone ? "mobile-nav-drawer" : "left-sidebar"}
+              onClick={() => {
+                setDetailsOpen(false);
+                setDrawerOpen((v) => !v);
+              }}
             >
               {IconDrawer}
             </IconButton>
           )}
-          {topEntry ? (
-            <IconButton
-              type="button"
-              aria-label={canGoBack ? "Back" : "Close note"}
-              onClick={canGoBack ? backNote : closeNote}
-            >
-              {IconBack}
-            </IconButton>
-          ) : mode === "github" && isPhone ? (
+          {mode === "github" && isPhone ? (
             <IconButton
               type="button"
               aria-label="Back"
@@ -143,19 +139,27 @@ export function ShellHeader({ shell }: { shell: ShellState }) {
             >
               {IconBack}
             </IconButton>
+          ) : topEntry ? (
+            <IconButton
+              type="button"
+              aria-label={canGoBack ? "Back" : "Close note"}
+              onClick={canGoBack ? backNote : closeNote}
+            >
+              {IconBack}
+            </IconButton>
           ) : null}
           <h1 className="app-title">
-            {topNote && !isPhone ? topNote.title : headerTitle}
+            {topNote && mode !== "github" && !isPhone ? topNote.title : headerTitle}
           </h1>
-          {topNote && !isPhone && (
+          {topNote && mode !== "github" && !isPhone && (
             <span className="app-header-path mono">{topNote.repoPath}</span>
           )}
           <div className="app-header-actions">
             {isPhone && (
               <>
-                {/* Labelled, not icon-only (audit P1-9): Edit is in
-                    the header; the drawer toggle says Actions. */}
-                {topEntry && topNote && (
+                {/* Keep note actions labelled in the phone header;
+                    details live in the right drawer. */}
+                {topEntry && topNote && mode !== "github" && (
                   <button
                     type="button"
                     className="header-label-btn"
@@ -167,13 +171,17 @@ export function ShellHeader({ shell }: { shell: ShellState }) {
                     {IconEdit}Edit
                   </button>
                 )}
-                {topEntry && (
+                {topEntry && mode !== "github" && (
                   <button
                     type="button"
                     className="header-label-btn"
                     aria-label={detailsOpen ? "Close note actions" : "Note actions and details"}
                     aria-expanded={detailsOpen}
-                    onClick={() => setDetailsOpen((v) => !v)}
+                    aria-controls={topNote ? "right-sidebar" : undefined}
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      setDetailsOpen((v) => !v);
+                    }}
                   >
                     Actions
                   </button>
