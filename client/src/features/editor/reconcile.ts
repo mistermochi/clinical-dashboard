@@ -5,6 +5,8 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfm } from "micromark-extension-gfm";
 import { gfmFromMarkdown } from "mdast-util-gfm";
+import { math } from "micromark-extension-math";
+import { mathFromMarkdown } from "mdast-util-math";
 import { toString } from "mdast-util-to-string";
 
 type Node = {
@@ -15,8 +17,8 @@ type Node = {
 
 export const parse = (md: string): Node[] =>
   (fromMarkdown(md, {
-    extensions: [gfm()],
-    mdastExtensions: [gfmFromMarkdown()],
+    extensions: [gfm(), math()],
+    mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown()],
   }).children ?? []) as Node[];
 
 const fp = (n: Node) =>

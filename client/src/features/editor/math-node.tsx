@@ -15,6 +15,8 @@ import {
   addExportVisitor$,
   addImportVisitor$,
   addLexicalNode$,
+  addMdastExtension$,
+  addSyntaxExtension$,
   addToMarkdownExtension$,
   realmPlugin,
 } from "@mdxeditor/editor";
@@ -29,7 +31,12 @@ import {
   type SerializedLexicalNode,
 } from "lexical";
 import { type ReactNode } from "react";
-import { type InlineMath, type Math } from "mdast-util-math";
+import {
+  mathFromMarkdown,
+  type InlineMath,
+  type Math,
+} from "mdast-util-math";
+import { math } from "micromark-extension-math";
 
 /* ---------- Serialized types ---------- */
 
@@ -213,6 +220,8 @@ export function mathPlugin() {
     init(realm) {
       realm.pub(addLexicalNode$, InlineMathNode);
       realm.pub(addLexicalNode$, BlockMathNode);
+      realm.pub(addSyntaxExtension$, math());
+      realm.pub(addMdastExtension$, mathFromMarkdown());
 
       /* Import from mdast: inlineMath → InlineMathNode,
        * math → BlockMathNode. */

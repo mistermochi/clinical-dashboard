@@ -98,6 +98,28 @@ describe("new note open", () => {
     expect(html).toContain("bar");
   });
 
+  test("same-line display math interrupts a paragraph and footnotes render", () => {
+    const body = [
+      "note1",
+      "test notes",
+      "note 1 [^1]",
+      "note 2 [^2]",
+      "note line repeated",
+      "The area is $A = \\pi r^2$.",
+      "$$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$",
+      "[^1]: Footnote 123",
+      "[^2]: Footnote 234",
+    ].join("\n");
+    const html = renderToString(<Markdown source={body} />);
+
+    expect(html).toContain('class="md-mathblock"');
+    expect(html).toContain("</p><div class=\"md-mathblock\">");
+    expect(html).toContain('class="md-math"');
+    expect(html).toContain('aria-label="Footnote 1"');
+    expect(html).toContain("Footnote 123");
+    expect(html).toContain("Footnote 234");
+  });
+
   test("error boundary fallback replaces blank screen", () => {
     // renderToString rethrows past boundaries; drive the boundary
     // state machine directly (client rendering uses the same path).

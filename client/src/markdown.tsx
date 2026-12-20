@@ -836,6 +836,7 @@ function isBlockStart(lines: string[], i: number): boolean {
   const t = line.trim();
   if (!t) return true;
   if (/^(```|~~~)/.test(t)) return true;
+  if (t.startsWith("$$")) return true;
   if (/^#{1,6}\s+/.test(t)) return true;
   if (/^>/.test(t)) return true;
   if (/^([-*_])(\s*\1){2,}\s*$/.test(t)) return true;

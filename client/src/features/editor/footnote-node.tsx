@@ -14,6 +14,8 @@ import {
   addExportVisitor$,
   addImportVisitor$,
   addLexicalNode$,
+  addMdastExtension$,
+  addSyntaxExtension$,
   addToMarkdownExtension$,
   realmPlugin,
 } from "@mdxeditor/editor";
@@ -28,6 +30,8 @@ import {
   type SerializedLexicalNode,
 } from "lexical";
 import { createContext, useContext, type ReactNode } from "react";
+import { gfmFootnoteFromMarkdown } from "mdast-util-gfm-footnote";
+import { gfmFootnote } from "micromark-extension-gfm-footnote";
 
 /* ---------- Local mdast types (mdast-util-gfm-footnote doesn't export them) ---------- */
 
@@ -41,7 +45,21 @@ interface FootnoteDefinitionMdast {
   type: "footnoteDefinition";
   identifier: string;
   label?: string;
-  children: { type: string; value?: string }[];
+  children: MdastTextLike[];
+}
+
+interface MdastTextLike {
+  type: string;
+  value?: string;
+  children?: MdastTextLike[];
+}
+
+function footnoteText(nodes: MdastTextLike[]): string {
+  return nodes
+    .map((node) =>
+      node.value !== undefined ? node.value : footnoteText(node.children ?? []),
+    )
+    .join("");
 }
 
 /* ---------- Context ---------- */
@@ -296,6 +314,8 @@ export function footnotePlugin() {
     init(realm) {
       realm.pub(addLexicalNode$, FootnoteRefNode);
       realm.pub(addLexicalNode$, FootnoteDefNode);
+      realm.pub(addSyntaxExtension$, gfmFootnote());
+      realm.pub(addMdastExtension$, gfmFootnoteFromMarkdown());
 
       /* Import from mdast: footnoteReference → FootnoteRefNode,
        * footnoteDefinition → FootnoteDefNode. */
@@ -339,9 +359,7 @@ export function footnotePlugin() {
           } else if (node.type === "footnoteDefinition") {
             const identifier = node.identifier ?? "";
             const label = node.label ?? identifier;
-            const text = (node.children ?? [])
-              .map((c) => (c as { type: string; value?: string }).value ?? "")
-              .join("");
+            const text = footnoteText(node.children ?? []);
             const def = $createFootnoteDefNode(
               { identifier, label, text },
               format,
@@ -398,12 +416,10 @@ export function footnotePlugin() {
             node: {
               identifier: string;
               label: string;
-              children: { type: string; value?: string }[];
+              children: MdastTextLike[];
             },
           ) => {
-            const text = (node.children ?? [])
-              .map((c) => (c as { type: string; value?: string }).value ?? "")
-              .join("");
+            const text = footnoteText(node.children ?? []);
             return `[^${node.identifier}]: ${text}`;
           },
         },
