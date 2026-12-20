@@ -72,6 +72,8 @@ import {
   wikilinkPlugin,
 } from "./wikilink-node";
 import { splitWikiLinks, unescapeWikiLinks, type EditorNoteRef } from "./wikilink";
+import { footnotePlugin } from "./footnote-node";
+import { mathPlugin } from "./math-node";
 
 const htmlAsTextPlugin = realmPlugin({
   init(realm) {
@@ -270,6 +272,8 @@ export default function MdxEditor(props: {
     () => [
       htmlAsTextPlugin(),
       wikilinkPlugin(),
+      footnotePlugin(),
+      mathPlugin(),
       headingsPlugin(),
       listsPlugin(),
       quotePlugin(),
@@ -363,8 +367,7 @@ export default function MdxEditor(props: {
                 $setSelection(nodeSelection);
               }
             });
-            const removeUpdate = editor.registerUpdateListener(({ editorState }) => {
-              editorState.read(() => {
+            const removeUpdate = editor.registerUpdateListener(() => {
                 const selection = $getSelection();
                 if (propsRef.current.onCursorChange && $isRangeSelection(selection)) {
                   let plainPrefix = "";
@@ -430,7 +433,6 @@ export default function MdxEditor(props: {
                   cursor: selection.anchor.offset,
                 }));
               });
-            });
             return () => {
               removeTransform();
               removeUpdate();
