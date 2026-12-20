@@ -15,6 +15,7 @@ import type { ScrollSync } from "./use-scroll-sync";
 import type { useServerState } from "./server-state";
 import type { useVaultConnection } from "./use-vault-connection";
 import type { useInboxSync } from "./use-inbox-sync";
+import type { InboxIssue } from "../github";
 import type { useFilesSync } from "./use-files-sync";
 import type { useReviewSync } from "./use-review-sync";
 import type { useCapture } from "./use-capture";
@@ -76,6 +77,10 @@ export interface ShellState {
   setCaptureSource: Dispatch<SetStateAction<CaptureSource | null>>;
   editorNote: EditorNoteState | null;
   setEditorNote: Dispatch<SetStateAction<EditorNoteState | null>>;
+  inboxDetail: InboxIssue | null;
+  setInboxDetail: Dispatch<SetStateAction<InboxIssue | null>>;
+  openInboxDetail: (issue: InboxIssue) => void;
+  closeInboxDetail: () => void;
   mergeSheetOpen: boolean;
   setMergeSheetOpen: Dispatch<SetStateAction<boolean>>;
   quickAddMenu: boolean;

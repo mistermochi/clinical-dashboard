@@ -4,7 +4,7 @@
  * in features/. App wires hooks to screens. */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useServerState } from "./app/server-state";
-import { GH_REPO, liveNoteFromRaw } from "./github";
+import { GH_REPO, liveNoteFromRaw, type InboxIssue } from "./github";
 import {
   type CaptureSource,
   type DisplayNote,
@@ -143,6 +143,7 @@ export function App() {
   }, []);
   const [mergeSheetOpen, setMergeSheetOpen] = useState(false);
   const [editorNote, setEditorNote] = useState<EditorNoteState | null>(null);
+  const [inboxDetail, setInboxDetail] = useState<InboxIssue | null>(null);
   // A note opened from Files outside clinical/ is not in the notes
   // index; it rides the reading stack as an extra shell whose body
   // joins from the vault body cache once fetched.
@@ -307,6 +308,12 @@ export function App() {
     },
     [noteStack, openListNote],
   );
+  const openInboxDetail = useCallback((issue: InboxIssue) => {
+    setInboxDetail(issue);
+  }, []);
+  const closeInboxDetail = useCallback(() => {
+    setInboxDetail(null);
+  }, []);
   const disconnect = useCallback(() => {
     vault.disconnect();
     clearInbox();
@@ -693,6 +700,7 @@ const wordCount = topNote
     notesSegment, chooseNotesSegment, setNotesSegment, revealPath,
     setRevealPath, filesIntent, setFilesIntent, setExtraNote, captureSource,
     setCaptureSource, editorNote, setEditorNote,
+    inboxDetail, setInboxDetail, openInboxDetail, closeInboxDetail,
     mergeSheetOpen, setMergeSheetOpen, quickAddMenu, setQuickAddMenu,
     statusSheetOpen, setStatusSheetOpen, pendingTrayOpen, setPendingTrayOpen,
     basketSheetOpen, setBasketSheetOpen, quickAdd, setQuickAdd, evidenceFor,

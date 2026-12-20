@@ -12,28 +12,12 @@ import { type QueuedCapture } from "./queued";
 export function InboxIssueRow({
   issue,
   notes,
-  github,
-  onOpenNote,
-  onNotice,
-  onIssueChanged,
+  onIssueSelected,
 }: {
   issue: InboxIssue;
   notes: DisplayNote[];
-  github: GithubConnection | null;
-  onOpenNote: (slug: string, heading?: string) => void;
-  onNotice: (notice: Notice) => void;
-  onIssueChanged: (issue: InboxIssue) => void;
+  onIssueSelected: (issue: InboxIssue) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [comments, setComments] = useState<IssueComment[] | null>(null);
-  const [commentsError, setCommentsError] = useState<string | null>(null);
-  /* One box, three submit actions (audit P1-15): comment vs
-   * resolve were two near-identical textareas. */
-  const [draftText, setDraftText] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const answerPostedRef = useRef<string | null>(null);
-
   const linkedNote = useMemo(() => {
     if (issue.linkedNotePath) {
       const byPath = notes.find(
@@ -49,23 +33,88 @@ export function InboxIssueRow({
     return null;
   }, [issue.linkedNotePath, issue.linkedNoteTitle, notes]);
 
+  const stale = issue.state === "open" && ageDays(issue.createdAt) > 30;
+
+  return (
+    <li className={`inbox-row${issue.state === "closed" ? " is-closed" : ""}`}>
+      <ListRow
+        type="button"
+        className="inbox-row-btn"
+        onClick={() => onIssueSelected(issue)}
+      >
+        <span className="row-main">
+          <span className="inbox-tags">
+            <Badge className={`kind-tag kind-${issue.kind}`}>
+              {KIND_LABEL_UI[issue.kind]}
+            </Badge>
+            {issue.priorityHigh && (
+              <Badge className="kind-priority">{IconFlag}High</Badge>
+            )}
+            {stale && <Badge className="kind-stale">{IconClock}Stale</Badge>}
+            {issue.state === "closed" && (
+              <Badge className="kind-closed">Resolved</Badge>
+            )}
+          </span>
+          <span className="row-title">{issue.title}</span>
+          <span className="row-meta">
+            #{issue.number} · {ageLabel(issue.createdAt)}
+            {issue.specialty ? ` · ${issue.specialty}` : ""}
+            {issue.linkedNoteTitle || linkedNote
+              ? ` · ${linkedNote?.title ?? issue.linkedNoteTitle}`
+              : ""}
+            {` · ${issue.comments} ${issue.comments === 1 ? "comment" : "comments"}`}
+            {issue.state === "closed" && issue.closedAt
+              ? ` · closed ${ageLabel(issue.closedAt)}`
+              : ""}
+          </span>
+        </span>
+      </ListRow>
+    </li>
+  );
+}
+
+/* Full-screen/drawer detail view for an inbox issue, mirroring the
+ * NotePage pattern: list on the left panel, detail in the main panel. */
+export function InboxDetailPage({
+  issue,
+  notes,
+  github,
+  onClose,
+  onOpenNote,
+  onNotice,
+  onIssueChanged,
+}: {
+  issue: InboxIssue;
+  notes: DisplayNote[];
+  github: GithubConnection | null;
+  onClose: () => void;
+  onOpenNote: (slug: string, heading?: string) => void;
+  onNotice: (notice: Notice) => void;
+  onIssueChanged: (issue: InboxIssue) => void;
+}) {
+  const [comments, setComments] = useState<IssueComment[] | null>(null);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
+  /* One box, three submit actions (audit P1-15): comment vs
+   * resolve were two near-identical textareas. */
+  const [draftText, setDraftText] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const answerPostedRef = useRef<string | null>(null);
+  const stale = issue.state === "open" && ageDays(issue.createdAt) > 30;
+
   const loadComments = useCallback(async () => {
     if (!github) return;
     setCommentsError(null);
     try {
       setComments(await listIssueComments(github, issue.number));
     } catch (e) {
-      setCommentsError(
-        e instanceof Error ? e.message : "Could not load comments. Try again.",
-      );
+      setCommentsError(e instanceof Error ? e.message : "Could not load comments. Try again.");
     }
   }, [github, issue.number]);
 
   useEffect(() => {
-    if (open && comments === null && github) void loadComments();
-  }, [open, comments, github, loadComments]);
-
-  const stale = issue.state === "open" && ageDays(issue.createdAt) > 30;
+    if (comments === null && github) void loadComments();
+  }, [comments, github, loadComments]);
 
   const addComment = async () => {
     if (!github) return;
@@ -129,6 +178,7 @@ export function InboxIssueRow({
         url: issue.url,
         urlLabel: `Issue #${issue.number}`,
       });
+      onClose();
     } catch (e) {
       setError(
         e instanceof Error
@@ -155,168 +205,138 @@ export function InboxIssueRow({
     }
   };
 
+  const linkedNote = useMemo(() => {
+    if (issue.linkedNotePath) {
+      const byPath = notes.find(
+        (n) => n.repoPath.toLowerCase() === issue.linkedNotePath?.toLowerCase(),
+      );
+      if (byPath) return byPath;
+    }
+    if (issue.linkedNoteTitle)
+      return (
+        notes.find((n) => normText(n.title) === normText(issue.linkedNoteTitle ?? "")) ??
+        null
+      );
+    return null;
+  }, [issue.linkedNotePath, issue.linkedNoteTitle, notes]);
+
   return (
-    <li className={`inbox-row${issue.state === "closed" ? " is-closed" : ""}`}>
-      <div className="inbox-row-head">
-        <ListRow
-          type="button"
-          className="inbox-row-btn"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-        >
-          <span className="row-main">
-            <span className="inbox-tags">
-              <Badge className={`kind-tag kind-${issue.kind}`}>
-                {KIND_LABEL_UI[issue.kind]}
-              </Badge>
-              {issue.priorityHigh && (
-                <Badge className="kind-priority">{IconFlag}High</Badge>
-              )}
-              {stale && <Badge className="kind-stale">{IconClock}Stale</Badge>}
-              {issue.state === "closed" && (
-                <Badge className="kind-closed">Resolved</Badge>
-              )}
-            </span>
-            <span className="row-title">{issue.title}</span>
-            <span className="row-meta">
-              #{issue.number} · {ageLabel(issue.createdAt)}
-              {issue.specialty ? ` · ${issue.specialty}` : ""}
-              {issue.linkedNoteTitle || linkedNote
-                ? ` · ${linkedNote?.title ?? issue.linkedNoteTitle}`
-                : ""}
-              {` · ${issue.comments} ${issue.comments === 1 ? "comment" : "comments"}`}
-              {issue.state === "closed" && issue.closedAt
-                ? ` · closed ${ageLabel(issue.closedAt)}`
-                : ""}
-            </span>
-          </span>
-          <span className="row-chev" aria-hidden="true">
-            {IconChev}
-          </span>
-        </ListRow>
-        {issue.state === "closed" && github && (
-          <Button variant="text" quiet
-            type="button"
-            className="inbox-reopen"
-            disabled={busy !== null}
-            onClick={() => void reopen()}
-          >
+    <section className="inbox-detail" aria-label={`Issue #${issue.number}`}>
+      <header className="inbox-detail-head">
+        <IconButton type="button" aria-label="Back to inbox" onClick={onClose}>
+          {IconChev}
+        </IconButton>
+        <h1>{issue.title}</h1>
+        <div className="inbox-tags">
+          <Badge className={`kind-tag kind-${issue.kind}`}>
+            {KIND_LABEL_UI[issue.kind]}
+          </Badge>
+          {issue.priorityHigh && <Badge className="kind-priority">{IconFlag}High</Badge>}
+          {stale && <Badge className="kind-stale">{IconClock}Stale</Badge>}
+          {issue.state === "closed" && <Badge className="kind-closed">Resolved</Badge>}
+        </div>
+      </header>
+      <div className="inbox-detail-body">
+        {displayIssueBody(issue.body) ? (
+          <Markdown
+            source={displayIssueBody(issue.body)}
+            notes={notes}
+            onOpenNote={onOpenNote}
+            repoPath={issue.linkedNotePath ?? undefined}
+          />
+        ) : null}
+        <div className="inbox-links">
+          {linkedNote ? (
+            <Button variant="text" type="button" onClick={() => onOpenNote(linkedNote.slug)}>
+              {IconLink}
+              {linkedNote.title}
+            </Button>
+          ) : issue.linkedNotePath ? (
+            <a
+              className="text-btn"
+              href={`${REPO}${issue.linkedNotePath.split("/").map(encodeURIComponent).join("/")}`}
+              target="_blank"
+              rel="noopener"
+            >
+              {IconLink}
+              {issue.linkedNoteTitle ?? issue.linkedNotePath} {IconExt}
+            </a>
+          ) : null}
+          <a className="text-btn quiet" href={issue.url} target="_blank" rel="noopener">
+            Issue #{issue.number} {IconExt}
+          </a>
+        </div>
+
+        <div className="inbox-comments">
+          <h3>
+            {IconComment}Comments
+            {comments ? ` · ${comments.length}` : ` · ${issue.comments}`}
+          </h3>
+          {!github ? null : comments === null && !commentsError ? (
+            <p className="inbox-note">Loading…</p>
+          ) : commentsError ? (
+            <p className="form-error">
+              {commentsError}{" "}
+              <Button variant="text" type="button" onClick={() => void loadComments()}>
+                Retry
+              </Button>
+            </p>
+          ) : comments && comments.length === 0 ? null : (
+            <ul className="comment-list">
+              {(comments ?? []).map((comment) => (
+                <li key={comment.id}>
+                  <p className="comment-meta">
+                    {comment.author ? `${comment.author} · ` : ""}
+                    {instantLabel(comment.createdAt)}
+                  </p>
+                  <Markdown
+                    source={displayIssueBody(comment.body)}
+                    notes={notes}
+                    onOpenNote={onOpenNote}
+                    repoPath={issue.linkedNotePath ?? undefined}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {github && issue.state === "open" && (
+            <div className="comment-form">
+              <label htmlFor={`reply-${issue.number}`}>Comment or resolve</label>
+              <TextArea
+                id={`reply-${issue.number}`}
+                value={draftText}
+                maxLength={8000}
+                onChange={(e) => setDraftText(e.target.value)}
+                placeholder="Finding, source or answer"
+                rows={3}
+              />
+              <div className="u-row">
+                <Button variant="text" type="button" disabled={busy !== null} onClick={() => void addComment()}>
+                  {busy === "comment" ? "Posting…" : "Post comment"}
+                </Button>
+                <Button variant="text" type="button" disabled={busy !== null} onClick={() => void resolve("answered")}>
+                  {IconCheck}
+                  {busy === "answered" ? "Closing…" : "Answered"}
+                </Button>
+                <Button variant="text" type="button" disabled={busy !== null} onClick={() => void resolve("note-updated")}>
+                  {IconBook}
+                  {busy === "note-updated" ? "Closing…" : "Note updated"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {error && <p className="form-error">{error}</p>}
+      </div>
+      {issue.state === "closed" && github && (
+        <footer className="inbox-detail-foot">
+          <Button variant="text" quiet type="button" disabled={busy !== null} onClick={() => void reopen()}>
             {busy === "reopen" ? "Reopening…" : "Reopen"}
           </Button>
-        )}
-      </div>
-      {open && (
-        <div className="inbox-body">
-          {displayIssueBody(issue.body) ? (
-            <Markdown
-              source={displayIssueBody(issue.body)}
-              notes={notes}
-              onOpenNote={onOpenNote}
-              repoPath={issue.linkedNotePath ?? undefined}
-            />
-          ) : null}
-          <div className="inbox-links">
-            {linkedNote ? (
-              <Button variant="text"
-                type="button"
-               
-                onClick={() => onOpenNote(linkedNote.slug)}
-              >
-                {IconLink}
-                {linkedNote.title}
-              </Button>
-            ) : issue.linkedNotePath ? (
-              <a
-                className="text-btn"
-                href={`${REPO}${issue.linkedNotePath.split("/").map(encodeURIComponent).join("/")}`}
-                target="_blank"
-                rel="noopener"
-              >
-                {IconLink}
-                {issue.linkedNoteTitle ?? issue.linkedNotePath} {IconExt}
-              </a>
-            ) : null}
-            <a className="text-btn quiet" href={issue.url} target="_blank" rel="noopener">
-              Issue #{issue.number} {IconExt}
-            </a>
-          </div>
-
-          <div className="inbox-comments">
-            <h3>
-              {IconComment}Comments
-              {comments ? ` · ${comments.length}` : ` · ${issue.comments}`}
-            </h3>
-            {!github ? null : comments === null && !commentsError ? (
-              <p className="inbox-note">Loading…</p>
-            ) : commentsError ? (
-              <p className="form-error">
-                {commentsError}{" "}
-                <Button variant="text" type="button" onClick={() => void loadComments()}>
-                  Retry
-                </Button>
-              </p>
-            ) : comments && comments.length === 0 ? null : (
-              <ul className="comment-list">
-                {(comments ?? []).map((comment) => (
-                  <li key={comment.id}>
-                    <p className="comment-meta">
-                      {comment.author ? `${comment.author} · ` : ""}
-                      {instantLabel(comment.createdAt)}
-                    </p>
-                    <Markdown
-                      source={displayIssueBody(comment.body)}
-                      notes={notes}
-                      onOpenNote={onOpenNote}
-                      repoPath={issue.linkedNotePath ?? undefined}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {github && issue.state === "open" && (
-              <div className="comment-form">
-                <label htmlFor={`reply-${issue.number}`}>Comment or resolve</label>
-                <TextArea
-                  id={`reply-${issue.number}`}
-                  value={draftText}
-                  maxLength={8000}
-                  onChange={(e) => setDraftText(e.target.value)}
-                  placeholder="Finding, source or answer"
-                  rows={3}
-                />
-                <div className="u-row">
-                  <Button variant="text"
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => void addComment()}
-                  >
-                    {busy === "comment" ? "Posting…" : "Post comment"}
-                  </Button>
-                  <Button variant="text"
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => void resolve("answered")}
-                  >
-                    {IconCheck}
-                    {busy === "answered" ? "Closing…" : "Answered"}
-                  </Button>
-                  <Button variant="text"
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => void resolve("note-updated")}
-                  >
-                    {IconBook}
-                    {busy === "note-updated" ? "Closing…" : "Note updated"}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {error && <p className="form-error">{error}</p>}
-        </div>
+        </footer>
       )}
-    </li>
+    </section>
   );
 }
 
@@ -332,9 +352,8 @@ export function Inbox({
   onRefresh,
   onSyncQueued,
   onDiscardQueued,
+  onIssueSelected,
   onOpenNote,
-  onNotice,
-  onIssueChanged,
   goGithub,
   onOpenPending,
 }: {
@@ -350,9 +369,10 @@ export function Inbox({
   onSyncQueued: () => void;
   /** Discard one queued capture (audit P1-15 dead end). */
   onDiscardQueued?: (pendingId: number) => Promise<void>;
+  /** Select an inbox issue to open its detail view. */
+  onIssueSelected: (issue: InboxIssue) => void;
   onOpenNote: (slug: string, heading?: string) => void;
   onNotice: (notice: Notice) => void;
-  onIssueChanged: (issue: InboxIssue) => void;
   goGithub: () => void;
   /** Queued captures also live in the unified Pending tray. */
   onOpenPending?: () => void;
@@ -553,10 +573,7 @@ export function Inbox({
               key={issue.number}
               issue={issue}
               notes={notes}
-              github={github}
-              onOpenNote={onOpenNote}
-              onNotice={onNotice}
-              onIssueChanged={onIssueChanged}
+              onIssueSelected={onIssueSelected}
             />
           ))}
         </ul>
@@ -579,10 +596,7 @@ export function Inbox({
                   key={issue.number}
                   issue={issue}
                   notes={notes}
-                  github={github}
-                  onOpenNote={onOpenNote}
-                  onNotice={onNotice}
-                  onIssueChanged={onIssueChanged}
+                  onIssueSelected={onIssueSelected}
                 />
               ))}
             </ul>

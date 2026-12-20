@@ -4,6 +4,7 @@
  * this pane in list modes, so recovery UI must not live here. */
 import { Suspense } from "react";
 import { NotePage } from "../features/note/note-page";
+import { InboxDetailPage } from "../features/inbox/inbox";
 import { ErrorBoundary } from "../ui/error-boundary";
 import { Button } from "../ui/primitives";
 import { EvidenceHome, GithubPanel, InlineStagedEditor, UpdateEditor } from "./lazy-screens";
@@ -11,7 +12,9 @@ import { weekProgress } from "../features/review/review-state";
 import type { ShellState } from "./shell-state";
 
 export function MainPane({ shell }: { shell: ShellState }) {
-  const { panels, scroll, mode, topEntry, topNote, setNotice, vault, inbox, filesSync, state, evidenceVisited, notes, searchableNotes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, reviewComplete } = shell;
+  const {
+  panels, scroll, mode, topEntry, topNote, setNotice, vault, inbox, filesSync, state, evidenceVisited, notes, searchableNotes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, reviewComplete, inboxDetail, closeInboxDetail } = shell;
+  const { handleIssueChanged } = inbox;
   const {
     isPhone, isFullDesktop, evidenceSlot, noteSidebarSlot, closeNoteSidebar,
     setLeftCollapsed, setDrawerOpen, setDetailsOpen,
@@ -173,6 +176,29 @@ export function MainPane({ shell }: { shell: ShellState }) {
             onCloseSidebar={closeNoteSidebar}
           />
           )}
+          </ErrorBoundary>
+          </div>
+        )}
+        {inboxDetail && (
+          <div ref={detailPaneRef} className="detail-pane">
+          <ErrorBoundary
+            resetKey="inbox-detail"
+            onBack={closeInboxDetail}
+            backLabel="Back to inbox"
+          >
+          <InboxDetailPage
+            key={inboxDetail.number}
+            issue={inboxDetail}
+            notes={notes}
+            github={connected ? connection : null}
+            onClose={closeInboxDetail}
+            onOpenNote={(slug, heading) => {
+              handleOpenNote(slug, heading);
+              closeInboxDetail();
+            }}
+            onNotice={setNotice}
+            onIssueChanged={handleIssueChanged}
+          />
           </ErrorBoundary>
           </div>
         )}

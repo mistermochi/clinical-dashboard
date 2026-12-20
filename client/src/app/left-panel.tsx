@@ -19,7 +19,7 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
   } = vault;
   const {
     inboxIssues, inboxLoading, inboxError, inboxSyncing, inboxSyncError,
-    queuedCaptures, refreshInbox, handleIssueChanged, syncQueuedCaptures, discardQueued,
+    queuedCaptures, refreshInbox, syncQueuedCaptures, discardQueued,
   } = inbox;
   return (
         <aside id="left-sidebar" className="left-sidebar pb-safe" aria-label="Left panel">
@@ -138,11 +138,11 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
               onRefresh={() => void refreshInbox()}
               onSyncQueued={() => void syncQueuedCaptures(true)}
               onDiscardQueued={discardQueued}
+              onIssueSelected={(issue) => shell.openInboxDetail(issue)}
               onOpenNote={(slug, heading) =>
                 heading ? handleOpenNote(slug, heading) : selectNote(slug)
               }
               onNotice={setNotice}
-              onIssueChanged={handleIssueChanged}
               goGithub={() => goMode("github")}
               onOpenPending={() => setPendingTrayOpen(true)}
             />

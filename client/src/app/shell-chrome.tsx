@@ -99,7 +99,7 @@ const settingsItem: NavItem = {
 }
 
 export function ShellHeader({ shell }: { shell: ShellState }) {
-  const { panels, mode, topEntry, topNote, headerTitle, statusLabel, vault, canGoBack, backNote, closeNote, goMode, lastMainMode, pendingCount, statusSheetOpen, setStatusSheetOpen, setPendingTrayOpen, openEditor } = shell;
+  const { panels, mode, topEntry, topNote, headerTitle, statusLabel, vault, canGoBack, backNote, closeNote, goMode, lastMainMode, pendingCount, statusSheetOpen, setStatusSheetOpen, setPendingTrayOpen, openEditor, inboxDetail, closeInboxDetail } = shell;
   const {
     isPhone, isFullDesktop, drawerOpen, setDrawerOpen, detailsOpen,
     setDetailsOpen, leftVisible, rightVisible, toggleLeft, toggleRight,
@@ -144,6 +144,14 @@ export function ShellHeader({ shell }: { shell: ShellState }) {
               type="button"
               aria-label={canGoBack ? "Back" : "Close note"}
               onClick={canGoBack ? backNote : closeNote}
+            >
+              {IconBack}
+            </IconButton>
+          ) : inboxDetail ? (
+            <IconButton
+              type="button"
+              aria-label="Back to inbox"
+              onClick={closeInboxDetail}
             >
               {IconBack}
             </IconButton>
