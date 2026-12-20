@@ -367,7 +367,8 @@ export default function MdxEditor(props: {
                 $setSelection(nodeSelection);
               }
             });
-            const removeUpdate = editor.registerUpdateListener(() => {
+            const removeUpdate = editor.registerUpdateListener(({ editorState }) => {
+              editorState.read(() => {
                 const selection = $getSelection();
                 if (propsRef.current.onCursorChange && $isRangeSelection(selection)) {
                   let plainPrefix = "";
@@ -433,6 +434,7 @@ export default function MdxEditor(props: {
                   cursor: selection.anchor.offset,
                 }));
               });
+            });
             return () => {
               removeTransform();
               removeUpdate();
