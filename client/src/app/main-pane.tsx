@@ -14,7 +14,7 @@ export function MainPane({ shell }: { shell: ShellState }) {
   const { panels, scroll, mode, topEntry, topNote, setNotice, vault, inbox, filesSync, state, evidenceVisited, notes, searchableNotes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, reviewComplete } = shell;
   const {
     isPhone, isFullDesktop, evidenceSlot, noteSidebarSlot, closeNoteSidebar,
-    setLeftCollapsed, setDrawerOpen,
+    setLeftCollapsed, setDrawerOpen, setDetailsOpen,
   } = panels;
   const { mainPaneRef, detailPaneRef, detailScrollRef } = scroll;
   const {
