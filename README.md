@@ -38,9 +38,8 @@ bun x wrangler login            # opens browser, authorises wrangler
 bun x wrangler d1 create clinical-dashboard
 ```
 
-Paste the printed `database_id` into `wrangler.toml`, replacing
-`REPLACE_WITH_D1_DATABASE_ID`. Commit that change — the ID is not a
-secret.
+The `database_id` is already committed to `wrangler.toml`; no change needed unless
+you recreate the database. The ID is not a secret.
 
 ### 2. Create a Cloudflare API token for GitHub Actions
 

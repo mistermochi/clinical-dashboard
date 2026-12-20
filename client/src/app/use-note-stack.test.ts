@@ -1,6 +1,6 @@
 /* One note open at a time: opening replaces, Back walks history.
  * Run: bun test use-note-stack.test.ts */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   backSingleNote,
   openSingleNote,

@@ -2,7 +2,7 @@
  * summary, frontmatter field diff, word pairing, collapsed context.
  * Run: bun test diff-model.test.ts */
 import { buildDiffModel, diffSummaryText } from "./diff-model";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 const NOTE = [
   "---",

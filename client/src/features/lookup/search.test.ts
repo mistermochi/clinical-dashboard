@@ -1,6 +1,6 @@
 /* Search scoring/snippet split + queue body-stats cache.
  * Run: bun test search.test.ts */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { type DisplayNote } from "../../app/types";
 import { bodyStats } from "../review/queue";
 import { searchNote, searchSnippets } from "./search";

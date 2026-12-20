@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 import { ShellAlerts } from "./shell-alerts";
 import type { ShellState } from "./shell-state";

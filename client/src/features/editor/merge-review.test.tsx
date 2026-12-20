@@ -4,7 +4,7 @@
  * audit probe. Run: bun test merge-review.test.tsx */
 import { type MergeContext } from "./merge";
 import { MergeReview } from "./merge-review";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
 function context(overrides: Partial<MergeContext>): MergeContext {

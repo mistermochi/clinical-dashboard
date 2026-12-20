@@ -11,7 +11,7 @@ import {
   getRateLimit,
   planIndexBatches,
 } from "./github";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "vitest";
 
 const CONN: GithubConnection = {
   token: "github_pat_test",

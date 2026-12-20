@@ -3,7 +3,7 @@
  * Server-rendered with a matchMedia stub; live layout is verified
  * in the audit probe. Run: bun test diff-review.test.tsx */
 import { DiffReview } from "./diff-review";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
 const BEFORE =

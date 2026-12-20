@@ -1,6 +1,6 @@
 /* Week progress + session advance (audit P0-6): exhausted week ends
  * the session, never falls through to pilot batches. */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   advanceDecision,
   weekProgress,

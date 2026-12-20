@@ -1,7 +1,7 @@
 /* Inline edit + draft restore banner: editing replaces the note
  * pane (no dialog), Cancel/Done in the header, and a found draft is
  * offered with Restore/Discard + timestamp, never auto-applied. */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 import { EditorBanner } from "./markdown-editor";
 import type { EditorSession } from "./use-editor-session";

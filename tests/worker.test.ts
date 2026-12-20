@@ -4,8 +4,8 @@
  * empty-state (no hardcoded seed notes), outcomes, queueing, flags,
  * search misses, and request validation.
  */
-import { Database } from "bun:sqlite";
-import { describe, expect, test } from "bun:test";
+import Database from "better-sqlite3";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { runAction } from "../src/actions";
 import worker from "../src/index";
@@ -15,20 +15,20 @@ function makeDb(): D1Database {
   const sqlite = new Database(":memory:");
   sqlite.exec(readFileSync("migrations/0001_init.sql", "utf8"));
   const prepare = (sql: string) => {
-    let params: unknown[] = [];
-    const stmt = {
+    const stmt = sqlite.prepare(sql);
+    return {
       bind(...p: unknown[]) {
-        params = p;
+        stmt.bind(...p);
         return stmt;
       },
       async first<T>() {
-        return (sqlite.query(sql).get(...(params as never[])) ?? null) as T | null;
+        return (stmt.get() ?? null) as T | null;
       },
       async all<T>() {
-        return { results: sqlite.query(sql).all(...(params as never[])) as T[] };
+        return { results: stmt.all() as T[] };
       },
       async run() {
-        const res = sqlite.query(sql).run(...(params as never[]));
+        const res = stmt.run();
         return {
           meta: {
             last_row_id: Number(res.lastInsertRowid),
@@ -37,7 +37,6 @@ function makeDb(): D1Database {
         };
       },
     };
-    return stmt;
   };
   return { prepare } as unknown as D1Database;
 }

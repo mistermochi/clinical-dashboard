@@ -1,7 +1,7 @@
 /* Files Phase 3: link rewriting engine — alias/heading/block/embed/
  * asset/path-form/relative/ambiguous/code-masked/frontmatter/
  * compose ops. Run: bun test links.test.ts */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   computeLinkPlan,
   mergeLinkEntries,

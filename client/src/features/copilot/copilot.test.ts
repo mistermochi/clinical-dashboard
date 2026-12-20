@@ -12,7 +12,7 @@ import {
   placeInsert,
   streamChat,
 } from "./openrouter";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 const context: CopilotContext = {
   noteTitle: "Asthma",

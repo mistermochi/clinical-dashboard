@@ -86,10 +86,10 @@ Client root is `client/` (`index.html`, `preview.html`, `public/` PWA manifest/i
   `api.ts` (typed actions client), `storage.ts` (localStorage helper + key constants), `theme.css` (base
   tokens/shell styles; per-feature CSS lives in the feature folders), `ui/` (app shell, primitives, icons,
   error boundary, settings fields).
-- Worker: `src/index.ts` (routing, document ingest/sections, scheduled handler), `src/actions.ts` (18
+- Worker: `src/index.ts` (routing, document ingest/sections, scheduled handler), `src/actions.ts` (19
   actions: `getState`, `recordOutcome`, `logUncertainty`, `queueInboxCapture`, `queueUpdatePr`,
   `queueFilesPr`, `remapPendingPath`, `decideFlag`, `logSearchMiss`, `clearBatchOutcomes`, `markSynced`,
-  `listEvidenceInbox`, `decideEvidenceInbox`, `listDocuments`, `getDocument`, `listRecommendations`,
+  `discardPending`, `listEvidenceInbox`, `decideEvidenceInbox`, `listDocuments`, `getDocument`, `listRecommendations`,
   `saveRecommendations`, `runSurveillanceNow`), `src/surveillance.ts` (weekly watch), `src/access.ts`
   (optional Cloudflare Access JWT verification for `/api/*`).
 

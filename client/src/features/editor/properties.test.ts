@@ -2,7 +2,7 @@
  * comments/order/unknown fields, untouched frontmatter is identical,
  * invalid YAML is named, malformed falls back raw-only, schema-less
  * pilot addition is explicit. */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   applyOverridesToInner,
   composeNote,
@@ -184,9 +184,7 @@ describe("malformed and schema-less", () => {
     expect(getField(pilot, "status")?.scalar).toBe("to-review");
     const overrides = propertyOverridesBetween(null, pilot);
     expect(Object.keys(overrides ?? {})).toContain("status");
-    expect(composeNote(pilot, "Body only.\n")).toStartWith(
-      "---\nid: new-note\n",
-    );
+    expect(composeNote(pilot, "Body only.\n").startsWith("---\nid: new-note\n")).toBe(true);
   });
 
   test("list add/remove round-trips through overrides", () => {

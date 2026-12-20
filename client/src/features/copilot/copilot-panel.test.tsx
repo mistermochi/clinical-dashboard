@@ -7,7 +7,7 @@
  * Run: bun test copilot-panel.test.tsx */
 import { CopilotPanel } from "./copilot-panel";
 import type { CopilotApi } from "./use-copilot";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
 function fakeCopilot(overrides: Record<string, unknown> = {}): CopilotApi {

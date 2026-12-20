@@ -1,6 +1,6 @@
 /* Files Phase 1: tree build/sort/filter/reveal/pins.
  * Run: bun test tree.test.ts */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   ancestorPaths,
   buildTree,

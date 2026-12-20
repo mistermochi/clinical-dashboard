@@ -4,7 +4,7 @@
  * Run: bun test shell-chrome.test.tsx */
 import { ShellHeader, ShellStatusBar } from "./shell-chrome";
 import type { ShellState } from "./shell-state";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
 function shellWith(over: Record<string, unknown>): ShellState {

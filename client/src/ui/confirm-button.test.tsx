@@ -7,7 +7,7 @@
  * armed state leaking into first paint.
  * Run: bun test confirm-button.test.tsx */
 import { ConfirmButton } from "./primitives";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
 describe("ConfirmButton", () => {

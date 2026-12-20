@@ -30,7 +30,7 @@ import {
   type PrRecordStorage,
 } from "./features/editor/pr-record";
 import { queuedUpdate } from "./features/review/queued-update";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "vitest";
 
 const CONN: GithubConnection = {
   token: "github_pat_test",

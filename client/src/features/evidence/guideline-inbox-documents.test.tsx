@@ -12,7 +12,7 @@ import {
   isExtracted,
 } from "./documents-panel";
 import { EvidenceInbox, formatPublishedDate } from "./evidence-inbox";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
 describe("guideline inbox + Documents presentation", () => {

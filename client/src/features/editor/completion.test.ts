@@ -17,7 +17,7 @@ import {
   scaledDimensions,
   type CanvasLike,
 } from "./image-pipeline";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 describe("completion", () => {
   const sources = {

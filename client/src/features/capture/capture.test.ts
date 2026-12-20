@@ -20,7 +20,7 @@ import {
   type SuggestableNote,
 } from "./capture";
 import { appendReferencesToNote } from "../../github";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 describe("parseCaptureInput", () => {
   test("bare DOI, doi: prefix, and doi.org URL", () => {

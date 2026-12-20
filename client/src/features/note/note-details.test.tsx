@@ -2,7 +2,7 @@
  * and the stacked sections (Properties / Evidence / Outline /
  * Links / Basket).
  * Run: bun test note-details.test.tsx */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 import type { DisplayNote } from "../../app/types";
 import {

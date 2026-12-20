@@ -567,7 +567,7 @@ const handlers: { [N in ActionName]: Handler<N> } = {
   async decideEvidenceInbox(db, args) {
     await db.prepare("UPDATE evidence_inbox SET status=? WHERE id=?").bind(args.decision, args.id).run();
     await db.prepare("INSERT INTO audit_log(at,actor,action,entity,detail) VALUES(?,?,?,?,?)")
-      .bind(Date.now(), "kwan", `inbox.${args.decision}`, String(args.id), "{}").run();
+      .bind(Date.now(), "", `inbox.${args.decision}`, String(args.id), "{}").run();
     return { ok: true };
   },
   async runSurveillanceNow(db) { return runSurveillance(db); },
@@ -628,7 +628,7 @@ const handlers: { [N in ActionName]: Handler<N> } = {
     const status = args.rows.length ? "extracted" : "extracted-empty";
     await db.prepare("UPDATE documents SET status=? WHERE id=?").bind(status, args.documentId).run();
     await db.prepare("INSERT INTO audit_log(at,actor,action,entity,detail) VALUES(?,?,?,?,?)")
-      .bind(Date.now(), "kwan", "document.extracted", String(args.documentId),
+      .bind(Date.now(), "", "document.extracted", String(args.documentId),
         JSON.stringify({ rows: args.rows.length })).run();
     return { saved: args.rows.length,
       graded: args.rows.filter((r) => r.kind === "graded").length,

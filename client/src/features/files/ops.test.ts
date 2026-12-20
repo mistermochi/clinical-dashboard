@@ -1,6 +1,6 @@
 /* Files Phase 2: staged overlay, net tree entries, validation,
  * link warnings, offline payload. Run: bun test ops.test.ts */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   type StagedOp,
   applyStagedOps,

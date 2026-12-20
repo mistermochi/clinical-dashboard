@@ -2,7 +2,7 @@
  * select, keyboard navigation, Review grouping/net effect, and
  * committed-overlay clearing for composed bulk batches.
  * Run: bun test bulk.test.ts */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   composeBulkMove,
   composeBulkPin,

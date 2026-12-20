@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { reconcileMarkdown } from "./reconcile";
 
 const orig = "# GERD\n\nSee [[GERD]] and dose <5 mg.\n\n- parent\n\t- tab item\n\t- second\n\n| A | B |\n|---|---|\n| 1 | 2 |\n";

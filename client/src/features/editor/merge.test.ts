@@ -11,7 +11,7 @@ import {
   resolveMerge,
   verifyCleanMerge,
 } from "./merge";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 const labels = { mineLabel: "Your version", theirsLabel: "Newer version" };
 

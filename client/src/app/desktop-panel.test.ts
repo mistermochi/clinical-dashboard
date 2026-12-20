@@ -1,6 +1,6 @@
 /* Desktop left-panel width + arrow-key selection rules.
  * Run: bun test desktop-panel.test.ts */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   LEFT_PANEL_DEFAULT,
   LEFT_PANEL_MAX,

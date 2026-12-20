@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { classifyParseFailure, isHeading, sectionPages } from "./sectioning";
 
 const filler = "Evidence text. ".repeat(30);

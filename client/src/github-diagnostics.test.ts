@@ -10,7 +10,7 @@ import {
   tokenStorageWarning,
   verifyToken,
 } from "./github";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "vitest";
 
 const TOKEN = `github_pat_${"A".repeat(82)}`;
 const ENV = { inIframe: true, origin: "https://muse.example" };

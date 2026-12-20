@@ -1,7 +1,7 @@
 /* New/staged note open paths must never render a blank screen:
  * empty body says so (not perpetual Loading), and a render crash
  * shows a fallback with a way back. */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 import { OriginalBody } from "./original-body";
 import { Markdown } from "../../markdown";

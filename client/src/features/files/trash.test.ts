@@ -2,7 +2,7 @@
  * net tree entries, grouping, collision handling, strip-links
  * rewriting, compose rules, merged detection.
  * Run: bun test trash.test.ts */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { computeLinkPlan, mergeLinkEntries } from "./links";
 import {
   type StagedOp,

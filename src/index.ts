@@ -78,7 +78,7 @@ async function ingestDocument(request: Request, env: Env): Promise<Response> {
   if (meta.inboxId)
     await env.DB.prepare("UPDATE evidence_inbox SET status='ingested' WHERE id=?").bind(meta.inboxId).run();
   await env.DB.prepare("INSERT INTO audit_log(at,actor,action,entity,detail) VALUES(?,?,?,?,?)")
-    .bind(Date.now(), "kwan", "document.ingested", String(docId),
+    .bind(Date.now(), "", "document.ingested", String(docId),
       JSON.stringify({ pages: meta.pageCount ?? 0, sections: sections.length })).run();
   return json({ result: { id: docId, duplicate: false, sections: sections.length } });
 }

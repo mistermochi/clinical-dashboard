@@ -3,7 +3,7 @@
  * resolve and Cite interactions are verified in the preview
  * harness (ux6-* screenshots + checks) — they need clicks.
  * Run: bun test ux6.test.tsx */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { Inbox } from "../features/inbox/inbox";

@@ -1,14 +1,15 @@
-/* Local measurement: bun scripts/measure-extraction.ts <guideline.pdf>
+/* Local measurement: npx tsx scripts/measure-extraction.ts <guideline.pdf>
  * Parses with pdf.js the same way the browser does, sections, then
  * runs deterministic extraction and prints counts vs expected. */
 import { extractRecommendations } from "../client/src/features/evidence/extraction";
 import { pageTextFromItems, sectionPages, type PageText } from "../client/src/features/evidence/sectioning";
+import * as fs from "node:fs";
 
 const path = process.argv[2];
-if (!path) throw new Error("usage: bun scripts/measure-extraction.ts <pdf>");
+if (!path) throw new Error("usage: npx tsx scripts/measure-extraction.ts <pdf>");
 // pdfjs legacy build runs under Bun/Node without a worker.
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-const data = new Uint8Array(await Bun.file(path).arrayBuffer());
+const data = new Uint8Array(await fs.promises.readFile(path));
 const doc = await pdfjs.getDocument({ data }).promise;
 const pages: PageText[] = [];
 for (let n = 1; n <= doc.numPages; n++) {

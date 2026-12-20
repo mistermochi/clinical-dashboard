@@ -3,7 +3,7 @@
  * Run: bun test pending-tray.test.tsx */
 import { buildPendingModel } from "./pending";
 import { PendingTray } from "./pending-tray";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
 function render(model: ReturnType<typeof buildPendingModel>): string {

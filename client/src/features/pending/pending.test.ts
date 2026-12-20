@@ -7,7 +7,7 @@ import {
   buildPendingModel,
   isChangedDraft,
 } from "./pending";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 function row(partial: Partial<PendingRowInput> & { id: number }): PendingRowInput {
   return {

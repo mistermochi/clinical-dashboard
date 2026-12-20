@@ -36,4 +36,8 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 600,
   },
+  esbuild: {
+    jsx: "automatic",
+    jsxImportSource: "react",
+  },
 });

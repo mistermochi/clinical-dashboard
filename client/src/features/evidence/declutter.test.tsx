@@ -6,7 +6,7 @@ import { type EvidenceItem as EvidenceItemData } from "../../evidence";
 import { BasketBar, saveBasket } from "./basket";
 import { EvidenceItem, cardBadges } from "./evidence-item";
 import { refineSummary } from "./evidence-view";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
 const ITEM: EvidenceItemData = {

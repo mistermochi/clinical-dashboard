@@ -8,7 +8,7 @@ import {
   UpdateConflictError,
   createFilesPullRequest,
 } from "../../github";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "vitest";
 import { computeLinkPlan, mergeLinkEntries } from "./links";
 import { buildTreeEntries, type StagedOp } from "./ops";
 import { type RepoFile } from "./tree";

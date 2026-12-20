@@ -3,7 +3,7 @@
  * switch (Evidence is a sidebar section below Properties).
  * Run: bun test note-sidebar.test.tsx */
 import { NoteSidebarOps } from "./note-sidebar";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
 const noop = () => {};
