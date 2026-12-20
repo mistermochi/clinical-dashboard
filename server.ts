@@ -1,15 +1,15 @@
 import express, { type Request, type Response } from "express";
 import multer from "multer";
+import crypto from "node:crypto";
 import path from "node:path";
 import fs from "node:fs";
 import { accessAllowed } from "./src/access";
 import {
-  getLocalDocumentSections,
-  ingestLocalDocument,
   isActionName,
-  runLocalAction,
-  type ParsedSection,
-} from "./src/local-store";
+  runAction,
+} from "./src/actions";
+import { D1Shim } from "./src/db-shim";
+import { readFileSync } from "node:fs";
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
@@ -20,6 +20,25 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_PDF_BYTES },
 });
+
+/* Single DB for local dev: in-memory better-sqlite3 shim running the
+ * same migration SQL and action handlers as the Worker. Real D1 is used
+ * in production (src/index.ts). */
+const db = new D1Shim();
+for (const migration of [
+  "0001_init.sql",
+  "0002_evidence.sql",
+  "0003_documents.sql",
+  "0004_recommendations.sql",
+]) {
+  db.exec(readFileSync(path.resolve(`migrations/${migration}`), "utf8"));
+}
+
+/* R2 is not available in local dev: PDF bytes and section text live in
+ * memory. Keyed by document id. */
+const pdfStore = new Map<number, Buffer>();
+const sectionStore = new Map<number, string[]>();
+let docIdCounter = 0;
 
 const accessEnv = {
   ACCESS_TEAM_DOMAIN: process.env.ACCESS_TEAM_DOMAIN,
@@ -72,7 +91,7 @@ async function startServer() {
     next();
   });
 
-  app.post("/api/documents", upload.single("pdf"), (req, res) => {
+  app.post("/api/documents", upload.single("pdf"), async (req, res) => {
     try {
       const pdf = req.file;
       const metaRaw = req.body?.meta;
@@ -92,7 +111,7 @@ async function startServer() {
         sourceUrl?: string;
         inboxId?: number;
         pageCount?: number;
-        sections?: ParsedSection[];
+        sections?: { heading: string; pageStart: number; pageEnd: number; text: string }[];
       };
       try {
         meta = JSON.parse(metaRaw);
@@ -109,18 +128,61 @@ async function startServer() {
         );
         return;
       }
-      const result = ingestLocalDocument({
-        pdfBytes: pdf.buffer,
-        title: meta.title,
-        issuer: meta.issuer,
-        year: meta.year,
-        doi: meta.doi,
-        sourceUrl: meta.sourceUrl,
-        inboxId: meta.inboxId,
-        pageCount: meta.pageCount,
-        sections,
-      });
-      sendJson(res, { result });
+      const pdfBytes = pdf.buffer;
+      const digest = crypto.createHash("sha256").update(pdfBytes).digest("hex");
+      const existing = await db
+        .prepare("SELECT id FROM documents WHERE sha256=?")
+        .bind(digest)
+        .first<{ id: number }>();
+      if (existing) {
+        await db.prepare(
+          "DELETE FROM doc_sections WHERE document_id=?",
+        ).bind(existing.id).run();
+        const docId = existing.id;
+        await db.prepare(
+          `INSERT INTO doc_sections(document_id,ord,heading,page_start,page_end,text_r2_key,char_count)
+           VALUES(?,?,?,?,?,?,?)`,
+        ).bind(
+          docId, 0, "local", 0, 0, `local/${docId}/all.json`, sections.reduce((s, t) => s + t.text.length, 0),
+        ).run();
+        sectionStore.set(docId, sections.map((s) => s.text));
+        pdfStore.set(docId, pdfBytes);
+        if (meta.inboxId) {
+          await db.prepare(
+            "UPDATE evidence_inbox SET status='ingested' WHERE id=?",
+          ).bind(meta.inboxId).run();
+        }
+        sendJson(res, { result: { id: docId, duplicate: true, sections: sections.length } });
+        return;
+      }
+      docIdCounter++;
+      const docId = docIdCounter;
+      const r2Key = `local/${digest}.pdf`;
+      await db.prepare(
+        `INSERT INTO documents(inbox_id,title,issuer,year,doi,source_url,r2_key,sha256,page_count,status,created_at)
+         VALUES(?,?,?,?,?,?,?,?,?,'parsed',?)`,
+      ).bind(
+        meta.inboxId ?? null, meta.title.slice(0, 500), meta.issuer ?? null,
+        meta.year ?? null, meta.doi ?? null, meta.sourceUrl ?? null, r2Key, digest,
+        meta.pageCount ?? 0, Date.now(),
+      ).run();
+      for (let i = 0; i < sections.length; i++) {
+        const s = sections[i]!;
+        await db.prepare(
+          `INSERT INTO doc_sections(document_id,ord,heading,page_start,page_end,text_r2_key,char_count)
+           VALUES(?,?,?,?,?,?,?)`,
+        ).bind(docId, i, s.heading.slice(0, 300), s.pageStart, s.pageEnd, `local/${docId}/all.json`, s.text.length);
+      }
+      sectionStore.set(docId, sections.map((s) => s.text));
+      pdfStore.set(docId, pdfBytes);
+      if (meta.inboxId) {
+        await db.prepare("UPDATE evidence_inbox SET status='ingested' WHERE id=?").bind(meta.inboxId).run();
+      }
+      await db.prepare(
+        "INSERT INTO audit_log(at,actor,action,entity,detail) VALUES(?,?,?,?,?)",
+      ).bind(Date.now(), "local", "document.ingested", String(docId),
+        JSON.stringify({ pages: meta.pageCount ?? 0, sections: sections.length })).run();
+      sendJson(res, { result: { id: docId, duplicate: false, sections: sections.length } });
     } catch (err) {
       sendJson(
         res,
@@ -132,13 +194,26 @@ async function startServer() {
     }
   });
 
-  app.get("/api/documents/:id/sections", (req, res) => {
+  app.get("/api/documents/:id/sections", async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       sendJson(res, { error: "Invalid document id." }, 400);
       return;
     }
-    const sections = getLocalDocumentSections(id);
+    const rows = await db
+      .prepare(
+        "SELECT ord,heading,page_start,page_end,char_count FROM doc_sections WHERE document_id=? ORDER BY ord",
+      )
+      .bind(id)
+      .all<{ ord: number; heading: string; page_start: number; page_end: number; char_count: number }>();
+    const texts = sectionStore.get(id) ?? [];
+    const sections = rows.results.map((r, i) => ({
+      ord: r.ord,
+      heading: r.heading,
+      pageStart: r.page_start,
+      pageEnd: r.page_end,
+      text: texts[i] ?? "",
+    }));
     sendJson(res, { result: { sections } });
   });
 
@@ -152,7 +227,7 @@ async function startServer() {
     }
     try {
       const args = (req.body as { args?: unknown } | undefined)?.args ?? {};
-      const result = await runLocalAction(name, args);
+      const result = await runAction(db, name, args);
       sendJson(res, { result });
     } catch (err) {
       const message =

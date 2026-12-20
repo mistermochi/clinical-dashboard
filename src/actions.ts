@@ -13,6 +13,7 @@ import {
   type ActionResponse,
 } from "../shared/actions";
 import { runSurveillance } from "./surveillance";
+import type { DbLike } from "./db-shim";
 
 interface NoteRow {
   id: number;
@@ -69,7 +70,7 @@ function parseJson<T>(raw: string, fallback: T): T {
 const iso = (ms: number | null): string | null =>
   ms == null ? null : new Date(ms).toISOString();
 
-async function loadState(db: D1Database): Promise<ActionResponse<"getState">> {
+async function loadState(db: DbLike): Promise<ActionResponse<"getState">> {
   const [notes, flags, uncertainties, pending, sync] = await Promise.all([
     db
       .prepare("SELECT * FROM notes ORDER BY batch_due ASC, id ASC")
@@ -149,7 +150,7 @@ function addMonths(dateStr: string, months: number): string {
 }
 const today = (): string => new Date().toISOString().slice(0, 10);
 
-async function getNote(db: D1Database, noteId: number): Promise<NoteRow> {
+async function getNote(db: DbLike, noteId: number): Promise<NoteRow> {
   const note = await db
     .prepare("SELECT * FROM notes WHERE id = ?")
     .bind(noteId)
@@ -159,7 +160,7 @@ async function getNote(db: D1Database, noteId: number): Promise<NoteRow> {
 }
 
 async function insertOutbox(
-  db: D1Database,
+  db: DbLike,
   row: {
     kind: string;
     noteId: number | null;
@@ -186,7 +187,7 @@ async function insertOutbox(
 }
 
 type Handler<N extends ActionName> = (
-  db: D1Database,
+  db: DbLike,
   args: ActionRequest<N>,
 ) => Promise<ActionResponse<N>>;
 
@@ -642,7 +643,7 @@ export function isActionName(name: string): name is ActionName {
 
 /** Validate args against the shared schema, run the handler, validate out. */
 export async function runAction(
-  db: D1Database,
+  db: DbLike,
   name: ActionName,
   rawArgs: unknown,
 ): Promise<unknown> {

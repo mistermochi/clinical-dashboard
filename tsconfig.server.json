@@ -4,5 +4,5 @@
     "lib": ["ES2022", "DOM"],
     "types": ["node"]
   },
-  "include": ["server.ts", "src/local-store.ts", "src/access.ts", "shared/**/*"]
+  "include": ["server.ts", "src/db-shim.ts", "src/access.ts", "shared/**/*"]
 }

@@ -1,5 +1,7 @@
 /** Weekly guideline surveillance (Phase 1). No PAT, no patient data:
  * public PubMed E-utilities + issuer page hash checks only. */
+import type { DbLike } from "./db-shim";
+
 export interface WatchSource { id:number; kind:string; label:string; url_or_query:string; hierarchy_tier:string; last_seen_hash:string|null }
 export interface InboxHit { title:string; url:string; doi:string|null; publishedAt:string|null }
 type FetchFn = typeof fetch;
@@ -22,7 +24,7 @@ export function parseEsummary(json:unknown):InboxHit[]{
 }
 async function sha(text:string):Promise<string>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 
-export async function runSurveillance(db:D1Database, fetchFn:FetchFn=fetch, now=Date.now()):Promise<{checked:number;added:number;errors:string[]}>{
+export async function runSurveillance(db:DbLike, fetchFn:FetchFn=fetch, now=Date.now()):Promise<{checked:number;added:number;errors:string[]}>{
   const job=await db.prepare("INSERT INTO jobs(kind,state,attempts,created_at,updated_at) VALUES('surveillance','running',1,?,?)").bind(now,now).run();
   const jobId=Number(job.meta.last_row_id); let added=0; const errors:string[]=[];
   const {results:sources}=await db.prepare("SELECT * FROM watch_sources").all<WatchSource>();
