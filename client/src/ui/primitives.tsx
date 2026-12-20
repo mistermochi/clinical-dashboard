@@ -14,6 +14,8 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ShadcnButton } from "@/components/ui/button";
+import { ShadcnBadge } from "@/components/ui/badge";
 import {
   SelectContent,
   SelectGroup,
@@ -73,10 +75,11 @@ export function Button({
       : hasClass(className, "text-btn") || hasClass(className, "act-skip")
         ? "text"
         : "quiet");
+  const shadcnVariant = resolved === "primary" ? "default" : "ghost";
   return (
-    <button
+    <ShadcnButton
       type={type}
-      data-slot="button"
+      variant={shadcnVariant}
       className={cn(
         cx(
           "ui-btn",
@@ -200,12 +203,15 @@ export function Chip({
 export function IconButton({
   className,
   type = "button",
+  "aria-label": ariaLabel,
   ...props
 }: ComponentPropsWithRef<"button"> & { "aria-label": string }) {
   return (
-    <button
+    <ShadcnButton
       type={type}
-      data-slot="icon-button"
+      variant="ghost"
+      size="icon"
+      aria-label={ariaLabel}
       className={cn(cx("ui-icon-btn", extraClasses(className, ["icon-btn"])))}
       {...props}
     />
@@ -219,7 +225,7 @@ export function Badge({
   const count = hasClass(className, "tab-badge") || hasClass(className, "icon-badge");
   const tag = hasClass(className, "kind-tag");
   return (
-    <span
+    <ShadcnBadge
       data-slot="badge"
       className={cn(
         cx(

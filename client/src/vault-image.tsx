@@ -30,7 +30,11 @@ import {
   type VaultAsset,
 } from "./image-resolve";
 import { getCachedImage, saveCachedImage } from "./vault-cache";
-import { useModalTrap } from "./ui/primitives";
+import {
+  Dialog,
+  DialogContent,
+  DialogOverlay,
+} from "@/components/ui/dialog";
 
 export interface VaultImageContextValue {
   /** Every image file in the repo, or null until the tree loads. */
@@ -167,70 +171,69 @@ function Lightbox({
   alt,
   caption,
   detail,
-  onClose,
+  open,
+  onOpenChange,
 }: {
   src: string;
   alt: string;
   caption: string;
   detail?: string;
-  onClose: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const [zoomed, setZoomed] = useState(false);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  /* Same modal primitive as sheets: trap, restore, scroll-lock, inert. */
-  useModalTrap({ containerRef: dialogRef, onClose });
   return (
-    <div
-      ref={dialogRef}
-      tabIndex={-1}
-      className="md-lightbox"
-      role="dialog"
-      aria-modal="true"
-      aria-label={alt || caption || "Image"}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <button
-        type="button"
-        className="md-lightbox-close mt-safe"
-        aria-label="Close image"
-        onClick={onClose}
-      >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
-      </button>
-      <div
-        className="md-lightbox-scroll"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) onClose();
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="md-lightbox"
+        onPointerDownOutside={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest("button, img")) return;
+          onOpenChange(false);
         }}
       >
-        <img
-          className={`md-lightbox-img${zoomed ? " is-zoomed" : ""}`}
-          src={src}
-          alt={alt}
-          onClick={() => setZoomed((prev) => !prev)}
-        />
-      </div>
-      {(caption || detail) && (
-        <p className="md-lightbox-caption pb-safe">
-          {caption}
-          {caption && detail ? " · " : ""}
-          {detail && <span className="mono">{detail}</span>}
-        </p>
-      )}
-    </div>
+        <button
+          type="button"
+          className="md-lightbox-close mt-safe"
+          aria-label="Close image"
+          onClick={() => onOpenChange(false)}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <DialogOverlay />
+        <div
+          className="md-lightbox-scroll"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) onOpenChange(false);
+          }}
+        >
+          <img
+            className={`md-lightbox-img${zoomed ? " is-zoomed" : ""}`}
+            src={src}
+            alt={alt}
+            onClick={() => setZoomed((prev) => !prev)}
+          />
+        </div>
+        {(caption || detail) && (
+          <p className="md-lightbox-caption pb-safe">
+            {caption}
+            {caption && detail ? " · " : ""}
+            {detail && <span className="mono">{detail}</span>}
+          </p>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -274,7 +277,8 @@ function Figure({
           alt={alt}
           caption={caption}
           detail={detail}
-          onClose={() => setOpen(false)}
+          open={open}
+          onOpenChange={() => setOpen(false)}
         />
       )}
     </span>
