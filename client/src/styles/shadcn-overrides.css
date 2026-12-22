@@ -156,84 +156,7 @@
   }
 }
 
-/* shadcn normalization: neutral zinc surfaces, consistent 8px controls,
-   restrained shadows and hairline borders across all screens. */
-.ui-btn,
-.ui-chip,
-.ui-field,
-select.ui-field,
-.ui-segmented,
-.ui-notice,
-.ui-list-row,
-.search-row,
-.sh-select-trigger,
-.sh-select-item,
-.sh-dropdown-surface,
-.sh-dropdown-item {
-  border-radius: var(--radius);
-}
-
-.ui-btn {
-  min-height: 36px;
-  border-radius: 6px;
-  font-weight: 500;
-  box-shadow: none;
-}
-.ui-btn--primary {
-  font-weight: 500;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-.ui-btn--text {
-  box-shadow: none;
-}
-.ui-chip {
-  font-weight: 500;
-  border-radius: 6px;
-}
-.ui-icon-btn,
-.ribbon-btn,
-.app-header .ui-icon-btn,
-.side-head .ui-icon-btn {
-  border-radius: 6px;
-}
-.ui-field {
-  background: var(--background, var(--surface));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-.ui-field:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.ui-segmented {
-  background: var(--panel-bg);
-  border: 1px solid var(--border);
-  padding: 3px;
-  gap: 2px;
-}
-.ui-segmented button {
-  border-radius: 5px;
-  border: none !important;
-  font-weight: 500;
-}
-.ui-segmented button[aria-pressed="true"] {
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  border: 1px solid var(--border) !important;
-  font-weight: 500;
-}
-.ui-list-row {
-  border-radius: 6px;
-}
-.ui-list-row.is-active {
-  background: var(--panel-active);
-  box-shadow: none;
-  border: 1px solid var(--border);
-}
-.search-row {
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
+/* Shell & overlay surface normalization (control rules live canonically in shell.css). */
 .app-ribbon {
   background: var(--panel-bg);
 }
@@ -255,6 +178,11 @@ select.ui-field,
 .details-section {
   border-bottom-color: var(--border);
 }
+.search-row {
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
 .ui-sheet,
 .sh-drawer-panel,
 .sh-dialog-panel,
@@ -265,22 +193,7 @@ select.ui-field,
 }
 .ui-sheet,
 .sh-dialog-panel {
-  border-radius: 10px;
-}
-.ui-notice {
-  border-radius: 8px;
-  background: var(--panel-bg);
-  box-shadow: none;
-}
-.ui-badge {
-  border-radius: 9999px;
-  border: 1px solid var(--border);
-  background: var(--panel-bg);
-  font-weight: 500;
-}
-.sh-select-item,
-.sh-dropdown-item {
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
 }
 .sh-select-trigger {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);

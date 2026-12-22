@@ -24,13 +24,6 @@ function cx(...parts: (string | undefined | false)[]): string {
   return parts.filter(Boolean).join(" ");
 }
 
-function extraClasses(className: string | undefined, legacy: string[]): string {
-  return (className ?? "")
-    .split(/\s+/)
-    .filter((c) => c && !legacy.includes(c))
-    .join(" ");
-}
-
 function hasClass(className: string | undefined, name: string): boolean {
   return (className ?? "").split(/\s+/).includes(name);
 }
@@ -38,9 +31,10 @@ function hasClass(className: string | undefined, name: string): boolean {
 export type ButtonVariant = "primary" | "quiet" | "text";
 
 export function Button({
-  variant,
+  variant = "quiet",
   quiet,
   skip,
+  danger,
   className,
   type = "button",
   ...props
@@ -48,15 +42,9 @@ export function Button({
   variant?: ButtonVariant;
   quiet?: boolean;
   skip?: boolean;
+  danger?: boolean;
 }) {
-  const resolved: ButtonVariant =
-    variant ??
-    (hasClass(className, "act-done")
-      ? "primary"
-      : hasClass(className, "text-btn") || hasClass(className, "act-skip")
-        ? "text"
-        : "quiet");
-  const shadcnVariant = resolved === "primary" ? "default" : "ghost";
+  const shadcnVariant = variant === "primary" ? "default" : "ghost";
   return (
     <ShadcnButton
       type={type}
@@ -64,10 +52,11 @@ export function Button({
       className={cn(
         cx(
           "ui-btn",
-          `ui-btn--${resolved}`,
-          (quiet ?? hasClass(className, "quiet")) && "ui-btn--text-quiet",
-          (skip ?? hasClass(className, "act-skip")) && "ui-btn--skip",
-          extraClasses(className, ["act", "act-done", "act-skip", "text-btn", "quiet"]),
+          `ui-btn--${variant}`,
+          danger && "ui-btn--danger",
+          quiet && "ui-btn--text-quiet",
+          skip && "ui-btn--skip",
+          className,
         ),
       )}
       {...props}
@@ -135,11 +124,8 @@ export function ConfirmButton({
       variant={variant}
       quiet={quiet}
       skip={skip}
-      className={cx(
-        danger && "ui-btn--danger",
-        armed && "ui-btn--confirming",
-        className,
-      )}
+      danger={danger}
+      className={cx(armed && "ui-btn--confirming", className)}
       disabled={disabled}
       data-confirming={armed || undefined}
       {...props}
@@ -169,13 +155,7 @@ export function Chip({
     <button
       type={type}
       data-slot="chip"
-      className={cn(
-        cx(
-          "ui-chip",
-          (small ?? hasClass(className, "chip-small")) && "ui-chip--small",
-          extraClasses(className, ["chip", "chip-small"]),
-        ),
-      )}
+      className={cn(cx("ui-chip", small && "ui-chip--small", className))}
       {...props}
     />
   );
@@ -193,7 +173,7 @@ export function IconButton({
       variant="ghost"
       size="icon"
       aria-label={ariaLabel}
-      className={cn(cx("ui-icon-btn", extraClasses(className, ["icon-btn"])))}
+      className={cn(cx("ui-icon-btn", className))}
       {...props}
     />
   );
@@ -203,19 +183,11 @@ export function Badge({
   className,
   ...props
 }: HTMLAttributes<HTMLSpanElement>) {
-  const count = hasClass(className, "tab-badge") || hasClass(className, "icon-badge");
   const tag = hasClass(className, "kind-tag");
   return (
     <ShadcnBadge
       data-slot="badge"
-      className={cn(
-        cx(
-          "ui-badge",
-          count && "ui-badge--count",
-          tag && "ui-badge--tag",
-          extraClasses(className, ["ev-badge", "kind-tag"]),
-        ),
-      )}
+      className={cn(cx("ui-badge", tag && "ui-badge--tag", className))}
       {...props}
     />
   );
@@ -243,14 +215,7 @@ export function Notice({
   return (
     <div
       data-slot="notice"
-      className={cn(
-        cx(
-          "ui-notice",
-          (tone === "error" || hasClass(className, "notice-error")) &&
-            "ui-notice--error",
-          extraClasses(className, ["notice", "notice-error"]),
-        ),
-      )}
+      className={cn(cx("ui-notice", tone === "error" && "ui-notice--error", className))}
       {...props}
     />
   );
@@ -266,7 +231,7 @@ export function ListRow({
     <button
       type={type}
       data-slot="list-row"
-      className={cn(cx("ui-list-row", extraClasses(className, ["row-btn"])))}
+      className={cn(cx("ui-list-row", className))}
       {...props}
     />
   );
@@ -280,7 +245,7 @@ export function SegmentedToggle({
   return (
     <div
       data-slot="segmented-toggle"
-      className={cn(cx("ui-segmented", extraClasses(className, ["view-toggle"])))}
+      className={cn(cx("ui-segmented", className))}
       {...props}
     />
   );

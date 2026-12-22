@@ -316,7 +316,7 @@
   min-height: var(--touch); padding: 8px 16px; font-size: var(--fs-14);
 }
 .guideline-actions .ui-btn--text { padding-left: 0; padding-right: 0; }
-.guideline-empty { color: var(--dim); font-size: var(--fs-14); margin: 10px 2px 4px; }
+.guideline-empty { margin: 10px 2px 4px; }
 .guideline-notice { margin: 10px 0 4px; }
 .guideline-notice .ui-btn { min-height: var(--touch); flex: 0 0 auto; }
 .guideline-notice-text {
@@ -324,7 +324,7 @@
   margin: 8px 2px 4px; overflow-wrap: anywhere;
 }
 .guideline-item-error {
-  color: var(--flag); font-size: var(--fs-13-5); line-height: 1.5;
+  color: var(--danger); font-size: var(--fs-13-5); line-height: 1.5;
   margin: 6px 0 0; overflow-wrap: anywhere;
 }
 .guideline-item-error .ui-btn { min-height: 32px; font-size: inherit; }

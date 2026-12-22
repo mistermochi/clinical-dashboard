@@ -253,7 +253,7 @@ export function InboxDetailPage({
             </Button>
           ) : issue.linkedNotePath ? (
             <a
-              className="text-btn"
+              className="ui-btn ui-btn--text"
               href={`${REPO}${issue.linkedNotePath.split("/").map(encodeURIComponent).join("/")}`}
               target="_blank"
               rel="noopener"
@@ -262,7 +262,7 @@ export function InboxDetailPage({
               {issue.linkedNoteTitle ?? issue.linkedNotePath} {IconExt}
             </a>
           ) : null}
-          <a className="text-btn quiet" href={issue.url} target="_blank" rel="noopener">
+          <a className="ui-btn ui-btn--text ui-btn--text-quiet" href={issue.url} target="_blank" rel="noopener">
             Issue #{issue.number} {IconExt}
           </a>
         </div>

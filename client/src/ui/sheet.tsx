@@ -122,7 +122,7 @@ export function Sheet({
                 ref={keepRef}
                 variant="ghost"
                 size="sm"
-                className="ui-btn ui-btn-text"
+                className="ui-btn ui-btn--text"
                 type="button"
                 onClick={() => setConfirming(false)}
               >
@@ -131,7 +131,7 @@ export function Sheet({
               <ShadcnButton
                 variant="ghost"
                 size="sm"
-                className={cn("ui-btn ui-btn-text", "ui-sheet-discard-btn")}
+                className={cn("ui-btn ui-btn--text", "ui-sheet-discard-btn")}
                 type="button"
                 onClick={onClose}
               >

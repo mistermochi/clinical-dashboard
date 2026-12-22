@@ -298,7 +298,7 @@ export function DiscardDraftButton({
       <Button
         variant="quiet"
         type="button"
-        className="ui-btn--danger"
+        danger
         disabled={disabled}
         onClick={() => setConfirming(true)}
       >
@@ -311,7 +311,7 @@ export function DiscardDraftButton({
       <Button
         variant="primary"
         type="button"
-        className="ui-btn--danger"
+        danger
         disabled={disabled}
         onClick={() => {
           setConfirming(false);

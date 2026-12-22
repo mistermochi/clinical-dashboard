@@ -814,7 +814,7 @@ export function ReviewSheet({
                 <Button
                   variant="primary"
                   type="button"
-                  className="ui-btn--danger"
+                  danger
                   onClick={() => {
                     onDiscardStaged();
                     onClose();
@@ -828,7 +828,7 @@ export function ReviewSheet({
                 <Button
                   variant="text"
                   type="button"
-                  className="ui-btn--danger"
+                  danger
                   onClick={() => setConfirmDiscard(true)}
                 >
                   Discard staged

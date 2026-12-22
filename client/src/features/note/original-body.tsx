@@ -49,7 +49,7 @@ export function OriginalBody({
                 Retry
               </Button>
             )}{" "}
-            <a className="text-btn" href={githubUrl(note)} target="_blank" rel="noopener">
+            <a className="ui-btn ui-btn--text" href={githubUrl(note)} target="_blank" rel="noopener">
               GitHub {IconExt}
             </a>
           </p>

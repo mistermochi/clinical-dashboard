@@ -70,8 +70,10 @@
 .md-footnotes li { scroll-margin-top: 76px; }
 .evidence-error {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
-  border: 1px solid var(--flag-line); background: var(--flag-bg);
-  border-radius: var(--radius-10); padding: 10px 14px; margin: 14px 0 0; font-size: var(--fs-14);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  border-radius: var(--radius); padding: 10px 14px; margin: 14px 0 0; font-size: var(--fs-13-5);
+  line-height: 1.5;
 }
 .evidence-counts { color: var(--dim); font-size: var(--fs-13-5); margin: 16px 0 0; }
 .evidence-email, .ui-field-label { display: block; font-weight: 600; color: var(--text); font-size: var(--fs-14); margin-top: 14px; }
@@ -81,26 +83,27 @@
   border-radius: var(--radius-10); padding: 11px 13px; font-size: var(--fs-16); outline: none; font-family: inherit;
 }
 .evidence-email .ui-field:focus, .ui-field-label .ui-field:focus { border-color: var(--text); }
-/* ---------- UI primitives (ui/primitives.tsx) ---------- */
+/* ---------- UI primitives (ui/primitives.tsx) — single canonical rule set ---------- */
 .ui-btn {
-  appearance: none; cursor: pointer; min-height: 40px; padding: 8px 16px;
-  border-radius: var(--radius); font-size: var(--fs-14); font-weight: 600;
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  appearance: none; cursor: pointer; min-height: 36px; padding: 6px 14px;
+  border-radius: var(--radius-md); font-size: var(--fs-13-5); font-weight: 500;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
-  font-family: inherit;
+  font-family: inherit; box-shadow: none;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease, box-shadow 120ms ease;
 }
 .ui-btn:hover { background: var(--hover); border-color: var(--text-faint); }
 .ui-btn:disabled { opacity: 0.5; cursor: default; pointer-events: none; }
 .ui-btn--primary {
   background: var(--accent); border-color: var(--accent); color: var(--on-accent);
-  padding-left: 18px; padding-right: 18px;
+  padding-left: 16px; padding-right: 16px; font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .ui-btn--primary:hover { background: var(--accent); border-color: var(--accent); opacity: 0.9; }
 .ui-btn--text {
-  border: none; background: none; min-height: 36px; padding: 6px 8px;
-  border-radius: var(--radius);
-  font-size: var(--fs-13-5); justify-content: flex-start;
+  border: none; background: none; min-height: 32px; padding: 6px 8px;
+  border-radius: var(--radius-md); box-shadow: none;
+  font-size: var(--fs-13); justify-content: flex-start;
   text-decoration: none;
 }
 .ui-btn--text:hover { background: var(--hover); }
@@ -115,7 +118,7 @@
    arming; the armed state is unmistakable in both themes. */
 .ui-btn--danger { color: var(--danger); }
 .ui-btn--danger:not(.ui-btn--text) { border-color: color-mix(in srgb, var(--danger) 55%, var(--border-strong)); }
-.ui-btn--danger.ui-btn--primary { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.ui-btn--danger.ui-btn--primary { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 .ui-btn--danger.ui-btn--text:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .ui-btn--confirming { text-decoration: none; box-shadow: inset 0 0 0 2px currentColor; }
 .ui-btn--danger.ui-btn--confirming:not(.ui-btn--primary) {
@@ -130,22 +133,22 @@
 .ui-btn.related-btn:hover { background: var(--hover); }
 .ui-btn.related-btn svg { color: var(--dim); }
 .ui-chip {
-  appearance: none; cursor: pointer; min-height: 36px; padding: 6px 12px;
-  border-radius: var(--radius); border: 1px solid var(--border-strong);
+  appearance: none; cursor: pointer; min-height: 30px; padding: 3px 10px;
+  border-radius: var(--radius-md); border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--dim);
-  font-size: var(--fs-13-5); font-weight: 500; font-family: inherit;
-  display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto;
+  font-size: var(--fs-12-5); font-weight: 500; font-family: inherit;
+  display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .ui-chip:hover { color: var(--text); background: var(--hover); border-color: var(--text-faint); }
 .ui-chip[aria-pressed="true"] {
-  background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+  background: var(--panel-active); border-color: var(--accent); color: var(--text);
 }
-.ui-chip--small { min-height: 32px; padding: 4px 10px; font-size: var(--fs-13); font-weight: 500; }
+.ui-chip--small { min-height: 28px; padding: 2px 8px; font-size: var(--fs-12); font-weight: 500; }
 .ui-icon-btn {
   appearance: none; border: none; background: none; cursor: pointer;
-  width: 36px; height: 36px; display: grid; place-items: center;
-  color: var(--dim); border-radius: var(--radius); position: relative;
+  width: 32px; height: 32px; display: grid; place-items: center;
+  color: var(--dim); border-radius: var(--radius-md); position: relative;
   font-family: inherit; flex: 0 0 auto;
   transition: background-color 120ms ease, color 120ms ease;
 }
@@ -158,9 +161,9 @@
 .ui-badge {
   display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
   vertical-align: middle;
-  font-size: var(--fs-11-5); font-weight: 600; letter-spacing: 0.02em;
-  border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 2px 8px; color: var(--dim); background: var(--panel-bg);
+  font-size: var(--fs-11); font-weight: 500; letter-spacing: 0.02em;
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  padding: 1px 6px; color: var(--dim); background: var(--panel-bg);
 }
 .ui-badge svg { width: 13px; height: 13px; flex: 0 0 auto; }
 .ui-badge--tag {
@@ -171,23 +174,23 @@
 .ui-badge--tag svg { width: 13px; height: 13px; }
 .ui-badge--count {
   position: absolute; min-width: 18px; height: 18px; padding: 0 5px;
-  border: none; background: var(--flag); color: var(--bg);
+  border: none; border-radius: var(--radius-pill); background: var(--flag); color: var(--bg);
   font-size: var(--fs-11); line-height: 18px; text-align: center;
 }
 .icon-badge { top: 2px; right: 0; }
 .ui-field {
-  background: var(--surface); color: var(--text);
-  border: 1px solid var(--border-strong); border-radius: var(--radius);
-  padding: 8px 12px; font-size: var(--fs-14); line-height: 1.5;
-  outline: none; font-family: inherit;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  padding: 6px 10px; font-size: var(--fs-13-5); line-height: 1.4;
+  outline: none; font-family: inherit; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 .ui-field:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 textarea.ui-field { resize: vertical; }
-select.ui-field { min-height: 36px; }
+select.ui-field { min-height: 32px; }
 /* borderless search field inside the ruled search row */
 .search-row .ui-field {
   flex: 1; min-width: 0; border: none; background: none; box-shadow: none;
@@ -200,36 +203,43 @@ select.ui-field { min-height: 36px; }
 .ui-notice {
   display: flex; align-items: center; gap: 12px;
   border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--panel-bg);
-  padding: 10px 8px 10px 14px; margin: 0 0 16px; font-size: var(--fs-14);
+  background: var(--panel-bg); box-shadow: none;
+  padding: 7px 8px 7px 12px; margin: 0 0 10px; font-size: var(--fs-13);
 }
 .ui-notice > span { flex: 1; }
 .ui-notice a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
-.ui-notice--error { border-color: var(--flag-line); background: var(--flag-bg); }
+.ui-notice--error {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
 .ui-list-row {
-  appearance: none; width: 100%; text-align: left; border: none; background: none;
-  cursor: pointer; display: flex; align-items: center; gap: 14px;
-  padding: 14px 8px; min-height: 58px; color: var(--text); font-family: inherit;
+  appearance: none; width: 100%; text-align: left; border: 1px solid transparent; background: none;
+  cursor: pointer; display: flex; align-items: center; gap: 8px;
+  padding: 5px 8px; min-height: 44px; border-radius: var(--radius-md);
+  color: var(--text); font-family: inherit;
   transition: background-color 120ms ease;
 }
 .ui-list-row:hover { background: var(--hover); }
+.ui-list-row.is-active {
+  background: var(--panel-active); border-color: var(--border); box-shadow: none;
+}
 .ui-list-row[aria-expanded="true"] .row-chev { transform: rotate(180deg); }
 .ui-segmented {
-  position: sticky; top: var(--header-h); z-index: 30;
-  display: inline-flex; gap: 2px; padding: 3px; margin: 0 0 18px;
+  position: sticky; top: 0; z-index: 30;
+  display: inline-flex; gap: 2px; padding: 3px; margin: 0 0 14px;
   background: var(--panel-bg); border: 1px solid var(--border);
-  border-radius: calc(var(--radius) + 2px);
+  border-radius: var(--radius);
 }
 .ui-segmented button {
-  appearance: none; border: none; background: none; cursor: pointer;
-  min-height: 34px; padding: 6px 14px; border-radius: var(--radius);
-  font-size: var(--fs-13-5); font-weight: 500; color: var(--dim); font-family: inherit;
+  appearance: none; border: 1px solid transparent; background: none; cursor: pointer;
+  min-height: 32px; padding: 4px 14px; border-radius: 5px;
+  font-size: var(--fs-13); font-weight: 500; color: var(--dim); font-family: inherit;
   transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 .ui-segmented button:hover { color: var(--text); }
 .ui-segmented button[aria-pressed="true"] {
-  background: var(--surface); color: var(--text); font-weight: 600;
-  box-shadow: var(--shadow-toggle);
+  background: var(--surface); color: var(--text); font-weight: 500;
+  border-color: var(--border); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 @media (max-width: 760px) {
   .ui-segmented button { min-height: 38px; padding: 6px 12px; }

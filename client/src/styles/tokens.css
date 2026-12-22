@@ -83,10 +83,10 @@
   /* spacing scale (primitives + shell; legacy margins migrate over time) */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
-  /* radius */
+  /* radius (canonical: sm=4px, md=6px, default=8px, lg=10px, pill; numeric names kept as legacy aliases) */
+  --radius-sm: 4px; --radius-md: 6px; --radius: 8px; --radius-lg: 10px; --radius-pill: 9999px;
   --radius-2: 2px; --radius-3: 4px; --radius-5: 6px; --radius-8: 8px;
-  --radius-10: 8px; --radius: 8px; --radius-14: 10px;
-  --radius-16: 12px; --radius-18: 12px; --radius-pill: 9999px;
+  --radius-10: 8px; --radius-14: 10px; --radius-16: 12px; --radius-18: 12px;
   /* layout */
   --column: 74ch;
   --column-wide: 1180px;
@@ -159,7 +159,7 @@ h1.note-title { font-size: var(--fs-40); line-height: 1.15; font-weight: 700; le
 .logged { margin-top: 28px; color: var(--dim); font-size: var(--fs-14-5); }
 .logged h3 { font-size: var(--fs-13); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); margin: 0 0 8px; }
 .logged ul { margin: 0; padding-left: 20px; }
-.form-error { color: var(--flag); font-size: var(--fs-14); margin: 8px 0 0; }
+.form-error { color: var(--danger); font-size: var(--fs-13-5); line-height: 1.5; margin: 8px 0 0; overflow-wrap: anywhere; }
 .search-row { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid var(--text); padding-bottom: 12px; margin-bottom: 14px; }
 .search-row svg { color: var(--dim); }
 .search-row .ui-field {
@@ -180,7 +180,10 @@ h1.note-title { font-size: var(--fs-40); line-height: 1.15; font-weight: 700; le
 .row-chev-right { transform: rotate(-90deg); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .no-result { color: var(--dim); padding: 28px 6px; font-size: var(--fs-15); border-top: 1px solid var(--border); }
-.state-msg { color: var(--dim); padding: 32px 0; font-size: var(--fs-15); }
+.state-msg, .side-empty, .guideline-empty, .diff-empty, .note-editor-empty {
+  color: var(--dim); font-size: var(--fs-13-5); line-height: 1.5;
+}
+.state-msg { padding: 32px 0; }
 @media (prefers-reduced-motion: reduce) {
   .row-chev { transition: none; }
 }

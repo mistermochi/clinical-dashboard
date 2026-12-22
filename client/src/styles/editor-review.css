@@ -272,7 +272,7 @@
   font-size: var(--fs-12-5); overflow-wrap: anywhere;
 }
 .pending-item-actions { display: inline-flex; gap: 2px; flex: 0 0 auto; }
-.pending-group-error { margin: 8px 0 0; color: var(--flag); font-size: var(--fs-13-5); }
+.pending-group-error { margin: 8px 0 0; color: var(--danger); font-size: var(--fs-13-5); line-height: 1.5; overflow-wrap: anywhere; }
 .pending-group-actions {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 8px;
 }

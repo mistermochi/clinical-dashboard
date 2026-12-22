@@ -106,7 +106,7 @@
   color: var(--dim); margin: 4px 0 6px;
 }
 .files-dest { color: var(--dim); font-size: var(--fs-13); margin: 8px 0 0; overflow-wrap: anywhere; }
-.files-form-errors { color: var(--danger); font-size: var(--fs-14); margin: 10px 0 0; padding-left: 18px; }
+.files-form-errors { color: var(--danger); font-size: var(--fs-13-5); line-height: 1.5; margin: 10px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
 .files-form-warnings { color: var(--dim); font-size: var(--fs-14); margin: 10px 0 0; padding-left: 18px; }
 .files-check {
   display: flex; gap: 10px; align-items: flex-start; cursor: pointer;
@@ -178,7 +178,7 @@
 .files-danger-text { color: var(--danger); }
 .files-menu-item.files-danger-text { color: var(--danger); }
 .ui-btn.files-danger-btn {
-  background: var(--danger); border-color: var(--danger); color: #fff;
+  background: var(--danger); border-color: var(--danger); color: var(--on-accent);
 }
 .ui-btn.files-danger-btn:hover { opacity: 0.88; }
 .files-delete-summary { font-size: var(--fs-14); line-height: 1.55; margin: 0 0 4px; }
@@ -227,7 +227,7 @@
 .files-check-box {
   width: 22px; height: 22px; border-radius: 6px;
   border: 1.5px solid var(--border); display: grid; place-items: center;
-  font-size: 14px; line-height: 1; color: var(--on-accent, #fff);
+  font-size: 14px; line-height: 1; color: var(--on-accent);
   background: var(--surface);
 }
 .files-check-box.is-on { background: var(--accent); border-color: var(--accent); }
