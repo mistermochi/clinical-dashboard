@@ -104,7 +104,7 @@ details.md-callout[open] > summary.md-callout-head::after { transform: rotate(22
 .md-callout-body > *:last-child { margin-bottom: 0; }
 /* tables: scroll sideways on narrow screens, header sticks */
 .md-table-wrap {
-  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  overflow-x: auto;
   margin: 0 0 18px; border: 1px solid var(--border); border-radius: var(--radius-10);
   max-width: 100%;
 }
@@ -134,7 +134,7 @@ details.md-callout[open] > summary.md-callout-head::after { transform: rotate(22
   border-radius: var(--radius-10); background: var(--md-code-bg); max-width: 100%;
 }
 .md-codeblock pre {
-  margin: 0; padding: 16px 18px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  margin: 0; padding: 16px 18px; overflow-x: auto;
   font-family: ui-monospace, "IBM Plex Mono", SFMono-Regular, monospace;
   font-size: var(--fs-13-5); line-height: 1.6;
 }
@@ -181,7 +181,7 @@ details.md-callout[open] > summary.md-callout-head::after { transform: rotate(22
   display: flex; align-items: center; justify-content: center;
 }
 .md-lightbox-scroll {
-  flex: 1; overflow: auto; -webkit-overflow-scrolling: touch;
+  flex: 1; overflow: auto;
   display: flex; align-items: center; justify-content: center;
   padding: 56px 16px 16px;
 }
@@ -256,7 +256,7 @@ ol.md-list ol.md-list { list-style: lower-alpha; }
 .vault-scope-note { flex-basis: 100%; color: var(--text-faint); font-size: var(--fs-13); }
 .chip-row {
   display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-  -webkit-overflow-scrolling: touch; gap: 8px; margin: 0 -18px 8px; padding: 2px 18px 6px;
+  gap: 8px; margin: 0 -18px 8px; padding: 2px 18px 6px;
 }
 .chip-row::-webkit-scrollbar { display: none; }
 .chip-row-specialty { margin-bottom: 16px; }

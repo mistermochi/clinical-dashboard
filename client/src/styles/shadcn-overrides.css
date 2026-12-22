@@ -152,7 +152,7 @@
   .sh-sheet-content--bottom,
   .sh-drawer-panel,
   .sh-dialog-panel {
-    animation: none !important;
+    animation: none;
   }
 }
 
