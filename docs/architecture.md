@@ -1,275 +1,205 @@
-# Architecture and state map
+# Architecture and State Map
 
-How the Clinical Dashboard is put together, and where every piece of state lives. Written against the code
-as of the 2026-12-19 refactor stack (audit item 10); when this doc and the code disagree, the code wins and
-this doc should be fixed in the same PR.
+How **Clinical Notes** is structured, where every piece of state lives, and the conventions that guide future development. Written against the current codebase after the structural refactors (Express single runtime, per-domain shell slices, centralized effective-vault selector, unified MDXEditor `NoteEditor`, and direct submodule imports). When this document and the code disagree, the code wins — update this doc in the same PR.
 
 ## System overview
 
-Three systems, one direction of truth:
+Three boundaries, one direction of truth:
 
-- **The vault on GitHub is the source of truth for note content.** Repo `mistermochi/Obsidian` (`GH_REPO` in
-  `client/src/github/base.ts`); clinical notes live under `clinical/` (`GH_CLINICAL_DIR`), with
-  `clinical/condition/endo` as the pilot specialty (`GH_NOTES_DIR`). The panel never writes to the base
-  branch: every change lands as a pull request the user reviews and merges (see Sync / PR model). Notes are
-  read live from GitHub — there are no hardcoded seed notes or summaries in the client.
-- **The Cloudflare Worker + D1 + R2 hold staging state, never note content of record.** Shared
-  transport-agnostic handlers live in `src/server-core.ts` and are wired into both `src/index.ts`
-  (Cloudflare Worker + R2 + D1) and `server.ts` (local Express dev server over `src/db-shim.ts`,
-  in-memory `better-sqlite3`). API endpoints: `POST /api/actions/<name>` (zod contract in
-  `shared/actions.ts`, domain-split handlers under `src/actions/` re-exported by `src/actions.ts`, types
-  shared type-only so zod never ships to the browser), document ingest (`POST /api/documents`, `GET
-  /api/documents/:id/sections`), and `GET /api/health`. D1 (`DB` binding) holds review/queue/evidence
-  staging (tables below); R2 (`DOCS` bucket `clinical-dashboard-docs`) holds ingested guideline PDFs and
-  their parsed section text. A weekly cron (`0 1 * * 1` UTC = Mon 09:00 HKT, `wrangler.toml` `[triggers]`)
-  runs evidence surveillance.
-- **Secrets live in the browser only.** The GitHub fine-grained PAT, the OpenRouter key (Copilot), and the
-  optional Tavily / OpenAlex keys are stored in this device's `localStorage` and sent only to their own APIs
-  (`api.github.com`, `openrouter.ai`, …). They never reach the Worker, D1, or this repo, and Disconnect
-  clears the PAT. GitHub, evidence-search and Copilot calls go browser-direct; the Worker proxies none of
-  them. Each browser needs its own paste.
+1. **GitHub vault (`mistermochi/Obsidian`) is the source of truth for note content.** Constants live in `client/src/github/base.ts`: clinical notes live under `clinical/` (`GH_CLINICAL_DIR`), with `clinical/condition/endo` (`GH_NOTES_DIR`) as the pilot specialty. The panel never writes to the base branch and never force-pushes — every edit, review update, and file batch opens or updates a pull request for user review. There are no hardcoded seed notes or summaries in the client.
+2. **Express server (`server.ts` + `src/`) holds staging state, never notes of record.** One single runtime handles both local development (Vite middleware with HMR/WebSockets disabled) and production (`dist/` static assets with SPA fallback that returns `404` for missing `/assets/*` chunks). Endpoints:
+   - `GET /api/health` — public liveness + `"accessGate": boolean`
+   - `POST /api/actions/<name>` — 19 zod-validated actions (`shared/actions.ts`, handlers split across `src/actions/{state,review,outbox,evidence,documents}.ts` and dispatched by `src/actions.ts`; client imports types type-only so zod never ships to the browser)
+   - `POST /api/documents` — multipart PDF + pre-parsed section ingest (50 MB cap, SHA-256 deduplication)
+   - `GET /api/documents/:id/sections` — parsed section retrieval
+   - Database: SQLite via `better-sqlite3` behind `DbLike` / `D1Shim` (`src/db-shim.ts`). Set `DATABASE_PATH` to persist to disk; defaults to `:memory:`. Migrations are loaded dynamically in sorted order from `migrations/` and tracked in `_migrations` by `applyMigrations()`.
+   - Document blobs: `DocumentBlobStore` interface (`src/server-core.ts`), currently implemented by `createMemoryBlobStore()` in `server.ts`.
+3. **Secrets live in the browser only.** GitHub PAT, OpenRouter Copilot key, and optional Tavily / OpenAlex keys are stored in this device's `localStorage` and sent only to their respective APIs (`api.github.com`, `openrouter.ai`, PubMed, Europe PMC, Crossref, MAGICapp, etc.). Nothing proxies through the server.
 
-The app is a removable layer over the vault: deleting the Worker, D1 and R2 loses queue/review/evidence
-staging, not notes.
+## Runtime & build architecture
 
-## Feature map
+| Aspect | Detail |
+| --- | --- |
+| Package manager & Node | `npm@10.9.2`, Node 24 in CI |
+| Dev server | `npm run dev` → `tsx server.ts` on `0.0.0.0:3000` with Vite middleware (`hmr: false`, `ws: false`, plus `/@vite/client` patch disabling Vite 8's unconditional WebSocket connect) |
+| Production build | `npm run build` → Vite 8 builds `client/` into `dist/` (Tailwind CSS v4, code-split, no sourcemaps) |
+| Production start | `NODE_ENV=production npm start` → `tsx server.ts` serves `dist/` and `/api/*` |
+| Editor dev harness | `/preview.html` (`client/preview.html` + `client/src/preview-main.tsx`), dev-only, excluded from `dist/` |
+| Typechecking | `tsconfig.client.json` (strict React/Vite client) and `tsconfig.server.json` (`server.ts`, `src/**/*`, `shared/**/*`, `tests/**/*`, `scripts/**/*`) |
+| Testing | `npm test` runs `vitest run client/src` (43 suites, 381 tests) and `vitest run --root . tests` (2 suites, 13 tests) |
 
-Client root is `client/` (`index.html`, `preview.html`, `public/` PWA manifest/icons/service worker,
-`src/`). `client/src/App.tsx` wires hooks to screens; it renders little itself.
+`server.ts` exports `createApiApp()`, `createMemoryBlobStore()`, and `attachStaticFallback()` so tests mount the real Express router over an ephemeral loopback port without spawning a subprocess.
 
-- `client/src/app/` — shell wiring: `routing.ts` (hand-rolled history routing), `server-state.ts` (the one
-  `getState` query + invalidation, no react-query), `lazy-screens.tsx` (all `lazy()` surfaces),
-  `shell-chrome.tsx` / `left-panel.tsx` / `main-pane.tsx` / `right-sidebar.tsx` / `overlays.tsx` (screen
-  composition), `shell-state.ts` (the one wiring object App builds per render), `resolve-top-note.ts`, and
-  hooks: `use-vault-connection`, `use-note-stack` (one note open), `use-shell-panels`,
-  `use-shell-overlays`, `use-pending-tray`, `use-route-sync`, `use-scroll-sync`, `use-app-keyboard`,
-  `use-capture`, `use-inbox-sync`, `use-review-sync`, `use-files-sync`, plus `helpers.tsx`, `vault-merge.ts`
-  (live vault notes merged with D1 review state) and `desktop-panel.ts` (panel sizing rules).
-- `client/src/features/` — one folder per surface, CSS beside the component that imports it (see Routing /
-  lazy chunks):
-  - `lookup/` — Notes search (whole-vault lookup, ranking).
-  - `note/` — reading view: note page, sidebar (Properties / Evidence / Copilot / Outline / Links / Basket
-    sections), related notes, flag banner.
-  - `editor/` — the MDXEditor visual editor (`mdx-editor.tsx`: wikilink node for `[[links]]`/`![[embeds]]`,
-    HTML-as-text so `<5`/`<=` thresholds parse as text, source-preserving `reconcile.ts` so untouched blocks
-    keep original bytes), Properties frontmatter form (`properties*.tsx/ts` — frontmatter is edited there,
-    never in the body editor), inline-edit session (`use-editor-session.ts`), IndexedDB drafts
-    (`draft-store.ts`), diff review, three-way merge review (`merge.ts`), image pipeline, completion,
-    `pr-record.ts`.
-  - `review/` — calm weekly review loop: queue scoring, this-week set/sessions (`review-state.ts`),
-    `update-editor.tsx` (the older review update flow, still a second editing path), and `update-preview.ts`
-    (pure preview, merge-overlay, override, and label helpers).
-  - `study/` — study batches inside Review.
-  - `evidence/` — Evidence home/view, citation basket (`basket.tsx`, shared `constants.ts`), evidence inbox
-    + documents panel (ingest/extract UI), PDF parse (`pdf-parse.ts`, pdf.js lazy), sectioning, extraction.
-  - `files/` — folder tree and staged file ops (create/rename/move/ delete/trash, link rewrites, bulk ops)
-    inside Notes > Folders (`file-preview.tsx` and `use-files-prefs.ts` extracted from `files.tsx`).
-  - `inbox/` — uncertainty inbox UI over GitHub Issues + capture form. `capture/` — quick-add / share-target
-    capture sheet and cited-source capture. `pending/` — the one Pending tray model (staged ops, drafts,
-    basket, queued rows counted once).
-  - `copilot/` — OpenRouter BYOK live-edit assistant: visible context, draft-only inserts, never auto-save.
-  - `settings/` — GitHub connection panel (+ Copilot/evidence key fields via `ui/settings-fields.tsx`).
-- `client/src/github/` — browser-direct GitHub API, split by seam; `client/src/github.ts` is a re-export
-  shim so consumers import one surface: `base.ts` (repo constants, token key, types), `token.ts` (paste
-  cleanup/format), `errors.ts` (error taxonomy), `transport.ts` (rate-limit budget, timeouts,
-  ETag/raw/blob), `frontmatter.ts` (parse/render, practice-change log), `diagnostics.ts` (token verify,
-  storage probe), `vault.ts` (tree index, GraphQL batched bodies, note/image fetch), `inbox.ts` (uncertainty
-  inbox on GitHub Issues), `panel-prs.ts` (list/fetch panel PRs, snapshots, review/cite PRs), `update-pr.ts`
-  (atomic commit + conflict handling), `files-pr.ts` (staged file ops as one atomic PR).
-- `client/src/evidence/` — deterministic evidence search engine; `client/src/evidence.ts` is the re-export
-  shim: `types.ts`, `concepts.ts` (concepts/synonyms from the note), `query.ts` (query assembly, Scholar
-  operators), `search.ts` (auto-widen ladder over lanes), lanes `pubmed.ts` / `europepmc.ts` / `magic.ts` /
-  `guideline-sites.ts` (Tavily domain-restricted) / `openalex.ts` (enrichment), `proposals.ts` (MeSH/synonym
-  proposals), `ranking.ts` + `region.ts` (HK > Global > UK/US > AUS > EU hierarchy), `citations.ts`
-  (Crossref check, citation formats), `cache.ts` (IndexedDB), `transport.ts`, `text.ts`, and
-  `data/landmarks.ts` (verified landmark-guideline registry, ordered by the same hierarchy).
-- `client/src/lib/` — pure lower-layer shared helpers (no imports from `app/` or `features/`): `text.ts`
-  (`escapeRegExp`, `normName`, `cap`, `normNoteText`), `note-links.ts` (generic wikilink/backlink/related
-  helpers), and `openrouter.ts` (OpenRouter BYOK client and draft-insert helpers).
-- Root client files: `markdown.tsx` (reading renderer barrel over `markdown/{shared,inline,blocks,prepare}`
-  — separate from the editor on purpose), `vault-cache.ts` + `vault-image.tsx` + `image-resolve.ts`
-  (IndexedDB vault cache, image rendering), `api.ts` (typed actions client), `storage.ts` (`STORAGE_KEYS`
-  registry + `localStorage` helpers), `theme.css` (entrypoint importing ordered `styles/{tokens,markdown,
-  shell,editor-review,redesign,shadcn-overrides}.css`), `ui/` (app shell, primitives, `select.tsx`,
-  `modal-trap.ts`, `sheet.tsx`, icons, error boundary, settings fields).
-- Server / Worker: `src/server-core.ts` (shared ingest, sections, health, and action execution),
-  `src/index.ts` (Cloudflare Worker routing, R2 adapter, scheduled handler), `server.ts` (local Express
-  dev server + in-memory blob store), `src/db-shim.ts` (`DbLike` interface + `D1Shim` over
-  `better-sqlite3`), `src/actions.ts` (thin registry exporting `isActionName` / `runAction` over
-  `src/actions/{shared,state,review,outbox,evidence,documents}.ts` — 19 actions), `src/surveillance.ts`
-  (weekly watch), `src/access.ts` (optional Cloudflare Access JWT verification for `/api/*`).
+## Frontend architecture
+
+### 1. Per-domain shell slices (replacing the monolithic `ShellState`)
+
+`client/src/App.tsx` composes the shell hooks and builds seven independently `useMemo`-ized domain slices defined in `client/src/app/shell-state.ts`:
+
+- `VaultSlice` — `vault`, `effective`, `stateQuery`, `state`, `disconnect`
+- `ReviewSlice` — `review`, `reviewSync`, `queueEntries`, `batches`, `batchIdx`, `setBatchIdx`, `reviewComplete`, `advanceStudy`, `advanceAfterEditor`
+- `InboxSlice` — `inbox`, `submitCapture`, `appendCapture`, `submitSearchMiss`, `inboxDetail`, `openInboxDetail`, `closeInboxDetail`
+- `PendingSlice` — `filesSync`, `basket`, `pendingCount`, `pendingModel`, `pendingDrafts`, `pendingUpdatePaths`, `handlePendingAction`, `handlePendingDiscard`, `openDraftFromTray`
+- `NavSlice` — `mode`, `lastMainMode`, `topEntry`, `topNote`, `canGoBack`, `notesSegment`, `chooseNotesSegment`, `setNotesSegment`, `revealPath`, `setRevealPath`, `filesIntent`, `setFilesIntent`, `setExtraNote`, `goMode`, `goNotes`, `setMode`, `setLastMainMode`, `selectNote`, `handleOpenNote`, `openEditor`, `closeNote`, `backNote`
+- `OverlaysSlice` — `notice`, `setNotice`, `captureSource`, `setCaptureSource`, `editorNote`, `setEditorNote`, `mergeSheetOpen`, `setMergeSheetOpen`, `quickAddMenu`, `setQuickAddMenu`, `statusSheetOpen`, `setStatusSheetOpen`, `pendingTrayOpen`, `setPendingTrayOpen`, `basketSheetOpen`, `setBasketSheetOpen`, `quickAdd`, `setQuickAdd`, `notesVisited`, `foldersVisited`, `evidenceVisited`, `studyVisited`, `inboxVisited`
+- `CopilotSlice` — `copilot`, `insertCopilotText`
+
+Every shell component (`ShellAlerts`, `ShellHeader`, `ShellStatusBar`, `ShellOverlays`, `LeftPanel`, `MainPane`, `RightSidebar`) is wrapped in `React.memo` and accepts only the narrow props or slices it actually reads. That keeps unrelated updates (such as notices or sheet toggles) from invalidating downstream panes and allows unit tests (`shell-alerts.test.tsx`, `shell-chrome.test.tsx`) to pass typed props directly with zero casts.
+
+### 2. Centralized effective-vault selector (`client/src/app/effective-vault.ts`)
+
+Instead of scattering overlay assembly across `App.tsx`, `use-files-sync.ts`, and helper files, data flows in one direction:
+
+```
+useVaultConnection() + useStagedFiles() + extraNote
+        │
+        ▼
+useEffectiveVault()   (client/src/app/effective-vault.ts)
+  ├── fallbackFiles, baseFiles
+  ├── allOps, overlayFiles, trashedPaths
+  ├── visibleNotes        (non-trashed notes for review queue & batches)
+  ├── searchableNotes     (notes overlaid with staged & committed ops via vault-merge.ts)
+  ├── scanBodies          (raw loaded bodies for link scanning)
+  ├── citable             (notes + best available body text for Evidence cited sources)
+  ├── stagedContentAt()   (O(1) Map lookup over overlayFiles)
+  └── resolveTopNote()    (active note with staged/cached overlay for extra notes)
+        │
+        ▼
+useFilesSync(), scoreQueue(), studyBatches(), LeftPanel, MainPane, RightSidebar
+```
+
+`useStagedFiles()` (`client/src/features/files/staged.ts`) is mounted once in `App.tsx` and synced across tabs via a custom window event and the `storage` event. `useFilesSync()` (`client/src/app/use-files-sync.ts`) receives `staged` and `effective` and focuses solely on PR submission, link-plan drift checks, outbox syncing, and merge detection.
+
+### 3. Unified MDXEditor note editor (`client/src/features/editor/note-editor.tsx`)
+
+All note editing paths now converge on one lazy-loaded component (`NoteEditor` in `client/src/app/lazy-screens.tsx`) backed by `MarkdownEditor` / `mdx-editor.tsx`:
+
+- **Staged path** (when `stagedContent !== null`): renders `StagedNoteEditor` with the exact same `.note-editor--inline` header, discard confirmation, `PropertiesEditor`, and `MarkdownEditor` (MDXEditor). Saves straight back into `files.staged.v1`.
+- **Live / review path** (when `stagedContent === null`): renders `LiveNoteEditor` using `useEditorSession()` (IndexedDB drafts, snapshot SHAs, PR branch reuse, closed-PR restore), `PropertiesEditor`, `PendingImagesBar`, `MarkdownEditor` (MDXEditor), `DiffReview`, and lazy `MergeReview`. Plain edits show only the diff; review-context edits (or edits with basket items) reveal outcomes, basket references, practice-change log preview, and date updates.
+
+The legacy separate `features/review/update-editor.tsx` and `features/files/staged-inline-editor.tsx` components have been removed.
+
+### 4. Direct module imports (no barrel shims)
+
+Consumers import directly from submodules under:
+
+- `client/src/github/*`: `base`, `token`, `errors`, `transport`, `frontmatter`, `diagnostics`, `vault`, `inbox`, `panel-prs`, `update-pr`, `files-pr`.
+- `client/src/evidence/*`: `types`, `concepts`, `query`, `region`, `ranking`, `pubmed`, `proposals`, `openalex`, `magic`, `guideline-sites`, `citations`, `cache`, `search`, `europepmc`, `transport`, `text`, `data/landmarks`.
+
+The old `client/src/github.ts` and `client/src/evidence.ts` re-export shims were removed so imports reflect the actual dependency graph. (`client/src/markdown.tsx` remains the read-only markdown renderer entrypoint over `markdown/{prepare,shared,inline,blocks}` — kept intentionally separate from MDXEditor.)
+
+## Module map
+
+- `client/src/app/`
+  - Shell & slices: `shell-state.ts`, `shell-chrome.tsx`, `shell-alerts.tsx`, `left-panel.tsx`, `main-pane.tsx`, `right-sidebar.tsx`, `overlays.tsx`, `lazy-screens.tsx`, `desktop-panel.ts`, `helpers.tsx`, `types.ts`
+  - Vault & state: `effective-vault.ts`, `vault-merge.ts`, `server-state.ts` (single `getState` cache + `invalidateServerState()`)
+  - Routing & coordination hooks: `routing.ts`, `use-route-sync.ts`, `use-scroll-sync.ts`, `use-note-stack.ts`, `use-shell-panels.ts`, `use-shell-overlays.ts`, `use-app-keyboard.ts`
+  - Domain sync hooks: `use-vault-connection.ts`, `use-files-sync.ts`, `use-review-sync.ts`, `use-inbox-sync.ts`, `use-capture.ts`, `use-pending-tray.ts`
+- `client/src/features/` (CSS co-located beside components and loaded inside lazy chunks):
+  - `capture/` — quick-add / share-target source capture & cited-source helpers
+  - `copilot/` — OpenRouter BYOK live-edit assistant (visible context, draft-only inserts)
+  - `editor/` — unified `note-editor.tsx`, `mdx-editor.tsx`, `markdown-editor.tsx`, `use-editor-session.ts`, `properties*.ts(x)`, `reconcile.ts`, `merge.ts`, `merge-review.tsx`, `diff-review.tsx`, `diff-model.ts`, `draft-store.ts`, `image-pipeline.ts`, `pr-record.ts`, `completion.ts`, `wikilink*.ts(x)`, `footnote-node.tsx`, `math-node.tsx`, `preload.ts`
+  - `evidence/` — Evidence home/view, citation basket (`basket.tsx`, `basket-store.ts`, `constants.ts`), evidence inbox, documents panel, PDF parse (`pdf-parse.ts`, lazy pdf.js), sectioning, extraction
+  - `files/` — folder tree, staged file ops (`ops.ts`, `staged.ts`, `tree.ts`, `links.ts`, `trash.ts`, `bulk.ts`), op/bulk/trash sheets, preview
+  - `inbox/` — uncertainty inbox over GitHub Issues + capture form + queued offline rows
+  - `lookup/` — whole-vault note search and ranking
+  - `note/` — reading view (`note-page.tsx`), sidebar/details (`note-details.tsx`, `note-sidebar.tsx`), related notes, flag banner, original body
+  - `notes/` — `notes-browser.tsx` combining Notes > Search and Notes > Folders tabs
+  - `pending/` — unified Pending tray model across staged ops, drafts, basket, and outbox rows
+  - `review/` — queue scoring, this-week review state (`review-state.ts`), `review-home.tsx`, `editor-context.ts`, `queued-update.ts`, `update-preview.ts`
+  - `settings/` — GitHub connection panel (+ Copilot/evidence API key fields)
+  - `study/` — study batch grouping inside Review
+- `client/src/lib/` — pure lower-layer helpers (no imports from `app/` or `features/`): `text.ts`, `note-links.ts`, `openrouter.ts`, `utils.ts`
+- `client/src/ui/` — `app-shell.tsx`, `primitives.tsx`, `icons.tsx`, `modal-trap.ts`, `select.tsx`, `settings-fields.tsx`, `sheet.tsx`, `error-boundary.tsx`
+- `client/src/components/ui/` — Radix-based UI primitives (`badge`, `button`, `collapsible`, `dialog`, `dropdown-menu`, `file-tree`, `select`, `separator`, `sheet`)
+- `client/src/styles/` + `client/src/theme.css` — ordered CSS layers (`tokens`, `markdown`, `shell`, `editor-review`, `redesign`, `shadcn-overrides`)
+- Server (`server.ts` + `src/`): `access.ts`, `actions.ts`, `actions/{shared,state,review,outbox,evidence,documents}.ts`, `db-shim.ts`, `server-core.ts`, `surveillance.ts`
 
 ## State map: four stores
 
-Rule of thumb: note content → GitHub; cross-device staging → D1/R2; device working state →
-localStorage/IndexedDB; ephemeral UI → memory. Nothing clinical is cached by the service worker
-(`client/public/sw.js`: navigations network-first, hashed assets cache-first, `/api/*` and cross-origin
-never cached).
+Rule of thumb: **note content → GitHub**; **cross-device staging → SQLite**; **device working state → `localStorage` / IndexedDB**; **ephemeral UI → React memory**. The service worker (`client/public/sw.js`) caches shell assets only — `/api/*` and cross-origin calls are never cached.
 
-### 1. localStorage (`clinical-notes.*`, this browser only)
+### 1. `localStorage` (`clinical-notes.*`, device-local)
 
-Access goes through `storage.ts` (`STORAGE_KEYS`, `storageGet/Set/Remove`, `storageGetJson/SetJson`,
-fail-soft to session-only); direct `localStorage.` access outside `storage.ts` and `diagnostics.ts` is
-rejected by `npm run check:structure`. Every key in the code:
+All access goes through `client/src/storage.ts` (enforced by `npm run check:structure`; only `storage.ts` and `github/diagnostics.ts` are allowlisted). Key registry in `STORAGE_KEYS`:
 
-- Secrets/settings: `github-token` (PAT), `openrouter-key`, `openrouter-model`, `tavily-key`,
-  `openalex-key`, `evidence-email` (contact email sent with evidence queries).
-- Shell/layout: `desktop.left-panel-w`, `desktop.right-panel-w`, `shell.left-collapsed`,
-  `shell.right-collapsed-v2`, `shell.detail-sections` (open right-sidebar sections), `notes.segment` (Search
-  vs Folders).
-- Working state: `review.v1` (this-week set, snoozes, per-note review sessions), `citation-basket.v1`,
-  `files.staged.v1` (staged + committed file ops and their PR/queue record), `panel-pr.v1` (last panel PR
-  per note, to tell closed-unmerged from never-existed), `evidence-recent` (recent searches), `llm-by-doc`
-  (per-document LLM-extraction toggle).
-- Files view prefs: `files.expanded`, `files.pins`, `files.recent`, `files.sort`, `files.folders-first`,
-  `files.sections`.
-- Small caches: `mesh-proposals.v1`, `magic-guidelines.v2`, `guideline-sites.v1` (Tavily guideline-site
-  results).
-- Transient: `storage-probe` (written/read/removed by diagnostics to prove localStorage works in this
-  frame).
+- Secrets & settings: `github-token`, `openrouter-key`, `openrouter-model`, `tavily-key`, `openalex-key`, `evidence-email`
+- Shell & layout: `desktop.left-panel-w`, `desktop.right-panel-w`, `shell.left-collapsed`, `shell.right-collapsed-v2`, `shell.detail-sections`, `notes.segment`
+- Working state: `review.v1`, `citation-basket.v1`, `files.staged.v1`, `panel-pr.v1`, `evidence-recent`, `llm-by-doc`
+- Files prefs: `files.expanded`, `files.pins`, `files.recent`, `files.sort`, `files.folders-first`, `files.sections`
+- Small caches: `mesh-proposals.v1`, `magic-guidelines.v2`, `guideline-sites.v1`
+- Transient probe: `storage-probe`
 
-Why here: per-device, survives reload, no server round-trip, and secrets must never leave the device. Cost:
-not shared across devices — each browser pastes its own PAT/keys.
+### 2. IndexedDB (device-local, structured/large)
 
-### 2. IndexedDB (this browser only, larger/structured)
+- `clinical-notes-vault` (`vault-cache.ts`): `bodies`, `meta` (tree + ETag, image/file indexes), `images`. Cleared on Disconnect.
+- `clinical-notes-editor` (`features/editor/draft-store.ts`): `drafts` per note path (text, frontmatter, snapshot base, pending image blobs). Separate DB so clearing vault cache never destroys unsaved edits. Autosaves with 500 ms debounce and flushes on `visibilitychange` / `pagehide`.
+- `clinical-notes-evidence` (`evidence/cache.ts`): `searches` (24 h TTL), `seen` (per-note diffing), `enrichment` (OpenAlex by DOI).
 
-- `clinical-notes-vault` (`vault-cache.ts`): `bodies` (note bodies by path+SHA for whole-vault search),
-  `meta` (tree + ETag, image and file indexes), `images` (fetched vault images). Disconnecting GitHub clears
-  it; bodies never go to the Worker.
-- `clinical-notes-editor` (`features/editor/draft-store.ts`): `drafts`, one per note path — draft
-  text/frontmatter, the snapshot it started from (base commit + blob SHAs + original text, for three-way
-  merge), and pending image blobs. Separate DB so clearing the vault cache never destroys unsaved writing.
-  Autosaved (500ms debounce, flushed on hide); Restore/Discard is offered, never silently overwritten.
-- `clinical-notes-evidence` (`evidence/cache.ts`): `searches` (24h search cache), `seen` (per-note seen-set
-  so re-checks surface only what's new), `enrichment` (OpenAlex by DOI).
+All IndexedDB access fails soft; draft write failures surface a warning banner and never block typing.
 
-All IndexedDB access fails soft: no DB means no cache, not a crash (draft save failures are named in the UI
-and never block typing).
+### 3. Server SQLite + blob store (`migrations/`)
 
-### 3. D1 + R2 (server staging, shared across devices)
+Migrations (`0001_init.sql` to `0004_recommendations.sql`, epoch-ms timestamps):
 
-D1 tables (`migrations/0001_init.sql` to `0004_recommendations.sql`, epoch-ms timestamps):
+- `notes` — review state for interacted notes (slug, repo path, review/batch due, outcome). Legacy `excerpt`/`summary` columns are excluded from the `noteOut` contract.
+- `flags`, `uncertainties`, `outbox`, `sync_state` — note verification flags, logged uncertainties, offline sync queue (`update_pr`, `files_pr`, inbox captures, search misses), and sync timestamps.
+- `watch_sources`, `evidence_inbox`, `jobs`, `audit_log` — guideline surveillance sources, deduped hits, run history, and audit trail.
+- `documents`, `doc_sections`, `recommendations` — ingested guideline PDFs, section metadata (text lives in `DocumentBlobStore`), and quote-gated extracted recommendations.
+- `_migrations` — created by `applyMigrations()` in `src/db-shim.ts` to record applied SQL files idempotently.
 
-- `notes` — review state for notes the user has interacted with (slug, repo path, review/batch due,
-  outcome); content still comes from GitHub and is merged client-side (`vault-merge.ts`). Legacy
-  `excerpt`/`summary` columns remain in the schema but are not in the `noteOut` contract and never reach the
-  client.
-- `flags` — note flags pending verification. `uncertainties` — logged uncertainties. `outbox` — pending sync
-  queue (`update_pr`, `files_pr`, inbox captures, search misses) waiting for GitHub; `synced_at` null =
-  still pending. `sync_state` — single-row last synced/refresh timestamps.
-- `watch_sources` — surveillance sources (PubMed queries, issuer registry pages; seeded Endo pilot + global
-  issuers in `0002`). `evidence_inbox` — detected guideline hits, deduped by `dedupe_key`, with status and
-  matched note slugs. `jobs` — surveillance job runs. `audit_log` — actor/action/entity trail.
-- `documents` — ingested PDFs (title, issuer, DOI, SHA-256, `r2_key`, status). `doc_sections` — parsed
-  sections (heading, page range; text itself in R2). `recommendations` — extracted recommendations with
-  verbatim `quote`, page, grade, thresholds, extraction method/confidence, unique per document+kind+label.
+Server actions (`shared/actions.ts`, 19 total): `getState`, `recordOutcome`, `logUncertainty`, `queueInboxCapture`, `queueUpdatePr`, `queueFilesPr`, `remapPendingPath`, `decideFlag`, `logSearchMiss`, `clearBatchOutcomes`, `markSynced`, `discardPending`, `listEvidenceInbox`, `decideEvidenceInbox`, `listDocuments`, `getDocument`, `listRecommendations`, `saveRecommendations`, `runSurveillanceNow`.
 
-R2 (`DOCS`): `pdf/<sha256>.pdf` originals and `sections/<docId>/all.json` (all section texts as one object —
-per-section objects blew the Worker subrequest limit on large guidelines). Re-uploading the same PDF (same
-SHA-256) refreshes its sections instead of duplicating the document.
+### 4. In-memory / transient state
 
-Why here: the queue, review state and evidence pipeline must be the same on phone and desktop, and the cron
-needs server-side state. Nothing here is the note of record.
+React state inside feature hooks and `App.tsx`, plus `app/server-state.ts` (one cached `getState` response refetched on `invalidateServerState()`). Everything here is reconstructible from stores 1–3 and GitHub.
 
-### 4. In-memory / server-state (ephemeral)
+## Sync, PR, and conflict model
 
-React state in App and feature hooks (open note, mode, panels, notices, in-progress searches/edits) plus
-`app/server-state.ts`: one cached `getState` response, refetched on `invalidateServerState()` (previous data
-stays on screen, one retry). Module-level caches mirror localStorage for the basket and staged files so the
-shell can read counts without mounting the feature. All of it is reconstructible from stores 1–3 + GitHub.
-
-## Sync / PR model
-
-- **Staged, then one atomic commit.** File ops stage locally (`files.staged.v1`) and overlay the tree;
-  editor saves and review updates build the exact proposed note text first (diff/merge review in the UI).
-  Submission is one Git Data API commit — blobs → tree on the parent → commit → ref update with `force:
-  false` (`github/update-pr.ts: atomicCommitEntries`). Note text, references, frontmatter, practice-log
-  entry and pending images land together or not at all. Never the base branch, never a force push.
-- **Same-branch reuse.** Note edits use `panel/edit-<slug>-<date>` (legacy `panel/update-…` still
-  recognised), file ops `panel/files-<date>`. An already-open PR for the note/batch is discovered from
-  GitHub and reused, so follow-ups commit onto the same branch/PR across devices; a same-day branch whose PR
-  creation failed is reused on retry. Committed file ops keep overlaying the tree until the PR merges.
-- **Conflict handling.** Saves check the snapshot the edit started from (blob SHAs / base body). If the note
-  moved underneath, nothing is submitted: `UpdateMergeNeededError` carries a three-way merge for review, or
-  `UpdateConflictError` stops with a named reason; the draft/queue row is always kept. A branch that moves
-  between check and ref update is rejected, not forced.
-- **Offline queue.** Captures, review updates and file batches that can't reach GitHub queue as D1 `outbox`
-  rows and sync on connect (`use-capture`, `use-inbox-sync`, `use-review-sync`, `use-files-sync`), then
-  `markSynced`. The Pending tray lists staged ops, drafts, basket and queued rows in one place.
-- **Inbox** uncertainties are GitHub Issues (labels, comments, close/reopen via `github/inbox.ts`), not D1
-  rows; D1 only queues captures until they can be opened as issues.
+- **Atomic commits, never `main`**: File ops stage locally (`files.staged.v1`) and overlay via `useEffectiveVault()`. Note edits and file batches submit as one Git Data API commit (`github/update-pr.ts`, `github/files-pr.ts`): blobs → tree → commit → ref update with `force: false`.
+- **Same-branch reuse**: Note edits target `panel/edit-<slug>-<date>` (legacy `panel/update-…` still recognised); file batches target `panel/files-<date>`. Open PRs are discovered and reused across devices.
+- **Three-way merge & conflict safety**: If the base note moved on GitHub after editing began, `UpdateMergeNeededError` opens `MergeReview` (`node-diff3` line-level merge + field-by-field frontmatter merge). Nothing is silently overwritten.
+- **Offline queue**: Failed or offline captures, review updates, and file batches queue in SQLite `outbox` and sync on reconnect through `use-capture`, `use-inbox-sync`, `use-review-sync`, and `use-files-sync`.
+- **Inbox**: Uncertainties are GitHub Issues managed via `client/src/github/inbox.ts`; SQLite only holds unsynced offline captures.
 
 ## Evidence pipeline
 
-Two halves: finding evidence for a note (client, deterministic), and watching for new guidelines (server +
-client).
+1. **Client search** (`client/src/evidence/*` + `features/evidence/`): concept extraction → editable query → PubMed, Europe PMC, MAGICapp, Tavily guideline-site lane, OpenAlex enrichment, and landmark registry → dedupe, region ranking (HK > Global > UK/US > AUS > EU), auto-widen ladder, 24 h cache + seen-set diff.
+2. **Surveillance** (`src/surveillance.ts`, triggered via `runSurveillanceNow` action): PubMed queries and issuer page hash checks over `watch_sources`, deduped into `evidence_inbox` with `jobs` and `audit_log` records.
+3. **PDF ingestion**: Client-side parsing with lazy pdf.js (`pdf-parse.ts` + `sectioning.ts`), uploaded via `POST /api/documents` (50 MB cap, SHA-256 deduplication; re-uploading refreshes sections).
+4. **Recommendation extraction** (`features/evidence/extraction.ts`): deterministic extraction first, optional OpenRouter BYOK assist per document. **Quote gate:** every extracted row must string-match the normalised source text or it is rejected and counted. Nothing auto-edits a note.
 
-1. **Search** (`evidence/` + `features/evidence/`): concepts from the note → editable query → lanes (PubMed
-   per evidence type, Europe PMC, MAGICapp, Tavily guideline sites, OpenAlex enrichment, landmark registry)
-   → dedupe, region-hierarchy ranking (HK > Global > UK/US > AUS > EU), concept-match scoring, auto-widen
-   ladder when too narrow, 24h cache + seen-set diff. Only search terms leave the device, browser-direct.
-2. **Surveillance** (`src/surveillance.ts`, weekly cron or `runSurveillanceNow`): PubMed queries (last 8
-   days) and issuer page hash checks over `watch_sources`; hits deduped into `evidence_inbox`; run recorded
-   in `jobs` + `audit_log`. No PAT, no patient data — public endpoints only.
-3. **Ingestion**: user uploads a PDF (or fetches a URL browser-direct; paywalls are never bypassed). Parsing
-   is client-side (pdf.js lazy chunk, `pdf-parse.ts` + `sectioning.ts`: headings, page anchors, running-head
-   removal), then `POST /api/documents` stores the PDF + section text in R2 and rows in
-   `documents`/`doc_sections` (50MB cap, SHA-256 dedupe). The inbox item is marked `ingested`.
-4. **Extraction** (`features/evidence/extraction.ts`): deterministic first (labelled Recommendation /
-   Practice Point statements with grades); optional LLM assist (OpenRouter BYOK, per-document toggle)
-   structures population/thresholds or extracts from unstructured guidelines. **Quote gate:** every row's
-   quote must string-match the source text (normalised) or the row is rejected and counted — deterministic
-   and LLM rows alike. Accepted rows save via `saveRecommendations` to `recommendations` with quote, page
-   and confidence for review in the documents panel. Nothing auto-edits a note.
+## Routing & lazy loading
 
-## Routing / lazy chunks
+Hand-rolled history routing (`client/src/app/routing.ts`, `use-route-sync.ts`, `use-scroll-sync.ts`, `use-note-stack.ts`) mirrors mode and open note:
 
-Hand-rolled routing (`app/routing.ts`, no router library): the URL mirrors mode + the one open note —
-`/review[/:slug]`, `/notes[/:slug]` (default; `/` and unknown paths redirect here), `/evidence[/:slug]`,
-`/inbox[/:slug]`, `/settings`. Deep links and back/forward work via `pushState`/`popstate`.
+- `/review[/:slug]`
+- `/notes[/:slug]` (default; `/` and unknown paths redirect here)
+- `/evidence[/:slug]`
+- `/inbox[/:slug]`
+- `/settings`
 
-Heavy surfaces load on first use and stay mounted after (`app/lazy-screens.tsx`): Evidence home/view, Files,
-Review, Inbox, capture, basket, Copilot, Settings, update editor, merge review; MDXEditor loads on first
-Edit (preloaded on intent) and pdf.js on first PDF ingest. Per-feature CSS is imported by the lazy
-component, so it ships in that chunk, not the initial load; `theme.css` holds tokens/shell/shared rules. The
-Worker 404s missing `/assets/*` chunks instead of SPA-falling-back, so a stale tab after redeploy gets a
-reload prompt, not a stuck spinner.
+Heavy surfaces load lazily and stay mounted after first visit (`client/src/app/lazy-screens.tsx`): `EvidenceHome`, `EvidenceView`, `Files`, `NoteEditor` (MDXEditor loads inside it on edit / intent preload), `CaptureSheet`, `MergeReview`, `BasketPanel`, `CopilotPanel`, `GithubPanel`, `ReviewHome`, `Inbox`, `InboxDetailPage`, `CaptureForm`. Per-feature CSS loads inside the corresponding lazy chunk.
 
-## Build / deploy
+## Structural guardrails & testing
 
-- npm (`packageManager: npm@10.9.2`). Vite 8 + React plugin + Tailwind v4 (`vite.config.ts`: root
-  `client/`, out `dist/`, code-split). Tailwind is effectively preflight + safe-area; styling is semantic
-  classes in `styles/*.css` (imported via `theme.css`) and per-feature CSS.
-- CI & deploy: PRs run `.github/workflows/ci.yml` (`npm ci` → `typecheck` → `check:structure` → `test` →
-  `build`). Pushes to `main` run `.github/workflows/deploy.yml` (same checks, then remote D1 migrations and
-  `wrangler deploy`), or `npm run deploy` by hand.
-- Preview first: `npm run dev` (runs `tsx server.ts` on port 3000 with Vite middleware and `D1Shim`), check
-  light/dark at phone width before opening a PR. Editor harness: `/preview.html` (`client/preview.html` +
-  `preview-main.tsx`, sample note, no GitHub needed) — dev-only, excluded from the production build.
-  Worker + local D1: `npm run db:migrate:local`, then `npm run build && npx wrangler dev`.
-- Agent pushes use snapshot `push-files`: UTF-8 text only, no deletions/binary/history, ≤2,000 files / 16MiB
-  per push, one batched push per PR. Deleted files and workflow changes may need the user's own commit (App
-  lacks Workflows permission).
+Run `npm run check:structure` (`scripts/check-structure.mjs`) to verify all 180 source files have:
 
-## Testing
+1. Zero circular dependencies across `client/src`, `src`, and `shared`.
+2. Zero direct `localStorage.` calls outside `client/src/storage.ts` and `client/src/github/diagnostics.ts`.
+3. Zero client imports reaching into server modules (`src/` or `server.ts`).
+4. Zero lower-layer (`client/src/lib/`, `client/src/evidence/`) imports from higher layers (`client/src/app/`, `client/src/features/`).
 
-`npm run typecheck` (client, worker, and server tsconfigs, strict), `npm run check:structure`
-(`scripts/check-structure.mjs`: zero circular deps, no direct `localStorage` leaks, no client→server or
-lower→higher layer imports), and `npm test` (`vitest run client/src && vitest run --root . tests`): 394
-tests across 45 files — 43 client suites (381 tests: files ops/links/trash, editor
-reconcile/merge/properties/wikilink, github PR paths, evidence extraction/sectioning, routing, shell) plus
-2 Worker/surveillance suites (13 tests) over `D1Shim`. `scripts/measure-extraction.ts` regression-measures
-extraction against a real guideline PDF. UI changes also need the preview check above; tests alone don't
-prove the deployed page.
+Tests (`npm test`):
 
-## Known gaps
+- **Client** (`vitest run client/src`): 43 files, 381 tests covering shell components, routing, note stack, effective-vault/files ops/links/trash/bulk, editor reconcile/merge/properties/wikilink/inline-edit, GitHub PR/diagnostics/batch paths, capture, copilot, pending tray, and evidence extraction/sectioning.
+- **Server** (`vitest run --root . tests`): 2 files, 13 tests covering `applyMigrations()` idempotency, all action handlers, Express HTTP routing, missing `/assets/*` 404 fallback, Access JWT gate rejection, and surveillance deduplication.
 
-- **Cloudflare Access gate is not configured**: `[vars]` `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` are commented out
-  in `wrangler.toml`, so `/api/*` is open to anyone who knows the URL (review state + queue readable; the
-  vault still needs the PAT). `src/access.ts` verifies the Access JWT once configured; `GET /api/health`
-  reports `"accessGate": true`. User's step — see README "Lock it down".
-- **Seeded D1 rows**: rows from the removed seed notes still sit server-side in `notes` (outcomes
-  preserved). The `noteOut` contract excludes `excerpt`/`summary`, so no seed content reaches the client; a
-  one-off purge migration is optional hygiene, not done.
-- Two editing paths (MDX editor + review `update-editor.tsx`) and thin test coverage on inbox sync / review
-  UI state remain, per the 2026-12-19 audit.
+## Known gaps & future work
+
+- **Deploy workflow needs updating for Express**: `.github/workflows/deploy.yml` still runs legacy Cloudflare `wrangler d1 migrations apply` and `wrangler deploy` steps even though `wrangler.toml`, `src/index.ts`, and `tsconfig.worker.json` were removed. Replace those steps with your Node/Express deployment pipeline.
+- **In-memory document blobs & default `:memory:` SQLite**: `server.ts` stores uploaded PDF/section blobs in memory (`createMemoryBlobStore()`), and SQLite defaults to `:memory:` when `DATABASE_PATH` is unset. Add a persistent `DocumentBlobStore` (disk or object storage) if ingested PDFs must survive restarts, and set `DATABASE_PATH` in production.
+- **No scheduled surveillance trigger in Express**: Removing Cloudflare Workers removed the automatic weekly cron trigger (`0 1 * * 1`). Surveillance still runs on demand via the `runSurveillanceNow` action; attach an external scheduler or `node-cron`/timer if automatic weekly runs are needed.
+- **Cloudflare Access is optional/unconfigured by default**: Set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in production to lock down `/api/*`.
+- **Minor layering inversion remaining**: `client/src/github/update-pr.ts` imports `applyFrontmatterOverrides` and types (`FrontmatterOverrides`, `MergeContext`) from `client/src/features/editor/merge.ts`. Extract those shared merge primitives into `client/src/lib/` and add `client/src/github/` to `check-structure.mjs`'s lower-layer rule to make the layering completely strict.
+- **Hand-rolled routing coordination**: `use-route-sync.ts`, `use-scroll-sync.ts`, `use-note-stack.ts`, and `routing.ts` continue to coordinate history/scroll/stack state manually; migrating to a standard router or tightening `advanceStudy` state updates is a worthwhile future cleanup.

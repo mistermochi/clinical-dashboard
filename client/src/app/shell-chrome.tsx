@@ -14,7 +14,7 @@ import type { ShellPanels } from "./use-shell-panels";
 /** Ribbon/drawer nav items + mode switching (panel reveal rules). */
 export function buildNavItems({
   mode, hasNote, studyRemaining, quickAddMenu, connected, panels,
-  goMode, goNotes, refreshInbox, setQuickAddMenu,
+  goMode, goNotes, refreshInbox, setQuickAddMenu, closeInboxDetail,
 }: {
   mode: Mode;
   hasNote: boolean;
@@ -26,6 +26,7 @@ export function buildNavItems({
   goNotes: (segment?: "search" | "folders") => void;
   refreshInbox: () => Promise<void>;
   setQuickAddMenu: Dispatch<SetStateAction<boolean>>;
+  closeInboxDetail?: () => void;
 }): { navItems: NavItem[]; addItem: NavItem; settingsItem: NavItem } {
   const { leftVisible, toggleLeft, isFullDesktop, isTablet, setLeftCollapsed, setDrawerOpen, setDetailsOpen } = panels;
   const topEntry = hasNote ? true : undefined;
@@ -34,6 +35,7 @@ export function buildNavItems({
       toggleLeft();
       return;
     }
+    closeInboxDetail?.();
     if (segment) goNotes(segment);
     else goMode(next);
     if (isFullDesktop) setLeftCollapsed(false);
@@ -162,6 +164,7 @@ export const ShellHeader = memo(function ShellHeader({
     setDetailsOpen, leftVisible, rightVisible, toggleLeft, toggleRight,
     focusMode,
   } = panels;
+  const showInboxDetail = Boolean(inboxDetail && mode === "inbox");
   return (
       <header className="app-header">
         <div className="app-header-inner">
@@ -195,6 +198,14 @@ export const ShellHeader = memo(function ShellHeader({
             >
               {IconBack}
             </IconButton>
+          ) : showInboxDetail ? (
+            <IconButton
+              type="button"
+              aria-label="Back to inbox"
+              onClick={closeInboxDetail}
+            >
+              {IconBack}
+            </IconButton>
           ) : topEntry ? (
             <IconButton
               type="button"
@@ -203,25 +214,21 @@ export const ShellHeader = memo(function ShellHeader({
             >
               {IconBack}
             </IconButton>
-          ) : inboxDetail ? (
-            <IconButton
-              type="button"
-              aria-label="Back to inbox"
-              onClick={closeInboxDetail}
-            >
-              {IconBack}
-            </IconButton>
           ) : null}
           <h1 className="app-title">
-            {topNote && mode !== "github" && !isPhone ? topNote.title : headerTitle}
+            {showInboxDetail && inboxDetail && !isPhone
+              ? inboxDetail.title
+              : topNote && mode !== "github" && !isPhone
+                ? topNote.title
+                : headerTitle}
           </h1>
-          {topNote && mode !== "github" && !isPhone && (
+          {topNote && mode !== "github" && !showInboxDetail && !isPhone && (
             <span className="app-header-path mono">{topNote.repoPath}</span>
           )}
           <div className="app-header-actions">
             {isPhone && (
               <>
-                {topEntry && topNote && mode !== "github" && (
+                {topEntry && topNote && mode !== "github" && !showInboxDetail && (
                   <button
                     type="button"
                     className="header-label-btn"
@@ -233,7 +240,7 @@ export const ShellHeader = memo(function ShellHeader({
                     {IconEdit}Edit
                   </button>
                 )}
-                {topEntry && mode !== "github" && (
+                {topEntry && mode !== "github" && !showInboxDetail && (
                   <button
                     type="button"
                     className="header-label-btn"
@@ -286,7 +293,7 @@ export const ShellHeader = memo(function ShellHeader({
                 >
                   {IconPanelLeft}
                 </IconButton>
-                {topNote && mode !== "github" && (
+                {topNote && mode !== "github" && !showInboxDetail && (
                 <IconButton
                   type="button"
                   aria-label={rightVisible ? "Collapse right panel" : "Expand right panel"}

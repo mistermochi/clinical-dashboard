@@ -1,344 +1,286 @@
-/* Moved verbatim from App.tsx (refactor Pass 2): lines 4195-4785. */
-import "./inbox.css";
-import { REPO, instantLabel, normText } from "../../app/helpers";
-import { type DisplayNote, KIND_LABEL_UI, type Notice, ageDays, ageLabel } from "../../app/types";
+import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  FileText,
+  Flag,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from "lucide-react";
+import { normText } from "../../app/helpers";
+import {
+  KIND_LABEL_UI,
+  ageLabel,
+  type CaptureInput,
+  type CaptureResult,
+  type DisplayNote,
+  type Notice,
+} from "../../app/types";
+import { ShadcnButton } from "../../components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../../components/ui/collapsible";
+import { Input } from "../../components/ui/input";
+import { Separator } from "../../components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import type { GithubConnection } from "../../github/base";
-import { type InboxIssue, type InboxKind, type IssueComment, addIssueComment, closeIssue, displayIssueBody, listIssueComments, reopenIssue, sortInboxIssues } from "../../github/inbox";
-
-import { Markdown } from "../../markdown";
-import { IconBook, IconCheck, IconChev, IconClock, IconComment, IconExt, IconFlag, IconLink, IconSync } from "../../ui/icons";
-import { Badge, Button, Chip, ConfirmButton, IconButton, ListRow, TextArea } from "../../ui/primitives";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  INBOX_KINDS,
+  similarOpenIssues,
+  sortInboxIssues,
+  type InboxIssue,
+  type InboxKind,
+} from "../../github/inbox";
+import { cn } from "../../lib/utils";
+import { ConfirmButton, Select } from "../../ui/primitives";
+import { findLinkedNote, groupOpenIssues, isStaleIssue, summarizeInbox } from "./inbox-helpers";
 import { type QueuedCapture } from "./queued";
+
+export { InboxDetailPage } from "./inbox-detail";
+
+const QUICK_KIND_LABEL: Record<InboxKind, string> = {
+  uncertainty: "Uncertainty",
+  "lookup-later": "Look up",
+  "search-miss": "Search miss",
+};
 
 export function InboxIssueRow({
   issue,
   notes,
+  active = false,
   onIssueSelected,
 }: {
   issue: InboxIssue;
   notes: DisplayNote[];
+  active?: boolean;
   onIssueSelected: (issue: InboxIssue) => void;
 }) {
-  const linkedNote = useMemo(() => {
-    if (issue.linkedNotePath) {
-      const byPath = notes.find(
-        (n) => n.repoPath.toLowerCase() === issue.linkedNotePath?.toLowerCase(),
-      );
-      if (byPath) return byPath;
-    }
-    if (issue.linkedNoteTitle)
-      return (
-        notes.find((n) => normText(n.title) === normText(issue.linkedNoteTitle ?? "")) ??
-        null
-      );
-    return null;
-  }, [issue.linkedNotePath, issue.linkedNoteTitle, notes]);
-
-  const stale = issue.state === "open" && ageDays(issue.createdAt) > 30;
+  const linkedNote = useMemo(() => findLinkedNote(issue, notes), [issue, notes]);
+  const stale = isStaleIssue(issue);
+  const metaParts: string[] = [KIND_LABEL_UI[issue.kind]];
+  if (linkedNote?.title || issue.linkedNoteTitle)
+    metaParts.push(linkedNote?.title ?? issue.linkedNoteTitle ?? "");
+  else if (issue.specialty)
+    metaParts.push(issue.specialty);
+  metaParts.push(
+    issue.state === "closed" && issue.closedAt
+      ? `closed ${ageLabel(issue.closedAt)}`
+      : ageLabel(issue.createdAt),
+  );
+  if (issue.comments > 0)
+    metaParts.push(`${issue.comments} ${issue.comments === 1 ? "note" : "notes"}`);
 
   return (
-    <li className={`inbox-row${issue.state === "closed" ? " is-closed" : ""}`}>
-      <ListRow
+    <li>
+      <button
         type="button"
-        className="inbox-row-btn"
+        data-inbox-row={issue.number}
+        aria-current={active ? "page" : undefined}
         onClick={() => onIssueSelected(issue)}
+        className={cn(
+          "flex w-full cursor-pointer flex-col gap-0.5 rounded-md px-2.5 py-2.5 text-left transition-colors outline-none min-h-[44px]",
+          "focus-visible:ring-2 focus-visible:ring-ring",
+          active
+            ? "bg-accent text-foreground"
+            : "hover:bg-accent/70 text-foreground",
+          issue.state === "closed" && "opacity-75",
+        )}
       >
-        <span className="row-main">
-          <span className="inbox-tags">
-            <Badge className={`kind-tag kind-${issue.kind}`}>
-              {KIND_LABEL_UI[issue.kind]}
-            </Badge>
-            {issue.priorityHigh && (
-              <Badge className="kind-priority">{IconFlag}High</Badge>
-            )}
-            {stale && <Badge className="kind-stale">{IconClock}Stale</Badge>}
-            {issue.state === "closed" && (
-              <Badge className="kind-closed">Resolved</Badge>
-            )}
-          </span>
-          <span className="row-title">{issue.title}</span>
-          <span className="row-meta">
-            #{issue.number} · {ageLabel(issue.createdAt)}
-            {issue.specialty ? ` · ${issue.specialty}` : ""}
-            {issue.linkedNoteTitle || linkedNote
-              ? ` · ${linkedNote?.title ?? issue.linkedNoteTitle}`
-              : ""}
-            {` · ${issue.comments} ${issue.comments === 1 ? "comment" : "comments"}`}
-            {issue.state === "closed" && issue.closedAt
-              ? ` · closed ${ageLabel(issue.closedAt)}`
-              : ""}
-          </span>
+        <span className="line-clamp-2 text-[13.5px] font-medium leading-snug text-foreground">
+          {issue.title}
         </span>
-      </ListRow>
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+          {issue.priorityHigh && issue.state === "open" && (
+            <>
+              <span className="inline-flex items-center gap-0.5 font-medium text-destructive">
+                <Flag className="size-3" aria-hidden="true" />
+                High
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          {stale && (
+            <>
+              <span className="inline-flex items-center gap-0.5 font-medium text-[var(--flag)]">
+                <Clock className="size-3" aria-hidden="true" />
+                Stale
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          <span className="truncate">{metaParts.join(" · ")}</span>
+        </span>
+      </button>
     </li>
   );
 }
 
-/* Full-screen/drawer detail view for an inbox issue, mirroring the
- * NotePage pattern: list on the left panel, detail in the main panel. */
-export function InboxDetailPage({
-  issue,
-  notes,
-  github,
-  onClose,
-  onOpenNote,
-  onNotice,
-  onIssueChanged,
+function QuickCaptureBar({
+  connected,
+  issues,
+  inputRef,
+  onCapture,
+  onIssueSelected,
 }: {
-  issue: InboxIssue;
-  notes: DisplayNote[];
-  github: GithubConnection | null;
-  onClose: () => void;
-  onOpenNote: (slug: string, heading?: string) => void;
-  onNotice: (notice: Notice) => void;
-  onIssueChanged: (issue: InboxIssue) => void;
+  connected: boolean;
+  issues: InboxIssue[] | null;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  onCapture: (input: CaptureInput) => Promise<CaptureResult>;
+  onIssueSelected: (issue: InboxIssue) => void;
 }) {
-  const [comments, setComments] = useState<IssueComment[] | null>(null);
-  const [commentsError, setCommentsError] = useState<string | null>(null);
-  /* One box, three submit actions (audit P1-15): comment vs
-   * resolve were two near-identical textareas. */
-  const [draftText, setDraftText] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [question, setQuestion] = useState("");
+  const [kind, setKind] = useState<InboxKind>("uncertainty");
+  const [priorityHigh, setPriorityHigh] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const answerPostedRef = useRef<string | null>(null);
-  const stale = issue.state === "open" && ageDays(issue.createdAt) > 30;
 
-  const loadComments = useCallback(async () => {
-    if (!github) return;
-    setCommentsError(null);
-    try {
-      setComments(await listIssueComments(github, issue.number));
-    } catch (e) {
-      setCommentsError(e instanceof Error ? e.message : "Could not load comments. Try again.");
-    }
-  }, [github, issue.number]);
+  const trimmed = question.trim();
+  const similar = useMemo(
+    () =>
+      expanded && trimmed.length >= 4 && issues
+        ? similarOpenIssues(trimmed, issues, 2)
+        : [],
+    [expanded, trimmed, issues],
+  );
 
-  useEffect(() => {
-    if (comments === null && github) void loadComments();
-  }, [comments, github, loadComments]);
-
-  const addComment = async () => {
-    if (!github) return;
-    const text = draftText.trim();
-    if (!text) {
-      setError("Write the comment first.");
-      return;
-    }
-    setBusy("comment");
+  const submit = async () => {
+    if (!trimmed || saving) return;
+    setSaving(true);
     setError(null);
     try {
-      const comment = await addIssueComment(github, issue.number, text);
-      setComments((prev) => [...(prev ?? []), comment]);
-      setDraftText("");
-      onIssueChanged({ ...issue, comments: issue.comments + 1 });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not post that comment.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const resolve = async (mode: "answered" | "note-updated") => {
-    if (!github) return;
-    const text = draftText.trim();
-    /* "Note updated" needs no answer text (audit P1-15). */
-    if (!text && mode === "answered") {
-      setError("Write the answer first — or use Note updated.");
-      return;
-    }
-    setBusy(mode);
-    setError(null);
-    try {
-      if (answerPostedRef.current !== `${mode}:${text}`) {
-        const comment = await addIssueComment(
-          github,
-          issue.number,
-          [
-            "## Resolution",
-            "",
-            ...(text ? [text, ""] : []),
-            mode === "note-updated"
-              ? "Closed as resolved — note updated."
-              : "Closed as resolved — answered, no note change needed.",
-          ].join("\n"),
-        );
-        answerPostedRef.current = `${mode}:${text}`;
-        setComments((prev) => [...(prev ?? []), comment]);
-      }
-      await closeIssue(github, issue.number);
-      setDraftText("");
-      onIssueChanged({
-        ...issue,
-        state: "closed",
-        stateReason: "completed",
-        closedAt: new Date().toISOString(),
-        comments: issue.comments + 1,
+      await onCapture({
+        kind,
+        question: trimmed,
+        context: "",
+        priorityHigh,
+        note: null,
       });
-      onNotice({
-        text: mode === "note-updated" ? "Resolved — note updated." : "Resolved.",
-        url: issue.url,
-        urlLabel: `Issue #${issue.number}`,
-      });
-      onClose();
+      setQuestion("");
+      setPriorityHigh(false);
+      setExpanded(false);
+      inputRef.current?.focus();
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? `${e.message}${answerPostedRef.current === `${mode}:${text}` ? " Answer posted; tap resolve again to retry closing." : ""}`
-          : "Could not resolve that. Try again.",
-      );
+      setError(e instanceof Error ? e.message : "Could not log that gap.");
     } finally {
-      setBusy(null);
+      setSaving(false);
     }
   };
 
-  const reopen = async () => {
-    if (!github) return;
-    setBusy("reopen");
-    setError(null);
-    try {
-      await reopenIssue(github, issue.number);
-      onIssueChanged({ ...issue, state: "open", stateReason: null, closedAt: null });
-      onNotice({ text: "Reopened.", url: issue.url, urlLabel: `Issue #${issue.number}` });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not reopen that.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const linkedNote = useMemo(() => {
-    if (issue.linkedNotePath) {
-      const byPath = notes.find(
-        (n) => n.repoPath.toLowerCase() === issue.linkedNotePath?.toLowerCase(),
-      );
-      if (byPath) return byPath;
-    }
-    if (issue.linkedNoteTitle)
-      return (
-        notes.find((n) => normText(n.title) === normText(issue.linkedNoteTitle ?? "")) ??
-        null
-      );
-    return null;
-  }, [issue.linkedNotePath, issue.linkedNoteTitle, notes]);
+  const showControls = expanded || trimmed.length > 0;
 
   return (
-    <section className="inbox-detail" aria-label={`Issue #${issue.number}`}>
-      <header className="inbox-detail-head">
-        <IconButton type="button" aria-label="Back to inbox" onClick={onClose}>
-          {IconChev}
-        </IconButton>
-        <h1>{issue.title}</h1>
-        <div className="inbox-tags">
-          <Badge className={`kind-tag kind-${issue.kind}`}>
-            {KIND_LABEL_UI[issue.kind]}
-          </Badge>
-          {issue.priorityHigh && <Badge className="kind-priority">{IconFlag}High</Badge>}
-          {stale && <Badge className="kind-stale">{IconClock}Stale</Badge>}
-          {issue.state === "closed" && <Badge className="kind-closed">Resolved</Badge>}
-        </div>
-      </header>
-      <div className="inbox-detail-body">
-        {displayIssueBody(issue.body) ? (
-          <Markdown
-            source={displayIssueBody(issue.body)}
-            notes={notes}
-            onOpenNote={onOpenNote}
-            repoPath={issue.linkedNotePath ?? undefined}
-          />
-        ) : null}
-        <div className="inbox-links">
-          {linkedNote ? (
-            <Button variant="text" type="button" onClick={() => onOpenNote(linkedNote.slug)}>
-              {IconLink}
-              {linkedNote.title}
-            </Button>
-          ) : issue.linkedNotePath ? (
-            <a
-              className="ui-btn ui-btn--text"
-              href={`${REPO}${issue.linkedNotePath.split("/").map(encodeURIComponent).join("/")}`}
-              target="_blank"
-              rel="noopener"
-            >
-              {IconLink}
-              {issue.linkedNoteTitle ?? issue.linkedNotePath} {IconExt}
-            </a>
-          ) : null}
-          <a className="ui-btn ui-btn--text ui-btn--text-quiet" href={issue.url} target="_blank" rel="noopener">
-            Issue #{issue.number} {IconExt}
-          </a>
-        </div>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+      onBlur={(e) => {
+        if (
+          !trimmed &&
+          !e.currentTarget.contains(e.relatedTarget as Node | null)
+        ) {
+          setExpanded(false);
+        }
+      }}
+      className="rounded-lg border border-border bg-card p-2 transition-colors focus-within:border-ring/60"
+      aria-label="Quick capture knowledge gap"
+    >
+      <div className="flex items-center gap-1.5">
+        <Plus className="ml-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <Input
+          ref={inputRef}
+          value={question}
+          maxLength={300}
+          placeholder="What's missing or unclear?"
+          aria-label="Log a knowledge gap"
+          onFocus={() => setExpanded(true)}
+          onChange={(e) => {
+            setQuestion(e.target.value);
+            if (error) setError(null);
+          }}
+          className="h-8 border-0 bg-transparent px-1 text-[13.5px] shadow-none focus-visible:ring-0"
+        />
+        {trimmed.length > 0 && (
+          <ShadcnButton
+            type="submit"
+            variant="default"
+            size="sm"
+            className="h-7 px-2.5 text-xs"
+            disabled={saving}
+          >
+            {saving ? "Saving…" : connected ? "Log" : "Queue"}
+          </ShadcnButton>
+        )}
+      </div>
 
-        <div className="inbox-comments">
-          <h3>
-            {IconComment}Comments
-            {comments ? ` · ${comments.length}` : ` · ${issue.comments}`}
-          </h3>
-          {!github ? null : comments === null && !commentsError ? (
-            <p className="inbox-note">Loading…</p>
-          ) : commentsError ? (
-            <p className="form-error">
-              {commentsError}{" "}
-              <Button variant="text" type="button" onClick={() => void loadComments()}>
-                Retry
-              </Button>
+      {showControls && (
+        <div className="mt-2 flex flex-col gap-2 border-t border-border pt-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {INBOX_KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={kind === k}
+                onClick={() => setKind(k)}
+                className={cn(
+                  "cursor-pointer whitespace-nowrap rounded-sm px-2 py-1 text-[11.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  kind === k
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {QUICK_KIND_LABEL[k]}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-pressed={priorityHigh}
+              onClick={() => setPriorityHigh((v) => !v)}
+              className={cn(
+                "ml-auto inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-sm px-2 py-1 text-[11.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                priorityHigh
+                  ? "bg-destructive/15 text-destructive"
+                  : "bg-muted text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Flag className="size-3" aria-hidden="true" />
+              High
+            </button>
+          </div>
+          {!connected && (
+            <p className="px-1 text-[11.5px] text-muted-foreground">
+              Offline — saves to Queued until GitHub connects.
             </p>
-          ) : comments && comments.length === 0 ? null : (
-            <ul className="comment-list">
-              {(comments ?? []).map((comment) => (
-                <li key={comment.id}>
-                  <p className="comment-meta">
-                    {comment.author ? `${comment.author} · ` : ""}
-                    {instantLabel(comment.createdAt)}
-                  </p>
-                  <Markdown
-                    source={displayIssueBody(comment.body)}
-                    notes={notes}
-                    onOpenNote={onOpenNote}
-                    repoPath={issue.linkedNotePath ?? undefined}
-                  />
-                </li>
-              ))}
-            </ul>
           )}
-          {github && issue.state === "open" && (
-            <div className="comment-form">
-              <label htmlFor={`reply-${issue.number}`}>Comment or resolve</label>
-              <TextArea
-                id={`reply-${issue.number}`}
-                value={draftText}
-                maxLength={8000}
-                onChange={(e) => setDraftText(e.target.value)}
-                placeholder="Finding, source or answer"
-                rows={3}
-              />
-              <div className="u-row">
-                <Button variant="text" type="button" disabled={busy !== null} onClick={() => void addComment()}>
-                  {busy === "comment" ? "Posting…" : "Post comment"}
-                </Button>
-                <Button variant="text" type="button" disabled={busy !== null} onClick={() => void resolve("answered")}>
-                  {IconCheck}
-                  {busy === "answered" ? "Closing…" : "Answered"}
-                </Button>
-                <Button variant="text" type="button" disabled={busy !== null} onClick={() => void resolve("note-updated")}>
-                  {IconBook}
-                  {busy === "note-updated" ? "Closing…" : "Note updated"}
-                </Button>
-              </div>
+          {similar.length > 0 && (
+            <div className="flex flex-col gap-1 rounded-md bg-muted/60 px-2 py-1.5 text-xs">
+              <span className="font-medium text-muted-foreground">Similar open gap</span>
+              {similar.map((item) => (
+                <button
+                  key={item.number}
+                  type="button"
+                  onClick={() => onIssueSelected(item)}
+                  className="cursor-pointer truncate text-left text-foreground underline-offset-2 hover:underline"
+                >
+                  #{item.number} · {item.title}
+                </button>
+              ))}
             </div>
           )}
+          {error && (
+            <p className="px-1 text-xs font-medium text-destructive" role="alert">
+              {error}
+            </p>
+          )}
         </div>
-
-        {error && <p className="form-error">{error}</p>}
-      </div>
-      {issue.state === "closed" && github && (
-        <footer className="inbox-detail-foot">
-          <Button variant="text" quiet type="button" disabled={busy !== null} onClick={() => void reopen()}>
-            {busy === "reopen" ? "Reopening…" : "Reopen"}
-          </Button>
-        </footer>
       )}
-    </section>
+    </form>
   );
 }
 
@@ -351,11 +293,13 @@ export function Inbox({
   queued,
   syncing,
   syncError,
+  activeIssueNumber = null,
   onRefresh,
   onSyncQueued,
   onDiscardQueued,
   onIssueSelected,
   onOpenNote,
+  onCapture,
   goGithub,
   onOpenPending,
 }: {
@@ -367,24 +311,29 @@ export function Inbox({
   queued: QueuedCapture[];
   syncing: boolean;
   syncError: string | null;
+  activeIssueNumber?: number | null;
   onRefresh: () => void;
   onSyncQueued: () => void;
-  /** Discard one queued capture (audit P1-15 dead end). */
   onDiscardQueued?: (pendingId: number) => Promise<void>;
-  /** Select an inbox issue to open its detail view. */
   onIssueSelected: (issue: InboxIssue) => void;
   onOpenNote: (slug: string, heading?: string) => void;
+  onCapture?: (input: CaptureInput) => Promise<CaptureResult>;
   onNotice: (notice: Notice) => void;
   goGithub: () => void;
-  /** Queued captures also live in the unified Pending tray. */
   onOpenPending?: () => void;
 }) {
+  const [tab, setTab] = useState<"open" | "queued" | "resolved">(
+    !github && queued.length > 0 ? "queued" : "open",
+  );
+  const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<InboxKind | "all">("all");
   const [highOnly, setHighOnly] = useState(false);
-  const [showResolved, setShowResolved] = useState(false);
-  const [resolvedCount, setResolvedCount] = useState(20);
+  const [resolvedLimit, setResolvedLimit] = useState(20);
   const [queuedOpen, setQueuedOpen] = useState<number | null>(null);
   const [discardError, setDiscardError] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const quickInputRef = useRef<HTMLInputElement>(null);
+  const listRootRef = useRef<HTMLDivElement>(null);
 
   const open = useMemo(
     () => sortInboxIssues((issues ?? []).filter((i) => i.state === "open")),
@@ -394,224 +343,467 @@ export function Inbox({
     () => sortInboxIssues((issues ?? []).filter((i) => i.state === "closed")),
     [issues],
   );
-  const visibleOpen = open.filter(
-    (i) => (kindFilter === "all" || i.kind === kindFilter) && (!highOnly || i.priorityHigh),
+  const stats = useMemo(() => summarizeInbox(issues), [issues]);
+
+  const needle = search.trim().toLowerCase();
+  const visibleOpen = useMemo(
+    () =>
+      open.filter((issue) => {
+        if (kindFilter !== "all" && issue.kind !== kindFilter) return false;
+        if (highOnly && !issue.priorityHigh) return false;
+        if (!needle) return true;
+        return (
+          issue.title.toLowerCase().includes(needle) ||
+          (issue.linkedNoteTitle ?? "").toLowerCase().includes(needle) ||
+          (issue.specialty ?? "").toLowerCase().includes(needle) ||
+          `#${issue.number}`.includes(needle)
+        );
+      }),
+    [open, kindFilter, highOnly, needle],
   );
-  const highCount = open.filter((i) => i.priorityHigh).length;
-  const kindCount = (kind: InboxKind) => open.filter((i) => i.kind === kind).length;
+
+  const groups = useMemo(() => groupOpenIssues(visibleOpen), [visibleOpen]);
+  const hasActiveFilter = kindFilter !== "all" || highOnly || needle.length > 0;
+
+  const handleListKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const target = e.target as HTMLElement;
+    if (target.closest("input, textarea, select")) return;
+    const rows = Array.from(
+      listRootRef.current?.querySelectorAll<HTMLButtonElement>("[data-inbox-row]") ?? [],
+    );
+    if (rows.length === 0) return;
+    const focused = target.closest<HTMLButtonElement>("[data-inbox-row]");
+    const currentIdx = focused ? rows.indexOf(focused) : -1;
+    const nextIdx =
+      e.key === "ArrowDown"
+        ? Math.min(rows.length - 1, currentIdx + 1)
+        : Math.max(0, currentIdx <= 0 ? 0 : currentIdx - 1);
+    const nextRow = rows[nextIdx];
+    if (!nextRow) return;
+    e.preventDefault();
+    nextRow.focus();
+    nextRow.scrollIntoView({ block: "nearest" });
+  };
 
   return (
-    <section aria-label="Inbox">
-      <div className="inbox-bar" aria-live="polite">
-        <span className="inbox-count">
+    <section
+      ref={listRootRef}
+      aria-label="Inbox"
+      onKeyDown={handleListKeyDown}
+      className="flex flex-col gap-3"
+    >
+      {onCapture && (
+        <QuickCaptureBar
+          connected={Boolean(github)}
+          issues={issues}
+          inputRef={quickInputRef}
+          onCapture={onCapture}
+          onIssueSelected={onIssueSelected}
+        />
+      )}
+
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <p className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
           {github
             ? loading && issues === null
-              ? "Loading…"
-              : `${open.length} open${highCount ? ` · ${highCount} high` : ""}`
-            : "Not connected"}
-        </span>
-        {queued.length > 0 && <span className="pending-count">{queued.length} queued</span>}
+              ? "Loading gaps…"
+              : [
+                  `${stats.openCount} open`,
+                  ...(stats.resolvedThisWeek > 0
+                    ? [`${stats.resolvedThisWeek} resolved this week`]
+                    : []),
+                  ...(stats.staleCount > 0 ? [`${stats.staleCount} stale`] : []),
+                ].join(" · ")
+            : queued.length > 0
+              ? `${queued.length} queued offline`
+              : "Not connected"}
+        </p>
         {github ? (
-          <IconButton
+          <ShadcnButton
             type="button"
-           
+            variant="ghost"
+            size="icon"
+            className="size-7 shrink-0"
             aria-label="Refresh Inbox"
             disabled={loading}
             onClick={onRefresh}
           >
-            {IconSync}
-          </IconButton>
+            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} aria-hidden="true" />
+          </ShadcnButton>
         ) : (
-          <Button variant="text" quiet type="button" onClick={goGithub}>
+          <ShadcnButton type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={goGithub}>
             Connect GitHub
-          </Button>
+          </ShadcnButton>
         )}
       </div>
+
       {error && (
-        <p className="form-error" role="alert">
-          {error}{" "}
-          <Button variant="text" type="button" onClick={onRefresh}>
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          role="alert"
+        >
+          <span>{error}</span>
+          <ShadcnButton type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-destructive" onClick={onRefresh}>
             Retry
-          </Button>
-        </p>
+          </ShadcnButton>
+        </div>
       )}
       {syncError && (
-        <p className="form-error" role="alert">
+        <p
+          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          role="alert"
+        >
           {syncError}
         </p>
       )}
 
-      {queued.length > 0 && (
-        <div className="queued-box">
-          <h2>
-            {IconClock}Queued ({queued.length})
-          </h2>
-          <ul>
-            {queued.map((q) => {
-              const expanded = queuedOpen === q.pendingId;
-              const linked = q.draft.notePath
-                ? notes.find((n) => n.repoPath.toLowerCase() === q.draft.notePath?.toLowerCase())
-                : q.draft.noteTitle
-                  ? notes.find((n) => normText(n.title) === normText(q.draft.noteTitle ?? ""))
-                  : undefined;
-              return (
-              <li key={q.pendingId}>
+      <Tabs
+        value={tab}
+        onValueChange={(v) => setTab(v as "open" | "queued" | "resolved")}
+      >
+        <TabsList aria-label="Inbox sections">
+          <TabsTrigger value="open" className="tabular-nums">
+            {github && issues !== null ? `Open (${open.length})` : "Open"}
+          </TabsTrigger>
+          <TabsTrigger value="queued" className="tabular-nums">
+            {queued.length > 0 ? `Queued (${queued.length})` : "Queued"}
+          </TabsTrigger>
+          <TabsTrigger value="resolved" className="tabular-nums">
+            {github && issues !== null ? `Resolved (${resolved.length})` : "Resolved"}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="open" className="flex flex-col gap-2.5 pt-0.5">
+          {github && issues !== null && open.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Filter gaps…"
+                  aria-label="Filter open gaps"
+                  className="h-9 pl-8 text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Select
+                  aria-label="Filter by kind"
+                  value={kindFilter}
+                  onChange={(e) => setKindFilter(e.target.value as InboxKind | "all")}
+                  className="flex-1 text-xs"
+                >
+                  <option value="all">All kinds</option>
+                  {INBOX_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABEL_UI[k]}
+                    </option>
+                  ))}
+                </Select>
                 <button
                   type="button"
-                  className="queued-row-btn"
-                  aria-expanded={expanded}
-                  aria-label={`${expanded ? "Hide" : "Show"} queued capture: ${q.draft.question}`}
-                  onClick={() => setQueuedOpen(expanded ? null : q.pendingId)}
+                  aria-pressed={highOnly}
+                  onClick={() => setHighOnly((v) => !v)}
+                  className={cn(
+                    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    highOnly
+                      ? "border-destructive/40 bg-destructive/10 text-destructive"
+                      : "border-input bg-background text-muted-foreground hover:text-foreground",
+                  )}
                 >
-                  <span className="inbox-tags">
-                    <Badge className={`kind-tag kind-${q.draft.kind}`}>
-                      {KIND_LABEL_UI[q.draft.kind]}
-                    </Badge>
-                    {q.draft.priorityHigh && (
-                      <Badge className="kind-priority">{IconFlag}High</Badge>
-                    )}
-                  </span>
-                  <span className="queued-q">{q.draft.question}</span>
-                  <span className="row-meta">
-                    {ageLabel(q.createdAt)}
-                    {q.draft.noteTitle ? ` · ${q.draft.noteTitle}` : ""}
-                    {" · queued — opens as an issue on sync"}
-                  </span>
+                  <Flag className="size-3" aria-hidden="true" />
+                  High
                 </button>
-                {expanded && (
-                  <div className="queued-detail">
-                    {q.draft.context && <p>{q.draft.context}</p>}
-                    <div className="u-row">
-                      {linked && (
-                        <Button variant="text" type="button" onClick={() => onOpenNote(linked.slug)}>
-                          {IconLink}{linked.title}
-                        </Button>
-                      )}
-                      {onDiscardQueued && (
-                        <ConfirmButton
-                          variant="text"
-                          danger
-                          type="button"
-                          confirmLabel="Discard queued capture? Tap again"
-                          onConfirm={() => {
-                            setDiscardError(null);
-                            onDiscardQueued(q.pendingId).catch((e: unknown) =>
-                              setDiscardError(e instanceof Error ? e.message : "Could not discard that capture."),
-                            );
-                          }}
-                        >
-                          Discard
-                        </ConfirmButton>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </li>
-              );
-            })}
-          </ul>
-          {discardError && <p className="form-error" role="alert">{discardError}</p>}
-          {github && (
-            <Button variant="text"
-              type="button"
-
-              disabled={syncing}
-              onClick={onSyncQueued}
-            >
-              {IconSync}
-              {syncing ? "Syncing…" : "Sync now"}
-            </Button>
+              </div>
+            </div>
           )}
-          {onOpenPending && (
-            <Button variant="text" quiet type="button" onClick={onOpenPending}>
-              See all pending
-            </Button>
-          )}
-        </div>
-      )}
 
-      {github && issues !== null && open.length > 0 && (
-        <div className="chip-row" role="group" aria-label="Filter Inbox">
-          <Chip small
-            type="button"
-           
-            aria-pressed={kindFilter === "all" && !highOnly}
-            onClick={() => {
-              setKindFilter("all");
-              setHighOnly(false);
-            }}
-          >
-            All <span className="chip-count">{open.length}</span>
-          </Chip>
-          {(Object.keys(KIND_LABEL_UI) as InboxKind[]).map((kind) => (
-            <Chip small
-              key={kind}
-              type="button"
-             
-              aria-pressed={kindFilter === kind}
-              onClick={() => setKindFilter(kindFilter === kind ? "all" : kind)}
-            >
-              {KIND_LABEL_UI[kind]} <span className="chip-count">{kindCount(kind)}</span>
-            </Chip>
-          ))}
-          <Chip small
-            type="button"
-            className="priority-chip"
-            aria-pressed={highOnly}
-            onClick={() => setHighOnly((v) => !v)}
-          >
-            {IconFlag}High <span className="chip-count">{highCount}</span>
-          </Chip>
-        </div>
-      )}
-
-      {github && issues !== null && visibleOpen.length === 0 && (
-        <p className="queue-empty">{open.length === 0 ? "Inbox clear." : "No matches."}</p>
-      )}
-      {visibleOpen.length > 0 && (
-        <ul className="notes-list inbox-list">
-          {visibleOpen.map((issue) => (
-            <InboxIssueRow
-              key={issue.number}
-              issue={issue}
-              notes={notes}
-              onIssueSelected={onIssueSelected}
-            />
-          ))}
-        </ul>
-      )}
-
-      {resolved.length > 0 && (
-        <div className="resolved-box">
-          <Button variant="text" quiet
-            type="button"
-           
-            aria-expanded={showResolved}
-            onClick={() => setShowResolved((v) => !v)}
-          >
-            {showResolved ? "Hide" : "Show"} resolved ({resolved.length})
-          </Button>
-          {showResolved && (
-            <ul className="notes-list inbox-list">
-              {resolved.slice(0, resolvedCount).map((issue) => (
+          {!github ? (
+            <div className="flex flex-col items-start gap-2 rounded-lg border border-border bg-muted/40 p-4 text-sm">
+              <p className="font-medium text-foreground">Connect GitHub to sync your gaps</p>
+              <p className="text-xs text-muted-foreground">
+                You can still capture questions above — they queue safely here until you connect.
+              </p>
+              <ShadcnButton type="button" variant="outline" size="sm" onClick={goGithub}>
+                Connect GitHub
+              </ShadcnButton>
+            </div>
+          ) : loading && issues === null ? (
+            <div className="flex flex-col gap-1.5" role="status" aria-label="Loading open gaps">
+              <div className="h-14 animate-pulse rounded-md bg-muted" />
+              <div className="h-14 animate-pulse rounded-md bg-muted" />
+              <div className="h-14 animate-pulse rounded-md bg-muted" />
+            </div>
+          ) : visibleOpen.length === 0 ? (
+            <div className="flex flex-col items-start gap-2 py-6 px-1 text-sm">
+              <p className="font-medium text-foreground">
+                {hasActiveFilter ? "No matching gaps." : "All caught up."}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {hasActiveFilter
+                  ? "Try clearing your search or kind filter."
+                  : "Record a question above whenever something feels unclear."}
+              </p>
+              {hasActiveFilter ? (
+                <ShadcnButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSearch("");
+                    setKindFilter("all");
+                    setHighOnly(false);
+                  }}
+                >
+                  Clear filters
+                </ShadcnButton>
+              ) : onCapture ? (
+                <ShadcnButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => quickInputRef.current?.focus()}
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  Log first gap
+                </ShadcnButton>
+              ) : null}
+            </div>
+          ) : groups.length === 1 ? (
+            <ul className="flex flex-col gap-0.5">
+              {groups[0]!.items.map((issue) => (
                 <InboxIssueRow
                   key={issue.number}
                   issue={issue}
                   notes={notes}
+                  active={activeIssueNumber === issue.number}
                   onIssueSelected={onIssueSelected}
                 />
               ))}
             </ul>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {groups.map((group) => {
+                const isOpen = !(collapsedGroups[group.id] ?? false);
+                return (
+                  <Collapsible
+                    key={group.id}
+                    open={isOpen}
+                    onOpenChange={(next) =>
+                      setCollapsedGroups((prev) => ({ ...prev, [group.id]: !next }))
+                    }
+                  >
+                    <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <span className="inline-flex items-center gap-1.5">
+                        {isOpen ? (
+                          <ChevronDown className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="size-3.5" aria-hidden="true" />
+                        )}
+                        {group.label}
+                      </span>
+                      <span className="tabular-nums">{group.items.length}</span>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <ul className="mt-0.5 flex flex-col gap-0.5">
+                        {group.items.map((issue) => (
+                          <InboxIssueRow
+                            key={issue.number}
+                            issue={issue}
+                            notes={notes}
+                            active={activeIssueNumber === issue.number}
+                            onIssueSelected={onIssueSelected}
+                          />
+                        ))}
+                      </ul>
+                    </CollapsibleContent>
+                  </Collapsible>
+                );
+              })}
+            </div>
           )}
-          {showResolved && resolved.length > resolvedCount && (
-            <Button variant="text" quiet type="button"
-              onClick={() => setResolvedCount((c) => c + 20)}>
-              Show more resolved ({resolved.length - resolvedCount} remaining)
-            </Button>
+        </TabsContent>
+
+        <TabsContent value="queued" className="flex flex-col gap-2 pt-0.5">
+          {queued.length === 0 ? (
+            <p className="px-1 py-6 text-xs text-muted-foreground">
+              No offline captures waiting to sync.
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-xs text-muted-foreground">
+                  Waiting to sync to GitHub
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {onOpenPending && (
+                    <ShadcnButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      onClick={onOpenPending}
+                    >
+                      All pending
+                    </ShadcnButton>
+                  )}
+                  {github && (
+                    <ShadcnButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-xs"
+                      disabled={syncing}
+                      onClick={onSyncQueued}
+                    >
+                      <RefreshCw
+                        className={cn("size-3", syncing && "animate-spin")}
+                        aria-hidden="true"
+                      />
+                      {syncing ? "Syncing…" : "Sync now"}
+                    </ShadcnButton>
+                  )}
+                </div>
+              </div>
+              <Separator />
+              <ul className="flex flex-col gap-1">
+                {queued.map((q) => {
+                  const expanded = queuedOpen === q.pendingId;
+                  const linked = q.draft.notePath
+                    ? notes.find(
+                        (n) => n.repoPath.toLowerCase() === q.draft.notePath?.toLowerCase(),
+                      )
+                    : q.draft.noteTitle
+                      ? notes.find(
+                          (n) => normText(n.title) === normText(q.draft.noteTitle ?? ""),
+                        )
+                      : undefined;
+                  return (
+                    <li
+                      key={q.pendingId}
+                      className="rounded-md border border-border bg-card transition-colors"
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-label={`${expanded ? "Hide" : "Show"} queued capture: ${q.draft.question}`}
+                        onClick={() => setQueuedOpen(expanded ? null : q.pendingId)}
+                        className="flex w-full cursor-pointer flex-col gap-0.5 rounded-md px-3 py-2.5 text-left outline-none min-h-[44px] focus-visible:ring-2 focus-visible:ring-ring hover:bg-accent/50"
+                      >
+                        <span className="line-clamp-2 text-[13.5px] font-medium leading-snug text-foreground">
+                          {q.draft.question}
+                        </span>
+                        <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground tabular-nums">
+                          {q.draft.priorityHigh && (
+                            <>
+                              <span className="inline-flex items-center gap-0.5 font-medium text-destructive">
+                                <Flag className="size-3" aria-hidden="true" />
+                                High
+                              </span>
+                              <span aria-hidden="true">·</span>
+                            </>
+                          )}
+                          <span>
+                            {KIND_LABEL_UI[q.draft.kind]} · {ageLabel(q.createdAt)}
+                            {q.draft.noteTitle ? ` · ${q.draft.noteTitle}` : ""}
+                            {" · queued"}
+                          </span>
+                        </span>
+                      </button>
+                      {expanded && (
+                        <div className="flex flex-col gap-2 border-t border-border px-3 py-2.5 text-xs">
+                          {q.draft.context && (
+                            <p className="leading-relaxed text-muted-foreground">
+                              {q.draft.context}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {linked && (
+                              <ShadcnButton
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-xs"
+                                onClick={() => onOpenNote(linked.slug)}
+                              >
+                                <FileText className="size-3" aria-hidden="true" />
+                                {linked.title}
+                              </ShadcnButton>
+                            )}
+                            {onDiscardQueued && (
+                              <ConfirmButton
+                                variant="text"
+                                danger
+                                type="button"
+                                confirmLabel="Discard? Tap again"
+                                onConfirm={() => {
+                                  setDiscardError(null);
+                                  onDiscardQueued(q.pendingId).catch((e: unknown) =>
+                                    setDiscardError(
+                                      e instanceof Error
+                                        ? e.message
+                                        : "Could not discard that capture.",
+                                    ),
+                                  );
+                                }}
+                              >
+                                <Trash2 className="size-3" aria-hidden="true" />
+                                Discard
+                              </ConfirmButton>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {discardError && (
+                <p className="px-1 text-xs font-medium text-destructive" role="alert">
+                  {discardError}
+                </p>
+              )}
+            </>
           )}
-        </div>
-      )}
+        </TabsContent>
+
+        <TabsContent value="resolved" className="flex flex-col gap-2 pt-0.5">
+          {resolved.length === 0 ? (
+            <p className="px-1 py-6 text-xs text-muted-foreground">
+              Resolved gaps will appear here as a record of what you learned.
+            </p>
+          ) : (
+            <>
+              <ul className="flex flex-col gap-0.5">
+                {resolved.slice(0, resolvedLimit).map((issue) => (
+                  <InboxIssueRow
+                    key={issue.number}
+                    issue={issue}
+                    notes={notes}
+                    active={activeIssueNumber === issue.number}
+                    onIssueSelected={onIssueSelected}
+                  />
+                ))}
+              </ul>
+              {resolved.length > resolvedLimit && (
+                <ShadcnButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => setResolvedLimit((c) => c + 20)}
+                >
+                  Show more ({resolved.length - resolvedLimit} remaining)
+                </ShadcnButton>
+              )}
+            </>
+          )}
+        </TabsContent>
+      </Tabs>
     </section>
   );
 }
-

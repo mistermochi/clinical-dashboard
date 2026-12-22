@@ -63,6 +63,15 @@
 .kind-closed { color: var(--done); }
 .inbox-body { padding: 6px 6px 30px; }
 .inbox-body .md { max-width: var(--reading); }
+.detail-pane .inbox-detail { max-width: 74ch; margin: 0 auto; }
+.inbox-detail-head { margin-bottom: 16px; }
+.inbox-detail-head h1 {
+  margin: 0; font-size: var(--fs-24); line-height: 1.2; overflow-wrap: anywhere;
+}
+.inbox-detail-body .md { max-width: var(--reading); }
+.inbox-detail-foot {
+  border-top: 1px solid var(--border); margin-top: 26px; padding-top: 14px;
+}
 .inbox-note { color: var(--dim); font-size: var(--fs-14); }
 .inbox-links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 16px; }
 .inbox-comments, .resolve-form { border-top: 1px solid var(--border); margin-top: 26px; padding-top: 18px; }

@@ -5,13 +5,14 @@ import { nextRowIndex } from "./desktop-panel";
 import type { Mode, NoteStackEntry } from "./vault-merge";
 
 export function useScrollSync({
-  mode, topEntry, isDesktop, revealPath, notesSegment,
+  mode, topEntry, isDesktop, revealPath, notesSegment, inboxDetailNumber = null,
 }: {
   mode: Mode;
   topEntry: NoteStackEntry | undefined;
   isDesktop: boolean;
   revealPath: string | null;
   notesSegment: "search" | "folders";
+  inboxDetailNumber?: number | null;
 }) {
   const listPaneRef = useRef<HTMLDivElement>(null);
   const detailPaneRef = useRef<HTMLDivElement>(null);
@@ -28,10 +29,10 @@ const detailScrollRef = useRef(new Map<number, number>());
 useLayoutEffect(() => {
   const pane = mainPaneRef.current;
   if (!pane) return;
-  if (mode === "github" || !topEntry) { pane.scrollTop = 0; return; }
+  if (mode === "github" || inboxDetailNumber !== null || !topEntry) { pane.scrollTop = 0; return; }
   if (topEntry.heading || topEntry.query) return;
   pane.scrollTop = detailScrollRef.current.get(topEntry.id) ?? 0;
-}, [mode, topEntry]);
+}, [mode, topEntry, inboxDetailNumber]);
 /* Right sidebar starts at top for each note (Actions first). */
 useLayoutEffect(() => {
   if (rightSidebarBodyRef.current) rightSidebarBodyRef.current.scrollTop = 0;

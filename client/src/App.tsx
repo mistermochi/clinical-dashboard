@@ -3,6 +3,7 @@
  * pane only the narrow slices it reads. */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GH_REPO } from "./github/base";
+import type { InboxIssue } from "./github/inbox";
 import type { InsertMode } from "./lib/openrouter";
 import { STORAGE_KEYS, storageGet, storageSet } from "./storage";
 import { VaultImageProvider } from "./vault-image";
@@ -289,9 +290,10 @@ export function App() {
       setReviewComplete(false);
       setDrawerOpen(false);
       setDetailsOpen(false);
+      closeInboxDetail();
       openNote(slug, { heading });
     },
-    [openNote, setDrawerOpen, setDetailsOpen],
+    [openNote, closeInboxDetail, setDrawerOpen, setDetailsOpen],
   );
 
   const selectNote = useCallback(
@@ -301,6 +303,7 @@ export function App() {
     ) => {
       setReviewComplete(false);
       setDrawerOpen(false);
+      closeInboxDetail();
       if (isPhone) (document.activeElement as HTMLElement | null)?.blur?.();
       if (
         topEntry?.slug === slug &&
@@ -311,11 +314,30 @@ export function App() {
         return;
       openListNote(slug, opts);
     },
-    [isPhone, openListNote, topEntry, setDrawerOpen],
+    [isPhone, openListNote, closeInboxDetail, topEntry, setDrawerOpen],
   );
+
+  const selectInboxIssue = useCallback(
+    (issue: InboxIssue) => {
+      setDrawerOpen(false);
+      setDetailsOpen(false);
+      if (isPhone) (document.activeElement as HTMLElement | null)?.blur?.();
+      closeNote();
+      openInboxDetail(issue);
+      requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+    },
+    [isPhone, setDrawerOpen, setDetailsOpen, closeNote, openInboxDetail],
+  );
+
+  useEffect(() => {
+    if (mode !== "inbox") closeInboxDetail();
+  }, [mode, closeInboxDetail]);
+
+  const hasInboxDetail = Boolean(inboxDetail && mode === "inbox");
 
   const scroll = useScrollSync({
     mode, topEntry, isDesktop, revealPath, notesSegment,
+    inboxDetailNumber: hasInboxDetail ? inboxDetail?.number ?? null : null,
   });
 
   const advanceStudy = useCallback(
@@ -380,22 +402,24 @@ export function App() {
   );
 
   const headerTitle =
-    topNote && mode !== "github" && isPhone
-      ? topNote.title
-      : mode === "study"
-        ? "Review"
-        : mode === "notes"
-          ? "Notes"
-          : mode === "evidence"
-            ? "Evidence"
-            : mode === "inbox"
-              ? "Inbox"
-              : "GitHub";
+    hasInboxDetail && inboxDetail && isPhone
+      ? inboxDetail.title
+      : topNote && mode !== "github" && isPhone
+        ? topNote.title
+        : mode === "study"
+          ? "Review"
+          : mode === "notes"
+            ? "Notes"
+            : mode === "evidence"
+              ? "Evidence"
+              : mode === "inbox"
+                ? "Inbox"
+                : "GitHub";
   const refreshing = ghStatus === "connecting" || inboxLoading;
 
   const { navItems, addItem, settingsItem } = buildNavItems({
-    mode, hasNote: Boolean(topEntry), studyRemaining, quickAddMenu, connected,
-    panels, goMode, goNotes, refreshInbox, setQuickAddMenu,
+    mode, hasNote: Boolean(topEntry || hasInboxDetail), studyRemaining, quickAddMenu, connected,
+    panels, goMode, goNotes, refreshInbox, setQuickAddMenu, closeInboxDetail,
   });
 
   const wordCount = useMemo(
@@ -433,9 +457,9 @@ export function App() {
   const inboxSlice = useMemo<InboxSlice>(
     () => ({
       inbox, submitCapture, appendCapture, submitSearchMiss,
-      inboxDetail, openInboxDetail, closeInboxDetail,
+      inboxDetail, openInboxDetail: selectInboxIssue, closeInboxDetail,
     }),
-    [inbox, submitCapture, appendCapture, submitSearchMiss, inboxDetail, openInboxDetail, closeInboxDetail],
+    [inbox, submitCapture, appendCapture, submitSearchMiss, inboxDetail, selectInboxIssue, closeInboxDetail],
   );
   const pendingSlice = useMemo<PendingSlice>(
     () => ({
@@ -474,7 +498,7 @@ export function App() {
   return (
     <VaultImageProvider value={imageContext}>
       <AppShell
-        className={`${isPhone ? "is-phone" : isTablet ? "is-tablet" : "is-desktop"} mode-${mode}${isWide ? " is-wide" : ""}${topEntry ? " has-note" : ""}${drawerOpen ? " drawer-open" : ""}${detailsOpen ? " details-open" : ""}`}
+        className={`${isPhone ? "is-phone" : isTablet ? "is-tablet" : "is-desktop"} mode-${mode}${isWide ? " is-wide" : ""}${topEntry ? " has-note" : ""}${hasInboxDetail ? " has-inbox-detail" : ""}${drawerOpen ? " drawer-open" : ""}${detailsOpen ? " details-open" : ""}`}
         ribbon={<AppRibbon items={navItems} addItem={addItem} settingsItem={settingsItem} />}
         header={
           <ShellHeader

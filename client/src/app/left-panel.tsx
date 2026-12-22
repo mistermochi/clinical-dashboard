@@ -55,7 +55,7 @@ export const LeftPanel = memo(function LeftPanel({
   const {
     review, reviewSync, queueEntries, batches, batchIdx, setBatchIdx, reviewComplete,
   } = reviewSlice;
-  const { inbox, submitSearchMiss, openInboxDetail } = inboxSlice;
+  const { inbox, submitCapture, submitSearchMiss, inboxDetail, openInboxDetail } = inboxSlice;
   const {
     inboxIssues, inboxLoading, inboxError, inboxSyncing, inboxSyncError,
     queuedCaptures, refreshInbox, syncQueuedCaptures, discardQueued,
@@ -180,10 +180,12 @@ export const LeftPanel = memo(function LeftPanel({
               onRefresh={() => void refreshInbox()}
               onSyncQueued={() => void syncQueuedCaptures(true)}
               onDiscardQueued={discardQueued}
+              activeIssueNumber={inboxDetail?.number ?? null}
               onIssueSelected={openInboxDetail}
               onOpenNote={(slug, heading) =>
                 heading ? handleOpenNote(slug, heading) : selectNote(slug)
               }
+              onCapture={submitCapture}
               onNotice={setNotice}
               goGithub={() => goMode("github")}
               onOpenPending={() => setPendingTrayOpen(true)}

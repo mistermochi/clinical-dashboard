@@ -102,15 +102,15 @@ describe("inbox queued + badge (P1-15)", () => {
       onDiscardQueued={async () => {}}
       onOpenNote={() => {}}
       onNotice={() => {}}
-      onIssueChanged={() => {}}
+      onIssueSelected={() => {}}
       goGithub={() => {}}
     />,
   );
-  test("queued capture is a tappable row, High badge inline", () => {
-    expect(html).toContain("queued-row-btn");
-    expect(html).toContain("Show queued capture: Statin after TIA?");
-    expect(html).toContain("kind-priority");
+  test("queued capture count sits in the Queued tab, High indicator inline", () => {
+    expect(html).toContain("Queued (1)");
+    expect(html).toContain("Open (1)");
     expect(html).toContain("High");
+    expect(html).toContain("BP target?");
   });
 });
 

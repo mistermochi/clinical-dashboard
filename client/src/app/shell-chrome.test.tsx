@@ -2,14 +2,30 @@
  * pill (one tap into the tray), Edit and Actions are words in the
  * header — not a grey dot + number or unlabelled icons. */
 import {
+  buildNavItems,
   ShellHeader,
   ShellStatusBar,
   type ShellHeaderProps,
   type ShellStatusBarProps,
 } from "./shell-chrome";
+import type { InboxIssue } from "../github/inbox";
+import type { ShellPanels } from "./use-shell-panels";
 import type { DisplayNote } from "./types";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { renderToString } from "react-dom/server";
+
+const sampleIssue = {
+  number: 42,
+  title: "Confirm steroid potency for eyelids",
+  state: "open",
+  kind: "uncertainty",
+  priorityHigh: false,
+  comments: 0,
+  createdAt: "2026-01-01T00:00:00Z",
+  closedAt: null,
+  body: "",
+  url: "https://github.com/example/repo/issues/42",
+} as InboxIssue;
 
 const topNote = {
   slug: "acne-vulgaris",
@@ -113,6 +129,58 @@ describe("ShellHeader (phone)", () => {
     const html = renderToString(<ShellHeader {...headerWith({ pendingCount: 0 })} />);
     expect(html).not.toContain("pending-pill");
     expect(html).toContain("status-compact");
+  });
+
+  test("inbox detail prioritizes Back to inbox and hides note actions", () => {
+    const html = renderToString(
+      <ShellHeader
+        {...headerWith({
+          mode: "inbox",
+          inboxDetail: sampleIssue,
+          headerTitle: sampleIssue.title,
+        })}
+      />,
+    );
+    expect(html).toContain('aria-label="Back to inbox"');
+    expect(html).toContain(`>${sampleIssue.title}</h1>`);
+    expect(html).not.toContain("Note actions and details");
+    expect(html).not.toContain("Edit Acne vulgaris");
+  });
+});
+
+describe("buildNavItems (inbox detail)", () => {
+  test("tapping Inbox while viewing an inbox detail closes the detail view", () => {
+    const closeInboxDetail = vi.fn();
+    const goMode = vi.fn();
+    const setDrawerOpen = vi.fn();
+    const setDetailsOpen = vi.fn();
+    const toggleLeft = vi.fn();
+    const { navItems } = buildNavItems({
+      mode: "inbox",
+      hasNote: true,
+      studyRemaining: 0,
+      quickAddMenu: false,
+      connected: false,
+      panels: {
+        leftVisible: false,
+        toggleLeft,
+        isFullDesktop: false,
+        isTablet: false,
+        setLeftCollapsed: vi.fn(),
+        setDrawerOpen,
+        setDetailsOpen,
+      } as unknown as ShellPanels,
+      goMode,
+      goNotes: vi.fn(),
+      refreshInbox: async () => {},
+      setQuickAddMenu: vi.fn(),
+      closeInboxDetail,
+    });
+    navItems.find((item) => item.id === "inbox")?.onClick();
+    expect(closeInboxDetail).toHaveBeenCalledTimes(1);
+    expect(goMode).toHaveBeenCalledWith("inbox");
+    expect(setDrawerOpen).toHaveBeenCalledWith(false);
+    expect(toggleLeft).not.toHaveBeenCalled();
   });
 });
 

@@ -1,163 +1,108 @@
-# Clinical Dashboard
+# Clinical Notes
 
-The Clinical Notes panel as a standalone full-stack app on Cloudflare
-Workers — same UI, same behaviour as the Muse space, but running at
-your own URL with no iframe around it, so GitHub / Evidence / Copilot
-calls go straight from the browser to their APIs on every device,
-desktop Firefox included.
+A standalone full-stack panel for managing a clinical Obsidian vault hosted on GitHub (`mistermochi/Obsidian`). It runs as a single Node.js + Express application serving both the built React SPA and the `/api/*` staging backend — with no iframe, so GitHub, evidence search, and Copilot calls go directly from the browser to their respective APIs.
 
-- **Client** (`client/`): the panel, built to static assets with Bun +
-  Tailwind. Installable as a PWA.
-- **Worker** (`src/index.ts`): serves the assets and `/api/*`.
-- **Actions** (`src/actions.ts` + `shared/actions.ts`): the exact
-  server actions the Muse space exposed (`getState`, `recordOutcome`,
-  `queueUpdatePr`, …), validated with zod, stored in **D1**
-  (`migrations/`). Wire format: `POST /api/actions/<name>` with
-  `{"args": {…}}`, response `{"result": {…}}` or `{"error": "…"}`.
-- **Direct browser calls unchanged**: GitHub (your fine-grained PAT,
-  localStorage only, sent only to `api.github.com`), PubMed / Europe
-  PMC / OpenAlex / MAGICapp / Tavily evidence search, and OpenRouter
-  Copilot (your key, localStorage only) never touch this Worker.
+- **Client** (`client/`): React 19 + TypeScript + Vite 8 + Tailwind CSS v4 SPA, installable as a PWA.
+- **Server** (`server.ts` + `src/`): Express 5 serving `dist/` (with Vite middleware in dev) and `/api/*` backed by SQLite (`better-sqlite3` via `src/db-shim.ts`) with dynamic SQL migrations from `migrations/`.
+- **Actions API** (`shared/actions.ts` + `src/actions.ts` + `src/actions/*`): 19 zod-validated server actions exposed at `POST /api/actions/<name>` (wire format: `{"args": {…}}` → `{"result": {…}}` or `{"error": "…"}`), plus document ingest (`POST /api/documents`, `GET /api/documents/:id/sections`) and `GET /api/health`.
+- **Direct browser APIs**: Your GitHub fine-grained PAT, OpenRouter Copilot key, and optional Tavily / OpenAlex keys stay strictly in browser `localStorage` and are sent only to their own APIs (`api.github.com`, `openrouter.ai`, PubMed, Europe PMC, Crossref, MAGICapp, etc.). None of them pass through this server.
 
-Account: `b47b4d73e0d2563ce8be8a56f2f990d5` · Worker name:
-`clinical-dashboard` · Repo: `mistermochi/clinical-dashboard`
+> Full architectural and state map: **[docs/architecture.md](docs/architecture.md)**.
 
-> **URL note:** with Worker name `clinical-dashboard` the default URL
-> is `https://clinical-dashboard.mochitravels.workers.dev`. The
-> `obsidian.mochitravels.workers.dev` Worker you already created is a
-> different Worker — either ignore/delete it, or rename `name` in
-> `wrangler.toml` to `obsidian` to deploy onto that URL instead.
+## Quick start (local development)
 
-## One-time setup
-
-### 1. Create the D1 database
+Requires Node.js (CI uses Node 24) and npm (`packageManager: npm@10.9.2`).
 
 ```sh
-bun install
-bun x wrangler login            # opens browser, authorises wrangler
-bun x wrangler d1 create clinical-dashboard
+npm install
+npm run dev          # Express + Vite middleware on http://0.0.0.0:3000
 ```
 
-The `database_id` is already committed to `wrangler.toml`; no change needed unless
-you recreate the database. The ID is not a secret.
-
-### 2. Create a Cloudflare API token for GitHub Actions
-
-Cloudflare dashboard → My Profile → API Tokens → Create Token →
-**Edit Cloudflare Workers** template. Make sure the token also has
-**D1 Edit** permission for this account (the template may need it
-added: Account → D1 → Edit), scoped to account
-`b47b4d73e0d2563ce8be8a56f2f990d5`.
-
-Then in the GitHub repo: Settings → Secrets and variables → Actions →
-New repository secret → name `CLOUDFLARE_API_TOKEN`, value = the
-token. **Never paste the token in chat or commit it.**
-
-### 3. Push this tree to the repo
-
-Push to `main` of `mistermochi/clinical-dashboard`. The
-`.github/workflows/deploy.yml` workflow then runs on every push to
-`main`: install → typecheck → test → build → apply D1 migrations
-(remote) → `wrangler deploy`. First deploy takes ~2 minutes; check
-the Actions tab.
-
-(Prefer deploying by hand? `bun run deploy` does build + migrations +
-deploy from your machine after `wrangler login`.)
-
-### 4. First open
-
-Open the workers.dev URL — it lands on Notes search. Notes come solely
-from live GitHub data (no hardcoded seed notes or summaries). Connect
-GitHub in Settings with your fine-grained PAT —
-each browser needs its own paste, same as before. On phone/desktop,
-use "Add to Home Screen" / "Install app" for the PWA.
-
-## Lock it down (do this before sharing the URL)
-
-Until Cloudflare Access is on, **anyone who knows the URL can read
-the review state and queue** via `/api/*` (they still cannot touch
-your vault — that needs your PAT, which never leaves your browser).
-The URL is guessable, so treat Access as required, not optional:
-
-1. Cloudflare dashboard → Zero Trust → Access → Applications → Add
-   an application → Self-hosted. Domain: your workers.dev hostname
-   (or a custom domain). Policy: Allow → Emails → your email.
-   Login method: one-time PIN (email code) is enough.
-2. Copy the application's **Audience (AUD) tag** and your team domain
-   (`<team>.cloudflareaccess.com`, shown under Zero Trust → Settings).
-3. Uncomment `[vars]` in `wrangler.toml`, fill in
-   `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`, push. The Worker then
-   verifies the Access JWT on every `/api/*` request itself
-   (`src/access.ts`), so the API stays locked even if the Access
-   application is misconfigured. `GET /api/health` reports
-   `"accessGate": true` once active (health itself stays public).
-
-## Local development
-
-Develop and preview locally first; open a PR only after the change
-has been seen working in a browser (light and dark, phone width for
-UI changes).
+Other common commands:
 
 ```sh
-bun install
-bun run dev                # Vite dev server (client only)
-bun run test
-bun run typecheck
-bun run build
+npm run typecheck        # tsc --noEmit on tsconfig.client.json and tsconfig.server.json
+npm run lint             # tsc --noEmit -p tsconfig.client.json
+npm run check:structure  # structural guardrails (cycles, localStorage, layer boundaries)
+npm test                 # Vitest client suites + Express/surveillance suites
+npm run build            # Vite production bundle -> dist/
+NODE_ENV=production npm start   # Serve dist/ + /api/* via Express
 ```
 
-- Full app: `bun run dev`, then open the printed localhost URL.
-  GitHub/Evidence/Copilot calls work from localhost exactly as
-  deployed (your PAT/key stay in that browser's localStorage).
-- Editor harness: with the dev server running, open
-  `/preview.html` — the visual (MDXEditor) editor over a sample
-  note, no GitHub connection needed. Dev-only: it is not part of
-  the production build.
-- Worker + local D1: `bun run db:migrate:local` once, then
-  `bun run build && bun x wrangler dev` (local D1 simulation, no
-  Cloudflare account needed).
+### Editor harness
 
-## Data notes
+With `npm run dev` running, open **`/preview.html`** (`client/preview.html` + `client/src/preview-main.tsx`) to test the MDXEditor visual editor against a sample note with no GitHub connection required. It is dev-only and excluded from production builds.
 
-- D1 holds staging state, never note content of record: review
-  state, flags, uncertainties, and the pending sync queue (queued
-  PRs/captures waiting for GitHub), plus the evidence pipeline —
-  watch sources, evidence inbox, surveillance jobs, audit log,
-  ingested documents/sections metadata, and extracted
-  recommendations. Ingested guideline PDFs and their parsed
-  section text live in R2 (`DOCS` bucket
-  `clinical-dashboard-docs`); a weekly cron (Mon 09:00 HKT) runs
-  surveillance into the evidence inbox. Your vault stays the
-  source of truth on GitHub; PAT/API keys stay in the browser.
-  Full state map: [docs/architecture.md](docs/architecture.md).
-- The Muse space's existing queue/state does **not** migrate
-  automatically. If anything is sitting in the Muse space's Pending
-  tray, sync it from there first (or accept re-queueing it here).
-- Backups: `bun x wrangler d1 export clinical-dashboard --remote
-  --output backup.sql`.
+### First open
 
-## Layout
+Open `http://localhost:3000` (lands on `/notes`). Notes are read live from GitHub with no hardcoded seed notes or summaries. Open **Settings** (`/settings`) and paste your fine-grained GitHub PAT — each browser stores its own token in `localStorage`. On phone or desktop, the app can be installed via **Add to Home Screen** / **Install app**.
+
+## Environment variables
+
+Copy `.env.example` values into your runtime environment (never commit secrets):
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `PORT` | No | `3000` | HTTP port Express binds to on `0.0.0.0`. |
+| `DATABASE_PATH` | No | `:memory:` | SQLite file path for persistent staging state across server restarts. |
+| `ACCESS_TEAM_DOMAIN` | No | unset | Optional Cloudflare Access team domain (`<team>.cloudflareaccess.com`) to verify JWTs on `/api/*`. |
+| `ACCESS_AUD` | No | unset | Optional Cloudflare Access application Audience (AUD) tag. |
+
+### Locking down `/api/*`
+
+When `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are unset, `/api/*` is open for local use (note content itself still requires the browser-local GitHub PAT). When both variables are set, `server.ts` enforces Cloudflare Access JWT verification via `accessTokenAllowed()` in `src/access.ts` on every `/api/*` route except `GET /api/health` (which reports `"accessGate": true` when enabled).
+
+## Data & persistence summary
+
+- **GitHub vault (`mistermochi/Obsidian`)**: Source of truth for note content. The app never writes directly to the base branch or force-pushes; every edit, review update, and staged file batch lands as an atomic pull request.
+- **SQLite staging DB (`migrations/`)**: Review state, flags, uncertainties, pending outbox rows, surveillance watch sources/inbox/jobs, ingested PDF metadata, and extracted recommendations. Migrations load dynamically in sorted filename order and are tracked in a `_migrations` table via `applyMigrations()`.
+- **In-memory blob store (`server.ts`)**: Holds uploaded PDF bytes and parsed section JSON behind the `DocumentBlobStore` interface (`src/server-core.ts`) for the current process.
+- **Browser `localStorage` & IndexedDB**: Device-local secrets/settings, UI preferences, staged file ops (`files.staged.v1`), review state (`review.v1`), citation basket, cached vault bodies, editor drafts, and 24-hour evidence search caches.
+
+See [docs/architecture.md](docs/architecture.md) for the complete four-store map, PR/merge flow, and evidence pipeline.
+
+## Repository layout
 
 ```
-client/            panel source (src/) + index.html + preview.html
-                   (dev-only editor harness) + public/ (PWA)
-client/src/app/    shell wiring: routing, lazy screens, panels, hooks
-client/src/features/  lookup, note, editor, review, study, evidence,
-                   files, inbox, capture, pending, copilot, settings
-                   (per-feature CSS beside its components)
-client/src/github/ browser-direct GitHub API modules (github.ts shim)
-client/src/evidence/ deterministic evidence-search modules (evidence.ts shim)
-docs/architecture.md  architecture + state map (four stores, sync/PR
-                   model, evidence pipeline, known gaps)
-shared/actions.ts  zod contract shared by client (types) and Worker
-src/index.ts       Worker entry: /api routing, document ingest, cron
-src/actions.ts     server actions on D1
-src/surveillance.ts weekly evidence surveillance (cron)
-src/access.ts      optional Cloudflare Access JWT verification
-migrations/        D1 schema (0001 review/queue, 0002 evidence inbox,
-                   0003 documents, 0004 recommendations)
-vite.config.ts     Vite build (React + Tailwind v4 -> dist/, code-split)
-client/src/app/routing.ts  URL routes: /review /notes/:slug /evidence /inbox /settings
-tests/             worker action + surveillance tests (D1 shim)
-wrangler.toml      Worker + assets + D1 + R2 (DOCS) + cron config
+client/
+  index.html, preview.html, public/   SPA entry, dev-only editor harness, PWA assets
+  src/
+    App.tsx                           Shell composition over memoised per-domain slices
+    app/                              Domain slices, effective-vault selector, routing,
+                                      shell chrome/panels/overlays, sync hooks
+    components/ui/                    Radix-backed UI primitives
+    evidence/                         Deterministic evidence-search engine modules (direct imports)
+    features/                         Feature surfaces + co-located CSS:
+                                      capture, copilot, editor (unified NoteEditor + MDXEditor),
+                                      evidence, files, inbox, lookup, note, notes,
+                                      pending, review, settings, study
+    github/                           Browser-direct GitHub API modules (direct imports)
+    lib/                              Pure lower-layer helpers (text, note-links, openrouter)
+    markdown.tsx + markdown/          Read-only Obsidian-flavoured markdown renderer
+    styles/ + theme.css               Design tokens, shell, markdown, editor/review CSS
+    ui/                               App shell, icons, modal trap, primitives, error boundary
+    storage.ts                        Centralised localStorage registry & fail-soft helpers
+    vault-cache.ts, vault-image.tsx   IndexedDB vault cache & image rendering
+server.ts                             Single Express server runtime (API + Vite dev / dist static)
+src/
+  access.ts                           Optional Cloudflare Access JWT verification
+  actions.ts + actions/               19 zod-validated action handlers by domain
+  db-shim.ts                          DbLike interface, D1Shim (better-sqlite3), applyMigrations()
+  server-core.ts                      Transport-agnostic health, ingest, sections, action handlers
+  surveillance.ts                     Weekly guideline surveillance logic (PubMed + issuer pages)
+shared/actions.ts                     Zod schemas & types shared with client (type-only in browser)
+migrations/                           0001_init.sql .. 0004_recommendations.sql
+scripts/
+  check-structure.mjs                 CI/local guardrail for cycles, localStorage, layer boundaries
+  measure-extraction.ts               Guideline extraction regression helper
+tests/                                Express routing, actions, migrations & surveillance tests
+docs/architecture.md                  Architecture, state map, contributor guide & known gaps
 ```
+
+## Contributing & CI
+
+- `.github/workflows/ci.yml` runs on PRs to `main` using Node 24: `npm ci` → `npm run typecheck` → `npm run check:structure` → `npm test` → `npm run build`.
+- **Import discipline**: Import directly from `client/src/github/*` and `client/src/evidence/*` submodules (the old barrel shims were removed). Keep `client/src/lib/` and `client/src/evidence/` free of imports from `app/` or `features/`.
+- **Storage discipline**: Use `STORAGE_KEYS` and helpers in `client/src/storage.ts`; direct `localStorage.` calls elsewhere fail `npm run check:structure`.
+- **Editor discipline**: All note editing (live, review, and staged) goes through `client/src/features/editor/note-editor.tsx` backed by MDXEditor.
+- **Deployment note**: The repository was migrated off Cloudflare Workers onto Express (`server.ts`). `.github/workflows/deploy.yml` still contains legacy `wrangler` steps and must be updated for your target Node/Express hosting environment before automated deploys to `main` will succeed.

@@ -188,18 +188,19 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
   .left-sidebar .list-pane { padding: 12px 14px 24px; }
   .main-pane { flex: 1 1 auto; }
   .detail-pane { padding: 14px 18px 96px; }
-  /* list modes own the screen until a note opens */
-  .app-shell:not(.has-note) .main-pane { display: none; }
-  .app-shell:not(.has-note) .left-sidebar { display: flex; }
+  /* list modes own the screen until a note or inbox detail opens */
+  .app-shell:not(.has-note):not(.has-inbox-detail) .main-pane { display: none; }
+  .app-shell:not(.has-note):not(.has-inbox-detail) .left-sidebar { display: flex; }
   /* Evidence and settings own the main pane when no note is open. */
-  .app-shell:not(.has-note).mode-evidence .main-pane,
-  .app-shell:not(.has-note).mode-github .main-pane { display: block; }
-  .app-shell:not(.has-note).mode-evidence .left-sidebar,
-  .app-shell:not(.has-note).mode-github .left-sidebar { display: none; }
-  /* With a note open, only note details use a side drawer. The list
+  .app-shell:not(.has-note):not(.has-inbox-detail).mode-evidence .main-pane,
+  .app-shell:not(.has-note):not(.has-inbox-detail).mode-github .main-pane { display: block; }
+  .app-shell:not(.has-note):not(.has-inbox-detail).mode-evidence .left-sidebar,
+  .app-shell:not(.has-note):not(.has-inbox-detail).mode-github .left-sidebar { display: none; }
+  /* With a note or inbox detail open, only note details use a side drawer. The list
      panel is reached by navigating back to its mode, not repeated in
      the navigation drawer. */
-  .app-shell.has-note .left-sidebar { display: none; }
+  .app-shell.has-note .left-sidebar,
+  .app-shell.has-inbox-detail .left-sidebar { display: none; }
   .right-sidebar {
     position: fixed; top: 50px; bottom: 0; z-index: 55;
     width: min(320px, 88vw); background: var(--panel-bg);

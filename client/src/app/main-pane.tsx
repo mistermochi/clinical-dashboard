@@ -5,6 +5,7 @@ import { NotePage } from "../features/note/note-page";
 import { ErrorBoundary } from "../ui/error-boundary";
 import { Button } from "../ui/primitives";
 import { EvidenceHome, GithubPanel, InboxDetailPage, NoteEditor } from "./lazy-screens";
+import { nextOpenIssue } from "../features/inbox/inbox-helpers";
 import { weekProgress } from "../features/review/review-state";
 import type {
   CopilotSlice,
@@ -58,13 +59,14 @@ export const MainPane = memo(function MainPane({
   } = vault;
   const { citable, searchableNotes } = effective;
   const { review, reviewComplete, advanceStudy, advanceAfterEditor } = reviewSlice;
-  const { inbox, submitCapture, appendCapture, inboxDetail, closeInboxDetail } = inboxSlice;
+  const { inbox, submitCapture, appendCapture, inboxDetail, openInboxDetail, closeInboxDetail } = inboxSlice;
   const { inboxIssues, refreshInbox, handleIssueChanged } = inbox;
   const { filesSync } = pendingSlice;
   const { copilot } = copilotSlice;
   const {
     evidenceVisited, editorNote, setEditorNote, setNotice, setCaptureSource,
   } = overlays;
+  const showInboxDetail = Boolean(inboxDetail && mode === "inbox");
 
   return (
         <main
@@ -109,7 +111,7 @@ export const MainPane = memo(function MainPane({
             />
             </Suspense>
           )}
-        {mode !== "github" && topEntry && topNote && (
+        {mode !== "github" && topEntry && topNote && !showInboxDetail && (
           <div
             ref={detailPaneRef}
             className="detail-pane"
@@ -202,10 +204,10 @@ export const MainPane = memo(function MainPane({
           </ErrorBoundary>
           </div>
         )}
-        {inboxDetail && (
+        {showInboxDetail && inboxDetail && (
           <div ref={detailPaneRef} className="detail-pane">
           <ErrorBoundary
-            resetKey="inbox-detail"
+            resetKey={`inbox-detail-${inboxDetail.number}`}
             onBack={closeInboxDetail}
             backLabel="Back to inbox"
           >
@@ -220,14 +222,20 @@ export const MainPane = memo(function MainPane({
               handleOpenNote(slug, heading);
               closeInboxDetail();
             }}
+            onEditNote={(note) => {
+              closeInboxDetail();
+              openEditor(note, false);
+            }}
             onNotice={setNotice}
             onIssueChanged={handleIssueChanged}
+            nextIssue={nextOpenIssue(inboxIssues, inboxDetail.number)}
+            onOpenIssue={openInboxDetail}
           />
           </Suspense>
           </ErrorBoundary>
           </div>
         )}
-        {topEntry && !topNote && (
+        {topEntry && !topNote && !showInboxDetail && (
           <div className="detail-pane" role="alert">
             <p className="state-msg">
               {state
@@ -241,7 +249,7 @@ export const MainPane = memo(function MainPane({
             </p>
           </div>
         )}
-        {!topEntry && mode !== "evidence" && mode !== "github" && (
+        {!topEntry && !showInboxDetail && mode !== "evidence" && mode !== "github" && (
           <div className="detail-pane detail-empty" aria-hidden="true">
             <div className="detail-empty-inner">
               <p className="detail-empty-title">
