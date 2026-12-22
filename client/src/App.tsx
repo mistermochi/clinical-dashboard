@@ -31,6 +31,7 @@ import { MainPane } from "./app/main-pane";
 import { ShellOverlays } from "./app/overlays";
 import { RightSidebar } from "./app/right-sidebar";
 import { useServerState } from "./app/server-state";
+import type { SettingsSection } from "./features/settings/settings-nav";
 import { ShellAlerts } from "./app/shell-alerts";
 import { buildNavItems, PanelResizer, ShellHeader, ShellStatusBar } from "./app/shell-chrome";
 import type {
@@ -88,6 +89,7 @@ export function App() {
   const [extraNote, setExtraNote] = useState<DisplayNote | null>(null);
   const [revealPath, setRevealPath] = useState<string | null>(null);
   const [filesIntent, setFilesIntent] = useState<"review" | null>(null);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("github");
   const [notesSegment, setNotesSegmentState] = useState<"search" | "folders">(
     () => (storageGet(STORAGE_KEYS.notesSegment) === "folders" ? "folders" : "search"),
   );
@@ -414,7 +416,7 @@ export function App() {
               ? "Evidence"
               : mode === "inbox"
                 ? "Inbox"
-                : "GitHub";
+                : "Settings";
   const refreshing = ghStatus === "connecting" || inboxLoading;
 
   const { navItems, addItem, settingsItem } = buildNavItems({
@@ -602,6 +604,9 @@ export function App() {
             inboxSlice={inboxSlice}
             pendingSlice={pendingSlice}
             overlays={overlaysSlice}
+            copilotSlice={copilotSlice}
+            settingsSection={settingsSection}
+            onSettingsSectionChange={setSettingsSection}
           />
           <PanelResizer
             side="left"
@@ -624,6 +629,8 @@ export function App() {
             pendingSlice={pendingSlice}
             copilotSlice={copilotSlice}
             overlays={overlaysSlice}
+            settingsSection={settingsSection}
+            onSettingsSectionChange={setSettingsSection}
           />
           {topNote && mode !== "github" && (
             <RightSidebar

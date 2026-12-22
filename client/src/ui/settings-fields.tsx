@@ -1,13 +1,16 @@
-import { OPENALEX_KEY_STORAGE, TAVILY_KEY_STORAGE, storageGet, storageSet } from "../storage";
 import { useState, type ReactNode } from "react";
-import { ConfirmButton, TextField } from "./primitives";
+import { Separator } from "../components/ui/separator";
+import {
+  OPENALEX_KEY_STORAGE,
+  TAVILY_KEY_STORAGE,
+  storageGet,
+  storageSet,
+} from "../storage";
+import { SecretKeyField } from "./secret-key-field";
 
 /**
- * The optional Tavily / OpenAlex API key fields, shared by the Evidence
- * Queries panel and GitHub settings (previously duplicated with independent
- * state). Storage keys and formats are unchanged. A parent that needs the
- * live values (Evidence search) passes them controlled; otherwise the
- * component owns the state, reading and writing the same localStorage keys.
+ * Optional Tavily / OpenAlex API key fields, shared by the Evidence
+ * Queries panel and Settings. Reads and writes the same localStorage keys.
  */
 export function SettingsFields({
   order = "tavily-first",
@@ -24,86 +27,75 @@ export function SettingsFields({
   onOpenAlexKey?: (value: string) => void;
   tavilyNote?: ReactNode;
 }) {
-  const [localTavily, setLocalTavily] = useState(() => storageGet(TAVILY_KEY_STORAGE) ?? "");
-  const [localOpenAlex, setLocalOpenAlex] = useState(() => storageGet(OPENALEX_KEY_STORAGE) ?? "");
+  const [localTavily, setLocalTavily] = useState(
+    () => storageGet(TAVILY_KEY_STORAGE) ?? "",
+  );
+  const [localOpenAlex, setLocalOpenAlex] = useState(
+    () => storageGet(OPENALEX_KEY_STORAGE) ?? "",
+  );
 
   const tavilyField = (
-    <div key="tavily">
-    <label className="ui-field-label">
-      Tavily API key (optional, this browser only)
-      <TextField
-        type="password"
-        value={tavilyKey ?? localTavily}
-        autoComplete="off"
-        placeholder="Free key from tavily.com — lifts the keyless guideline-sites limit"
-        onChange={(e) => {
-          setLocalTavily(e.target.value);
-          onTavilyKey?.(e.target.value);
-          storageSet(TAVILY_KEY_STORAGE, e.target.value);
-        }}
-      />
-      {tavilyNote}
-    </label>
-      {(tavilyKey ?? localTavily).trim() && (
-        <ConfirmButton
-          variant="text"
-          danger
-          type="button"
-          confirmLabel="Clear Tavily key? Tap again"
-          onConfirm={() => {
-            setLocalTavily("");
-            onTavilyKey?.("");
-            storageSet(TAVILY_KEY_STORAGE, "");
-          }}
-        >
-          Clear key
-        </ConfirmButton>
-      )}
-    </div>
-  );
-  const openAlexField = (
-    <div key="openalex">
-    <label className="ui-field-label">
-      OpenAlex API key (optional, this browser only)
-      <TextField
-        type="password"
-        value={openAlexKey ?? localOpenAlex}
-        autoComplete="off"
-        placeholder="Free key from openalex.org — lifts citation-enrichment budget"
-        onChange={(e) => {
-          setLocalOpenAlex(e.target.value);
-          onOpenAlexKey?.(e.target.value);
-          storageSet(OPENALEX_KEY_STORAGE, e.target.value);
-        }}
-      />
-    </label>
-      {(openAlexKey ?? localOpenAlex).trim() && (
-        <ConfirmButton
-          variant="text"
-          danger
-          type="button"
-          confirmLabel="Clear OpenAlex key? Tap again"
-          onConfirm={() => {
-            setLocalOpenAlex("");
-            onOpenAlexKey?.("");
-            storageSet(OPENALEX_KEY_STORAGE, "");
-          }}
-        >
-          Clear key
-        </ConfirmButton>
-      )}
-    </div>
+    <SecretKeyField
+      key="tavily"
+      label="Tavily API key"
+      value={tavilyKey ?? localTavily}
+      statusLabel={(tavilyKey ?? localTavily).trim() ? "Configured" : "Optional"}
+      placeholder="Free key from tavily.com"
+      clearConfirmLabel="Clear key? Tap again"
+      onChange={(next) => {
+        setLocalTavily(next);
+        onTavilyKey?.(next);
+        storageSet(TAVILY_KEY_STORAGE, next);
+      }}
+      onClear={() => {
+        setLocalTavily("");
+        onTavilyKey?.("");
+        storageSet(TAVILY_KEY_STORAGE, "");
+      }}
+      description={
+        tavilyNote ??
+        "Lifts the keyless guideline-sites search limit. Stored in this browser only."
+      }
+    />
   );
 
-  return order === "tavily-first" ? (
-    <>
-      {tavilyField}
-      {openAlexField}
-    </>
-  ) : (
-    <>
-      {openAlexField}
-      {tavilyField}
-    </>
+  const openAlexField = (
+    <SecretKeyField
+      key="openalex"
+      label="OpenAlex API key"
+      value={openAlexKey ?? localOpenAlex}
+      statusLabel={(openAlexKey ?? localOpenAlex).trim() ? "Configured" : "Optional"}
+      placeholder="Free key from openalex.org"
+      clearConfirmLabel="Clear key? Tap again"
+      onChange={(next) => {
+        setLocalOpenAlex(next);
+        onOpenAlexKey?.(next);
+        storageSet(OPENALEX_KEY_STORAGE, next);
+      }}
+      onClear={() => {
+        setLocalOpenAlex("");
+        onOpenAlexKey?.("");
+        storageSet(OPENALEX_KEY_STORAGE, "");
+      }}
+      description="Lifts the citation-enrichment request budget. Stored in this browser only."
+    />
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      {order === "tavily-first" ? (
+        <>
+          {tavilyField}
+          <Separator />
+          {openAlexField}
+        </>
+      ) : (
+        <>
+          {openAlexField}
+          <Separator />
+          {tavilyField}
+        </>
+      )}
+    </div>
   );
 }

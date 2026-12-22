@@ -4,10 +4,15 @@ import { memo, Suspense } from "react";
 import { GH_REPO } from "../github/base";
 
 import { NotesBrowser } from "../features/notes/notes-browser";
+import {
+  SettingsSidebarNav,
+  type SettingsSection,
+} from "../features/settings/settings-nav";
 import { IconPanelLeft } from "../ui/icons";
 import { IconButton } from "../ui/primitives";
 import { Files, Inbox, ReviewHome } from "./lazy-screens";
 import type {
+  CopilotSlice,
   InboxSlice,
   NavSlice,
   OverlaysSlice,
@@ -27,6 +32,9 @@ export interface LeftPanelProps {
   inboxSlice: InboxSlice;
   pendingSlice: PendingSlice;
   overlays: OverlaysSlice;
+  copilotSlice?: CopilotSlice;
+  settingsSection?: SettingsSection;
+  onSettingsSectionChange?: (next: SettingsSection) => void;
 }
 
 export const LeftPanel = memo(function LeftPanel({
@@ -38,6 +46,9 @@ export const LeftPanel = memo(function LeftPanel({
   inboxSlice,
   pendingSlice,
   overlays,
+  copilotSlice,
+  settingsSection = "github",
+  onSettingsSectionChange,
 }: LeftPanelProps) {
   const { isFullDesktop, isDesktop, toggleLeft, setEvidenceSlot, showSidebarSection } = panels;
   const { listPaneRef, handleListKeyDown, leftScrollRef, leftKey } = scroll;
@@ -193,11 +204,19 @@ export const LeftPanel = memo(function LeftPanel({
             </Suspense>
             </div>
           )}
+          {mode === "github" && onSettingsSectionChange && (
+            <SettingsSidebarNav
+              active={settingsSection}
+              connected={connected}
+              copilotConfigured={Boolean(copilotSlice?.copilot.settings.apiKey.trim())}
+              onSelect={onSettingsSectionChange}
+            />
+          )}
         </div>
           {mode === "evidence" && (
             <div ref={setEvidenceSlot} className="evidence-filter-slot" />
           )}
-          {mode === "github" && (
+          {mode === "github" && !onSettingsSectionChange && (
             <div className="side-context">
               <p className="side-context-state">
                 <span className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`} aria-hidden="true" />

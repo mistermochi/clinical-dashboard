@@ -1,15 +1,18 @@
 /* OpenRouter BYOK fields, shared by the Copilot sidebar section
- * (first-run setup) and GitHub settings. Key + model persist in
- * this browser's localStorage only; the key is sent only to
- * openrouter.ai when a Copilot message is sent. */
-import { ConfirmButton, TextField } from "../../ui/primitives";
+ * (first-run setup) and Settings. Key + model persist in this
+ * browser's localStorage only; the key is sent only to openrouter.ai
+ * when a Copilot message is sent. */
+import { useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { Input } from "../../components/ui/input";
+import { Separator } from "../../components/ui/separator";
 import {
   type CopilotSettings,
   DEFAULT_MODEL,
   loadCopilotSettings,
   saveCopilotSettings,
 } from "../../lib/openrouter";
-import { useState } from "react";
+import { SecretKeyField } from "../../ui/secret-key-field";
 
 export function CopilotSettingsFields({
   settings,
@@ -28,35 +31,44 @@ export function CopilotSettingsFields({
     if (onChange) onChange(next);
     else saveCopilotSettings(next);
   };
+  const isCustomModel =
+    value.model.trim().length > 0 && value.model.trim() !== DEFAULT_MODEL;
+
   return (
-    <>
-      <label className="ui-field-label">
-        OpenRouter API key (this browser only)
-        <TextField
-          type="password"
-          value={value.apiKey}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="sk-or-… from openrouter.ai/keys"
-          onChange={(e) => update({ ...value, apiKey: e.target.value })}
-        />
-      </label>
-      {value.apiKey.trim() && (
-        <ConfirmButton
-          variant="text"
-          danger
-          type="button"
-          confirmLabel="Clear OpenRouter key? Tap again"
-          onConfirm={() => update({ ...value, apiKey: "" })}
-        >
-          Clear key
-        </ConfirmButton>
-      )}
-      <label className="ui-field-label">
-        Model
-        <TextField
+    <div className="flex flex-col gap-4">
+      <SecretKeyField
+        label="OpenRouter API key"
+        value={value.apiKey}
+        onChange={(apiKey) => update({ ...value, apiKey })}
+        onClear={() => update({ ...value, apiKey: "" })}
+        clearConfirmLabel="Clear key? Tap again"
+        placeholder="sk-or-… from openrouter.ai/keys"
+        description="Stored in this browser only and sent only to openrouter.ai when you send a Copilot message."
+      />
+
+      <Separator />
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="copilot-model-input"
+            className="text-sm font-medium leading-none text-foreground"
+          >
+            Model
+          </label>
+          {isCustomModel && (
+            <button
+              type="button"
+              onClick={() => update({ ...value, model: DEFAULT_MODEL })}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            >
+              <RotateCcw className="size-3" aria-hidden="true" />
+              Reset to default
+            </button>
+          )}
+        </div>
+        <Input
+          id="copilot-model-input"
           value={value.model}
           autoComplete="off"
           autoCapitalize="off"
@@ -64,14 +76,13 @@ export function CopilotSettingsFields({
           spellCheck={false}
           placeholder={DEFAULT_MODEL}
           onChange={(e) => update({ ...value, model: e.target.value })}
+          className="font-mono text-[13px]"
         />
-        <span>
-          Any OpenRouter model id. The key stays in this browser and is
-          sent only to openrouter.ai when you send a Copilot message.
-          Each browser needs its own paste. Never paste the key into
-          chat.
-        </span>
-      </label>
-    </>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Any OpenRouter model ID. Leave blank to use{" "}
+          <span className="font-mono">{DEFAULT_MODEL}</span>.
+        </p>
+      </div>
+    </div>
   );
 }

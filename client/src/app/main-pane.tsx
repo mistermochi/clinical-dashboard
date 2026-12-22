@@ -6,6 +6,7 @@ import { ErrorBoundary } from "../ui/error-boundary";
 import { Button } from "../ui/primitives";
 import { EvidenceHome, GithubPanel, InboxDetailPage, NoteEditor } from "./lazy-screens";
 import { nextOpenIssue } from "../features/inbox/inbox-helpers";
+import type { SettingsSection } from "../features/settings/settings-nav";
 import { weekProgress } from "../features/review/review-state";
 import type {
   CopilotSlice,
@@ -29,6 +30,8 @@ export interface MainPaneProps {
   pendingSlice: PendingSlice;
   copilotSlice: CopilotSlice;
   overlays: OverlaysSlice;
+  settingsSection?: SettingsSection;
+  onSettingsSectionChange?: (next: SettingsSection) => void;
 }
 
 export const MainPane = memo(function MainPane({
@@ -41,6 +44,8 @@ export const MainPane = memo(function MainPane({
   pendingSlice,
   copilotSlice,
   overlays,
+  settingsSection,
+  onSettingsSectionChange,
 }: MainPaneProps) {
   const {
     isPhone, isFullDesktop, evidenceSlot, noteSidebarSlot, closeNoteSidebar,
@@ -108,6 +113,8 @@ export const MainPane = memo(function MainPane({
               onRefresh={refreshLive}
               copilotSettings={copilot.settings}
               onCopilotSettingsChange={copilot.setSettings}
+              section={settingsSection}
+              onSectionChange={onSettingsSectionChange}
             />
             </Suspense>
           )}

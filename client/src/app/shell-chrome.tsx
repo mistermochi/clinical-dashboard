@@ -92,8 +92,8 @@ export function buildNavItems({
   };
   const settingsItem: NavItem = {
     id: "github",
-    label: "GitHub settings",
-    shortLabel: "GitHub",
+    label: "Settings",
+    shortLabel: "Settings",
     icon: IconGear,
     current: mode === "github",
     onClick: () => switchMode("github"),
