@@ -12,7 +12,7 @@ import { normalizeToken } from "../github/token";
 import { verifyToken } from "../github/diagnostics";
 
 import { clearVaultCache, loadCachedVault, pruneCachedBodies, pruneCachedImages, saveCachedBodies, saveCachedTree } from "../vault-cache";
-import { instantLabel, sleep } from "./helpers";
+import { instantLabel } from "./helpers";
 import { type DisplayNote, type State, typeRank } from "./types";
 import { type Mode, mergeNotes, readStoredToken } from "./vault-merge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -199,7 +199,7 @@ const runIndexing = useCallback(
           );
         }
         if (!pausedRef.current && !document.hidden && !rateLow) return true;
-        await sleep(700);
+        await new Promise((resolve) => setTimeout(resolve, 700));
       }
     };
     /** Per-note REST path: fallback, oversize, and GraphQL-missing. */
@@ -224,7 +224,7 @@ const runIndexing = useCallback(
           } catch (e) {
             if (e instanceof GithubError && e.kind === "rate_limit") {
               restQueue.push(entry);
-              await sleep(3000);
+              await new Promise((resolve) => setTimeout(resolve, 3000));
             } else if (e instanceof GithubError && e.kind === "auth") {
               generationRef.current++;
               setGhError(
@@ -236,7 +236,7 @@ const runIndexing = useCallback(
               failedPathsRef.current.add(entry.path);
             }
           }
-          await sleep(30);
+          await new Promise((resolve) => setTimeout(resolve, 30));
         }
       };
       await Promise.all([worker(), worker(), worker()]);

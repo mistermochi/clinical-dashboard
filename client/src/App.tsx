@@ -237,12 +237,9 @@ export function App() {
 
   const studyRemaining = review.weekRemaining;
   const [reviewComplete, setReviewComplete] = useState(false);
-  const [evidenceFor, setEvidenceFor] = useState<string | null>(null);
   const topSlug = topNote?.slug;
-  useEffect(() => {
-    if (topSlug && openSections.has("evidence") && rightVisible)
-      setEvidenceFor(topSlug);
-  }, [topSlug, openSections, rightVisible]);
+  const evidenceFor =
+    topSlug && openSections.has("evidence") && rightVisible ? topSlug : null;
 
   const basket = useBasket();
   const copilot = useCopilot({

@@ -7,21 +7,27 @@ export { cap, escapeRegExp, normText };
 export const REPO = `https://github.com/${GH_REPO}/blob/main/`;
 
 /* ---------- helpers ---------- */
-export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  timeZone: "UTC",
+});
+
+function monthLabel(index: number): string | undefined {
+  if (!Number.isInteger(index) || index < 0 || index > 11) return undefined;
+  return monthFormatter.format(new Date(Date.UTC(2000, index, 1)));
+}
+
 export function dueLabel(due: string): string {
   if (!due) return "not set";
   const [y = "", m = "1", d = "1"] = due.split("-");
-  return `${Number(d)} ${MONTHS[Number(m) - 1] ?? ""} ${y}`;
+  return `${Number(d)} ${monthLabel(Number(m) - 1) ?? ""} ${y}`;
 }
 export function instantLabel(iso: string): string {
   const dt = new Date(iso);
-  return `${dt.getDate()} ${MONTHS[dt.getMonth()]} ${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  return `${dt.getDate()} ${monthLabel(dt.getMonth())} ${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
 export function githubUrl(note: DisplayNote): string {
   return REPO + note.repoPath.split("/").map(encodeURIComponent).join("/");
-}
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 
