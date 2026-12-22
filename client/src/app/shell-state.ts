@@ -26,7 +26,7 @@ import type { ReviewOutcome, ReviewStateApi } from "../features/review/review-st
 import type { scoreQueue } from "../features/review/queue";
 import type { studyBatches } from "../features/study/batches";
 import type { CopilotApi } from "../features/copilot/use-copilot";
-import type { InsertMode } from "../features/copilot/openrouter";
+import type { InsertMode } from "../lib/openrouter";
 
 export interface ShellState {
   panels: ShellPanels;

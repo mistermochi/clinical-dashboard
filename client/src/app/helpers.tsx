@@ -1,7 +1,10 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 238-319. */
+import { GH_REPO } from "../github/base";
+import { cap, escapeRegExp, normNoteText as normText } from "../lib/text";
 import { type DisplayNote } from "./types";
 
-export const REPO = "https://github.com/mistermochi/Obsidian/blob/main/";
+export { cap, escapeRegExp, normText };
+export const REPO = `https://github.com/${GH_REPO}/blob/main/`;
 
 /* ---------- helpers ---------- */
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -14,10 +17,6 @@ export function instantLabel(iso: string): string {
   const dt = new Date(iso);
   return `${dt.getDate()} ${MONTHS[dt.getMonth()]} ${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
-export function cap(s: string): string {
-  if (!s) return "Not set";
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
 export function githubUrl(note: DisplayNote): string {
   return REPO + note.repoPath.split("/").map(encodeURIComponent).join("/");
 }
@@ -27,14 +26,8 @@ export function sleep(ms: number): Promise<void> {
 
 
 /* ---------- full-text search ---------- */
-export function normText(s: string): string {
-  return s.toLowerCase().replace(/[’]/g, "'");
-}
 export function queryTerms(query: string): string[] {
   return normText(query).trim().split(/\s+/).filter(Boolean);
-}
-export function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 /** Render text with query terms wrapped in <mark>. */
 export function Highlighted({ text, query }: { text: string; query?: string }) {

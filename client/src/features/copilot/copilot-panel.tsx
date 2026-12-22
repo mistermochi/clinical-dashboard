@@ -12,7 +12,7 @@ import {
   type InsertMode,
   contextSummary,
   formatUsage,
-} from "./openrouter";
+} from "../../lib/openrouter";
 import type { CopilotApi, CopilotTurn } from "./use-copilot";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 

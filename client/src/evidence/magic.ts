@@ -1,5 +1,6 @@
 // MAGICapp public guidelines lane (split from evidence.ts).
 
+import { STORAGE_KEYS, storageGet, storageSet } from "../storage";
 import { significantWords } from "./concepts";
 import { primaryTerm } from "./query";
 import { isAuRelevant } from "./region";
@@ -9,7 +10,7 @@ import { type EvidenceGroups, type EvidenceItem } from "./types";
 
 /* ---------- MAGICapp public guidelines ---------- */
 
-const MAGIC_CACHE_KEY = "clinical-notes.magic-guidelines.v2";
+const MAGIC_CACHE_KEY = STORAGE_KEYS.magicGuidelinesCache;
 
 interface MagicGuideline {
   name: string;
@@ -50,7 +51,7 @@ export async function fetchMagicMatches(
   let cachedAt: number | null = null;
   let stale: MagicGuideline[] | null = null;
   try {
-    const raw = window.localStorage.getItem(MAGIC_CACHE_KEY);
+    const raw = storageGet(MAGIC_CACHE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as { at: number; list: MagicGuideline[] };
       stale = parsed.list;
@@ -114,7 +115,7 @@ export async function fetchMagicMatches(
     if (fetched.length && jobs.length > (nameQuery ? 1 : 0)) {
       cachedAt = Date.now();
       try {
-        window.localStorage.setItem(MAGIC_CACHE_KEY, JSON.stringify({ at: cachedAt, list }));
+        storageSet(MAGIC_CACHE_KEY, JSON.stringify({ at: cachedAt, list }));
       } catch { /* cache best-effort */ }
     }
   } catch (e) {

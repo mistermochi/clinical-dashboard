@@ -1,44 +1,16 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 1250-1651. */
 
 import "./evidence.css";
-import { cap, copyText, dueLabel } from "../../app/helpers";
+import { copyText } from "../../app/helpers";
 import { useBasket } from "./basket-store";
 export { BASKET_EVENT, BASKET_KEY, loadBasket, saveBasket, useBasket } from "./basket-store";
-export { copyText } from "../../app/helpers";
+import { evidenceDateLabel } from "./constants";
 import { type DisplayNote, type Notice } from "../../app/types";
-import { type EvidenceItem, type EvidenceTypeFilter, crossrefCheck, numberedVancouverList, obsidianReference, obsidianReferenceList } from "../../evidence";
+import { type EvidenceItem, crossrefCheck, numberedVancouverList, obsidianReference, obsidianReferenceList } from "../../evidence";
 import { type GithubConnection, createCitePullRequest } from "../../github";
 import { IconExt } from "../../ui/icons";
 import { Badge, Chip, ConfirmButton, Select, Sheet } from "../../ui/primitives";
 import { useState } from "react";
-
-export const EVIDENCE_EMAIL_KEY = "clinical-notes.evidence-email";
-export const TYPE_FILTERS: { id: EvidenceTypeFilter; label: string }[] = [
-  { id: "guideline", label: "Guidelines" },
-  { id: "review", label: "Reviews & meta-analyses" },
-  { id: "trial", label: "Trials" },
-];
-export const WINDOWS: { months: number; label: string }[] = [
-  { months: 12, label: "1y" },
-  { months: 36, label: "3y" },
-  { months: 60, label: "5y" },
-  { months: 120, label: "10y" },
-  { months: 0, label: "All" },
-];
-export const RECENT_SEARCHES_KEY = "clinical-notes.evidence-recent";
-
-
-export function evidenceDateLabel(item: EvidenceItem): string {
-  if (item.date && /^\d{4}-\d{2}-\d{2}$/.test(item.date)) return dueLabel(item.date);
-  return item.year;
-}
-export function evidenceTypeLabel(item: EvidenceItem): string | null {
-  const meaningful = item.types.filter(
-    (t) => !/journal article/i.test(t) && !/english abstract/i.test(t),
-  );
-  const first = meaningful[0];
-  return first ? cap(first.toLowerCase()) : null;
-}
 
 /**
  * Basket strip (redesign Phase 4): a flat inline row on evidence

@@ -13,7 +13,7 @@ import {
   obsidianReference,
   parsePubmedRecords,
 } from "../../evidence";
-import { LANDMARKS, type LandmarkEntry } from "../../landmarks";
+import { LANDMARKS, type LandmarkEntry } from "../../evidence/data/landmarks";
 
 /* ---------- parsing what was pasted / shared ---------- */
 

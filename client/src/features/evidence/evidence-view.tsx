@@ -11,7 +11,8 @@ import { type EvidenceSort, type EvidenceTypeFilter, TIER_LABEL, buildEuropePmcQ
 import { slugify } from "../../github";
 import { IconChev, IconExt, IconLink, IconSearch } from "../../ui/icons";
 import { Button, Chip, Sheet, TextArea } from "../../ui/primitives";
-import { BasketBar, TYPE_FILTERS, WINDOWS } from "./basket";
+import { BasketBar } from "./basket";
+import { TYPE_FILTERS, WINDOWS } from "./constants";
 import { type EvidenceSearchProps, useEvidenceSearch } from "./use-evidence-search";
 import { REGION_FILTERS, type RegionFilter } from "./region";
 import { EvidenceItem } from "./evidence-item";

@@ -29,7 +29,7 @@ REGION_RANK,
 type EvidenceGroups,
 type EvidenceItem,
 type EvidenceRegion,
-} from "./evidence";
+} from "../../evidence";
 
 export interface LandmarkEntry {
   title: string;

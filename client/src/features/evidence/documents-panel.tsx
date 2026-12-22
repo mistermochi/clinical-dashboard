@@ -10,6 +10,7 @@
  * confirm names replacing the extracted rows. */
 import "./evidence.css";
 import { api } from "../../api";
+import { STORAGE_KEYS, storageGetJson, storageSetJson } from "../../storage";
 import { Badge, Button, ConfirmButton, Notice, TextField } from "../../ui/primitives";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -84,14 +85,13 @@ export function DocumentsPanel() {
   const [recsBusyId, setRecsBusyId] = useState<number | null>(null);
   const [docErrors, setDocErrors] = useState<Record<number, string>>({});
   const [extractMsgs, setExtractMsgs] = useState<Record<number, string>>({});
-  const [llmByDoc, setLlmByDoc] = useState<Record<number, boolean>>(() => {
-    try { return JSON.parse(localStorage.getItem("clinical-notes.llm-by-doc") ?? "{}") as Record<number, boolean>; }
-    catch { return {}; }
-  });
+  const [llmByDoc, setLlmByDoc] = useState<Record<number, boolean>>(() =>
+    storageGetJson<Record<number, boolean>>(STORAGE_KEYS.llmByDoc, {}),
+  );
   const useLlmFor = (docId: number) => llmByDoc[docId] ?? true;
   const setUseLlmFor = (docId: number, v: boolean) => setLlmByDoc((prev) => {
     const next = { ...prev, [docId]: v };
-    try { localStorage.setItem("clinical-notes.llm-by-doc", JSON.stringify(next)); } catch { /* private mode */ }
+    storageSetJson(STORAGE_KEYS.llmByDoc, next);
     return next;
   });
   const fileRef = useRef<HTMLInputElement>(null);
@@ -154,7 +154,7 @@ export function DocumentsPanel() {
       const result = extractRecommendations(body.result.sections);
       let rows = result.rows;
       let llmNote = "";
-      const { loadCopilotSettings, streamChat } = await import("../copilot/openrouter");
+      const { loadCopilotSettings, streamChat } = await import("../../lib/openrouter");
       const settings = loadCopilotSettings();
       if (useLlmFor(docId) && settings.apiKey.trim() && rows.length >= 5) {
         setExtractMsg(docId, "Structuring with Copilot key…");

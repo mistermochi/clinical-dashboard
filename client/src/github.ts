@@ -12,7 +12,7 @@ export type { FrontmatterOverrides, MergeContext } from "./features/editor/merge
 export type { VaultAsset } from "./image-resolve";
 
 export { GH_REPO, GH_NOTES_DIR, GH_CLINICAL_DIR, TOKEN_STORAGE_KEY,
-  type GithubConnection, type LiveNote, slugify, todayLocal, addMonths,
+  type GhStatus, type GithubConnection, type LiveNote, slugify, todayLocal, addMonths,
   reviewMonthsFor, type CreatedLink
 } from "./github/base";
 

@@ -1,5 +1,7 @@
 // Concept-match text primitives: normalisation, term occurrences (split from evidence.ts).
 
+import { escapeRegExp } from "../lib/text";
+
 /* ---------- relevance: where does the concept actually match? ---------- */
 
 /** Lowercase, diacritic-free, punctuation as spaces, padded for phrase tests. */
@@ -11,10 +13,6 @@ export function normText(s: string): string {
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
   return clean ? ` ${clean} ` : " ";
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** Short all-caps aliases (AF, GDM) match case-sensitively as whole words. */

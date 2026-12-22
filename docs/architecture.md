@@ -13,10 +13,12 @@ Three systems, one direction of truth:
   `clinical/condition/endo` as the pilot specialty (`GH_NOTES_DIR`). The panel never writes to the base
   branch: every change lands as a pull request the user reviews and merges (see Sync / PR model). Notes are
   read live from GitHub — there are no hardcoded seed notes or summaries in the client.
-- **The Cloudflare Worker + D1 + R2 hold staging state, never note content of record.** `src/index.ts`
-  serves the built panel as static assets (SPA fallback, `run_worker_first` for `/api/*`) and the API: `POST
-  /api/actions/<name>` (zod contract in `shared/actions.ts`, handlers in `src/actions.ts`, types shared
-  type-only so zod never ships to the browser), document ingest (`POST /api/documents`, `GET
+- **The Cloudflare Worker + D1 + R2 hold staging state, never note content of record.** Shared
+  transport-agnostic handlers live in `src/server-core.ts` and are wired into both `src/index.ts`
+  (Cloudflare Worker + R2 + D1) and `server.ts` (local Express dev server over `src/db-shim.ts`,
+  in-memory `better-sqlite3`). API endpoints: `POST /api/actions/<name>` (zod contract in
+  `shared/actions.ts`, domain-split handlers under `src/actions/` re-exported by `src/actions.ts`, types
+  shared type-only so zod never ships to the browser), document ingest (`POST /api/documents`, `GET
   /api/documents/:id/sections`), and `GET /api/health`. D1 (`DB` binding) holds review/queue/evidence
   staging (tables below); R2 (`DOCS` bucket `clinical-dashboard-docs`) holds ingested guideline PDFs and
   their parsed section text. A weekly cron (`0 1 * * 1` UTC = Mon 09:00 HKT, `wrangler.toml` `[triggers]`)
@@ -33,16 +35,16 @@ staging, not notes.
 ## Feature map
 
 Client root is `client/` (`index.html`, `preview.html`, `public/` PWA manifest/icons/service worker,
-`src/`). `client/src/App.tsx` (671 lines) wires hooks to screens; it renders little itself.
+`src/`). `client/src/App.tsx` wires hooks to screens; it renders little itself.
 
 - `client/src/app/` — shell wiring: `routing.ts` (hand-rolled history routing), `server-state.ts` (the one
   `getState` query + invalidation, no react-query), `lazy-screens.tsx` (all `lazy()` surfaces),
   `shell-chrome.tsx` / `left-panel.tsx` / `main-pane.tsx` / `right-sidebar.tsx` / `overlays.tsx` (screen
-  composition), `shell-state.ts` (the one wiring object App builds per render), and hooks:
-  `use-vault-connection`, `use-note-stack` (one note open), `use-shell-panels`, `use-route-sync`,
-  `use-scroll-sync`, `use-app-keyboard`, `use-capture`, `use-inbox-sync`, `use-review-sync`,
-  `use-files-sync`, plus `helpers.tsx`, `vault-merge.ts` (live vault notes merged with D1 review state) and
-  `desktop-panel.ts` (panel sizing rules).
+  composition), `shell-state.ts` (the one wiring object App builds per render), `resolve-top-note.ts`, and
+  hooks: `use-vault-connection`, `use-note-stack` (one note open), `use-shell-panels`,
+  `use-shell-overlays`, `use-pending-tray`, `use-route-sync`, `use-scroll-sync`, `use-app-keyboard`,
+  `use-capture`, `use-inbox-sync`, `use-review-sync`, `use-files-sync`, plus `helpers.tsx`, `vault-merge.ts`
+  (live vault notes merged with D1 review state) and `desktop-panel.ts` (panel sizing rules).
 - `client/src/features/` — one folder per surface, CSS beside the component that imports it (see Routing /
   lazy chunks):
   - `lookup/` — Notes search (whole-vault lookup, ranking).
@@ -54,13 +56,14 @@ Client root is `client/` (`index.html`, `preview.html`, `public/` PWA manifest/i
     never in the body editor), inline-edit session (`use-editor-session.ts`), IndexedDB drafts
     (`draft-store.ts`), diff review, three-way merge review (`merge.ts`), image pipeline, completion,
     `pr-record.ts`.
-  - `review/` — calm weekly review loop: queue scoring, this-week set/sessions (`review-state.ts`), and
-    `update-editor.tsx` (the older review update flow, still a second editing path).
+  - `review/` — calm weekly review loop: queue scoring, this-week set/sessions (`review-state.ts`),
+    `update-editor.tsx` (the older review update flow, still a second editing path), and `update-preview.ts`
+    (pure preview, merge-overlay, override, and label helpers).
   - `study/` — study batches inside Review.
-  - `evidence/` — Evidence home/view, citation basket, evidence inbox + documents panel (ingest/extract UI),
-    PDF parse (`pdf-parse.ts`, pdf.js lazy), sectioning, extraction.
+  - `evidence/` — Evidence home/view, citation basket (`basket.tsx`, shared `constants.ts`), evidence inbox
+    + documents panel (ingest/extract UI), PDF parse (`pdf-parse.ts`, pdf.js lazy), sectioning, extraction.
   - `files/` — folder tree and staged file ops (create/rename/move/ delete/trash, link rewrites, bulk ops)
-    inside Notes > Folders.
+    inside Notes > Folders (`file-preview.tsx` and `use-files-prefs.ts` extracted from `files.tsx`).
   - `inbox/` — uncertainty inbox UI over GitHub Issues + capture form. `capture/` — quick-add / share-target
     capture sheet and cited-source capture. `pending/` — the one Pending tray model (staged ops, drafts,
     basket, queued rows counted once).
@@ -78,20 +81,23 @@ Client root is `client/` (`index.html`, `preview.html`, `public/` PWA manifest/i
   operators), `search.ts` (auto-widen ladder over lanes), lanes `pubmed.ts` / `europepmc.ts` / `magic.ts` /
   `guideline-sites.ts` (Tavily domain-restricted) / `openalex.ts` (enrichment), `proposals.ts` (MeSH/synonym
   proposals), `ranking.ts` + `region.ts` (HK > Global > UK/US > AUS > EU hierarchy), `citations.ts`
-  (Crossref check, citation formats), `cache.ts` (IndexedDB), `transport.ts`, `text.ts`.
-  `client/src/landmarks.ts` is the verified landmark-guideline registry (data, ordered by the same
-  hierarchy).
-- Root client files: `markdown.tsx` (reading renderer — separate from the editor on purpose),
-  `vault-cache.ts` + `vault-image.tsx` + `image-resolve.ts` (IndexedDB vault cache, image rendering),
-  `api.ts` (typed actions client), `storage.ts` (localStorage helper + key constants), `theme.css` (base
-  tokens/shell styles; per-feature CSS lives in the feature folders), `ui/` (app shell, primitives, icons,
-  error boundary, settings fields).
-- Worker: `src/index.ts` (routing, document ingest/sections, scheduled handler), `src/actions.ts` (19
-  actions: `getState`, `recordOutcome`, `logUncertainty`, `queueInboxCapture`, `queueUpdatePr`,
-  `queueFilesPr`, `remapPendingPath`, `decideFlag`, `logSearchMiss`, `clearBatchOutcomes`, `markSynced`,
-  `discardPending`, `listEvidenceInbox`, `decideEvidenceInbox`, `listDocuments`, `getDocument`, `listRecommendations`,
-  `saveRecommendations`, `runSurveillanceNow`), `src/surveillance.ts` (weekly watch), `src/access.ts`
-  (optional Cloudflare Access JWT verification for `/api/*`).
+  (Crossref check, citation formats), `cache.ts` (IndexedDB), `transport.ts`, `text.ts`, and
+  `data/landmarks.ts` (verified landmark-guideline registry, ordered by the same hierarchy).
+- `client/src/lib/` — pure lower-layer shared helpers (no imports from `app/` or `features/`): `text.ts`
+  (`escapeRegExp`, `normName`, `cap`, `normNoteText`), `note-links.ts` (generic wikilink/backlink/related
+  helpers), and `openrouter.ts` (OpenRouter BYOK client and draft-insert helpers).
+- Root client files: `markdown.tsx` (reading renderer barrel over `markdown/{shared,inline,blocks,prepare}`
+  — separate from the editor on purpose), `vault-cache.ts` + `vault-image.tsx` + `image-resolve.ts`
+  (IndexedDB vault cache, image rendering), `api.ts` (typed actions client), `storage.ts` (`STORAGE_KEYS`
+  registry + `localStorage` helpers), `theme.css` (entrypoint importing ordered `styles/{tokens,markdown,
+  shell,editor-review,redesign,shadcn-overrides}.css`), `ui/` (app shell, primitives, `select.tsx`,
+  `modal-trap.ts`, `sheet.tsx`, icons, error boundary, settings fields).
+- Server / Worker: `src/server-core.ts` (shared ingest, sections, health, and action execution),
+  `src/index.ts` (Cloudflare Worker routing, R2 adapter, scheduled handler), `server.ts` (local Express
+  dev server + in-memory blob store), `src/db-shim.ts` (`DbLike` interface + `D1Shim` over
+  `better-sqlite3`), `src/actions.ts` (thin registry exporting `isActionName` / `runAction` over
+  `src/actions/{shared,state,review,outbox,evidence,documents}.ts` — 19 actions), `src/surveillance.ts`
+  (weekly watch), `src/access.ts` (optional Cloudflare Access JWT verification for `/api/*`).
 
 ## State map: four stores
 
@@ -102,8 +108,9 @@ never cached).
 
 ### 1. localStorage (`clinical-notes.*`, this browser only)
 
-Access goes through `storage.ts` (`storageGet/Set/Remove`, fail-soft to session-only). Every key in the
-code:
+Access goes through `storage.ts` (`STORAGE_KEYS`, `storageGet/Set/Remove`, `storageGetJson/SetJson`,
+fail-soft to session-only); direct `localStorage.` access outside `storage.ts` and `diagnostics.ts` is
+rejected by `npm run check:structure`. Every key in the code:
 
 - Secrets/settings: `github-token` (PAT), `openrouter-key`, `openrouter-model`, `tavily-key`,
   `openalex-key`, `evidence-email` (contact email sent with evidence queries).
@@ -230,27 +237,30 @@ reload prompt, not a stuck spinner.
 
 ## Build / deploy
 
-- Bun 1.3.10 (`packageManager`), `bun.lock` lockfileVersion 1; `bun install --frozen-lockfile` in CI. Vite 8
-  + React plugin + Tailwind v4 (`vite.config.ts`: root `client/`, out `dist/`, code-split). Tailwind is
-  effectively preflight + safe-area; styling is semantic classes in `theme.css` / feature CSS.
-- Deploy: push to `main` → `.github/workflows/deploy.yml` (install → typecheck → test → build → D1
-  migrations remote → `wrangler deploy`), or `bun run deploy` by hand. PRs do not deploy; there is no CI
-  gate on PRs yet (see Known gaps).
-- Preview first: `bun run dev`, check light/dark at phone width before opening a PR. Editor harness:
-  `/preview.html` (`client/preview.html` + `preview-main.tsx`, sample note, no GitHub needed) — dev-only,
-  excluded from the production build. Worker + local D1: `bun run db:migrate:local`, then `bun run build &&
-  bun x wrangler dev`.
+- npm (`packageManager: npm@10.9.2`). Vite 8 + React plugin + Tailwind v4 (`vite.config.ts`: root
+  `client/`, out `dist/`, code-split). Tailwind is effectively preflight + safe-area; styling is semantic
+  classes in `styles/*.css` (imported via `theme.css`) and per-feature CSS.
+- CI & deploy: PRs run `.github/workflows/ci.yml` (`npm ci` → `typecheck` → `check:structure` → `test` →
+  `build`). Pushes to `main` run `.github/workflows/deploy.yml` (same checks, then remote D1 migrations and
+  `wrangler deploy`), or `npm run deploy` by hand.
+- Preview first: `npm run dev` (runs `tsx server.ts` on port 3000 with Vite middleware and `D1Shim`), check
+  light/dark at phone width before opening a PR. Editor harness: `/preview.html` (`client/preview.html` +
+  `preview-main.tsx`, sample note, no GitHub needed) — dev-only, excluded from the production build.
+  Worker + local D1: `npm run db:migrate:local`, then `npm run build && npx wrangler dev`.
 - Agent pushes use snapshot `push-files`: UTF-8 text only, no deletions/binary/history, ≤2,000 files / 16MiB
   per push, one batched push per PR. Deleted files and workflow changes may need the user's own commit (App
   lacks Workflows permission).
 
 ## Testing
 
-`bun run typecheck` (client + worker tsconfigs, strict) and `bun test` (`bun test client/src tests`): 333
-tests across 36 files — pure logic (files ops/links/trash, editor reconcile/merge/properties/wikilink,
-github PR paths, evidence extraction/sectioning, routing) plus Worker action/surveillance tests over a D1
-shim (`tests/`). `scripts/measure-extraction.ts` regression-measures extraction against a real guideline
-PDF. UI changes also need the preview check above; tests alone don't prove the deployed page.
+`npm run typecheck` (client, worker, and server tsconfigs, strict), `npm run check:structure`
+(`scripts/check-structure.mjs`: zero circular deps, no direct `localStorage` leaks, no client→server or
+lower→higher layer imports), and `npm test` (`vitest run client/src && vitest run --root . tests`): 394
+tests across 45 files — 43 client suites (381 tests: files ops/links/trash, editor
+reconcile/merge/properties/wikilink, github PR paths, evidence extraction/sectioning, routing, shell) plus
+2 Worker/surveillance suites (13 tests) over `D1Shim`. `scripts/measure-extraction.ts` regression-measures
+extraction against a real guideline PDF. UI changes also need the preview check above; tests alone don't
+prove the deployed page.
 
 ## Known gaps
 
@@ -261,7 +271,5 @@ PDF. UI changes also need the preview check above; tests alone don't prove the d
 - **Seeded D1 rows**: rows from the removed seed notes still sit server-side in `notes` (outcomes
   preserved). The `noteOut` contract excludes `excerpt`/`summary`, so no seed content reaches the client; a
   one-off purge migration is optional hygiene, not done.
-- No required CI check on PRs (deploy workflow runs on `main` only), so auto-merge would merge ungated;
-  vault repo stays PR + manual merge regardless.
 - Two editing paths (MDX editor + review `update-editor.tsx`) and thin test coverage on inbox sync / review
   UI state remain, per the 2026-12-19 audit.

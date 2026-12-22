@@ -13,7 +13,7 @@ import {
   storageGet,
   storageRemove,
   storageSet,
-} from "../../storage";
+} from "../storage";
 
 export const OPENROUTER_ENDPOINT =
   "https://openrouter.ai/api/v1/chat/completions";

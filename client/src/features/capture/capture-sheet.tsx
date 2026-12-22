@@ -24,7 +24,7 @@ import { IconArrow, IconCheck, IconExt } from "../../ui/icons";
 import { Badge, Button, Chip, Select, Sheet, TextArea, TextField } from "../../ui/primitives";
 import { DiffReview } from "../editor/diff-review";
 import { savePanelPr } from "../editor/pr-record";
-import { EVIDENCE_EMAIL_KEY } from "../evidence/basket";
+import { EVIDENCE_EMAIL_KEY } from "../evidence/constants";
 import { blankNoteContent, newOpId, validateName, type StagedOp } from "../files/ops";
 import {
   captureBlock,

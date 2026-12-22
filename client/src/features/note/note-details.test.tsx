@@ -12,7 +12,7 @@ import {
   propertyRows,
   type DetailsSection,
 } from "./note-details";
-import { backlinks, outgoingLinks } from "./related";
+import { backlinks, outgoingLinks } from "../../lib/note-links";
 
 const note = (partial: Partial<DisplayNote>): DisplayNote =>
   ({

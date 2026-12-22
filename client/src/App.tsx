@@ -4,14 +4,13 @@
  * in features/. App wires hooks to screens. */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useServerState } from "./app/server-state";
-import { GH_REPO, liveNoteFromRaw, type InboxIssue } from "./github";
+import { GH_REPO } from "./github";
 import {
-  type CaptureSource,
   type DisplayNote,
-  type EditorNoteState,
   type Notice,
   type Outcome,
 } from "./app/types";
+import { resolveTopNote } from "./app/resolve-top-note";
 import { useNoteStack } from "./app/use-note-stack";
 import { useVaultConnection } from "./app/use-vault-connection";
 import { overlayStagedNotes } from "./app/vault-merge";
@@ -27,13 +26,12 @@ import {
 } from "./features/review/review-state";
 import { useReviewSync } from "./app/use-review-sync";
 import { useFilesSync } from "./app/use-files-sync";
-import { shareParamsFromSearch, sharePrefill } from "./features/capture/share-params";
-import type { InsertMode } from "./features/copilot/openrouter";
+import type { InsertMode } from "./lib/openrouter";
 import { useCopilot } from "./features/copilot/use-copilot";
 import { useBasket } from "./features/evidence/basket-store";
-import { buildPendingModel, draftTitle, type PendingGroup } from "./features/pending/pending";
-import { usePendingDrafts } from "./features/pending/use-pending-drafts";
-import { storageGet, storageSet } from "./storage";
+import { usePendingTray } from "./app/use-pending-tray";
+import { useShellOverlays } from "./app/use-shell-overlays";
+import { STORAGE_KEYS, storageGet, storageSet } from "./storage";
 import {
   LEFT_PANEL_DEFAULT,
   LEFT_PANEL_MAX,
@@ -119,31 +117,6 @@ export function App() {
     setNotice,
     onVaultMoved: refreshLive,
   });
-  const [captureSource, setCaptureSource] = useState<CaptureSource | null>(null);
-  const [quickAddMenu, setQuickAddMenu] = useState(false);
-  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
-  const [pendingTrayOpen, setPendingTrayOpen] = useState(false);
-  const [basketSheetOpen, setBasketSheetOpen] = useState(false);
-  /* Share-sheet / iOS Shortcut entry: ?title=&text=&url= opens the
-   * capture sheet prefilled, then the params leave the address bar. */
-  useEffect(() => {
-    const share = shareParamsFromSearch(window.location.search);
-    if (!share) return;
-    const prefill = sharePrefill(share);
-    setCaptureSource({
-      fixedNote: null,
-      input: prefill.input,
-      titleHint: prefill.titleHint,
-    });
-    window.history.replaceState(
-      null,
-      "",
-      `${window.location.pathname}${window.location.hash}`,
-    );
-  }, []);
-  const [mergeSheetOpen, setMergeSheetOpen] = useState(false);
-  const [editorNote, setEditorNote] = useState<EditorNoteState | null>(null);
-  const [inboxDetail, setInboxDetail] = useState<InboxIssue | null>(null);
   // A note opened from Files outside clinical/ is not in the notes
   // index; it rides the reading stack as an extra shell whose body
   // joins from the vault body cache once fetched.
@@ -159,10 +132,35 @@ export function App() {
    * and tab switches. */
   const [notesSegment, setNotesSegmentState] = useState<"search" | "folders">(
     () =>
-      storageGet("clinical-notes.notes.segment") === "folders"
+      storageGet(STORAGE_KEYS.notesSegment) === "folders"
         ? "folders"
         : "search",
   );
+  const {
+    captureSource,
+    setCaptureSource,
+    quickAddMenu,
+    setQuickAddMenu,
+    statusSheetOpen,
+    setStatusSheetOpen,
+    pendingTrayOpen,
+    setPendingTrayOpen,
+    basketSheetOpen,
+    setBasketSheetOpen,
+    mergeSheetOpen,
+    setMergeSheetOpen,
+    editorNote,
+    setEditorNote,
+    inboxDetail,
+    setInboxDetail,
+    openInboxDetail,
+    closeInboxDetail,
+    notesVisited,
+    studyVisited,
+    inboxVisited,
+    evidenceVisited,
+    foldersVisited,
+  } = useShellOverlays(mode, notesSegment);
 
   const panels = useShellPanels();
   const {
@@ -203,40 +201,9 @@ export function App() {
     restoreFocus: false,
   });
 
-  /* Visited latches start from the cold-load mode too: a deep link
-   * to /evidence must mount Evidence on first paint, not after an
-   * effect flips the latch. */
-  const [notesVisited, setNotesVisited] = useState(() => mode === "notes");
-  useEffect(() => {
-    if (mode === "notes") setNotesVisited(true);
-  }, [mode]);
-  /* Review/Inbox keep mounted once visited (audit P1-17): view,
-   * filters, expanded issue and comment drafts survive mode
-   * switches, like Notes already did. */
-  const [studyVisited, setStudyVisited] = useState(() => mode === "study");
-  useEffect(() => {
-    if (mode === "study") setStudyVisited(true);
-  }, [mode]);
-  const [inboxVisited, setInboxVisited] = useState(() => mode === "inbox");
-  useEffect(() => {
-    if (mode === "inbox") setInboxVisited(true);
-  }, [mode]);
-  const [evidenceVisited, setEvidenceVisited] = useState(
-    () => mode === "evidence",
-  );
-  useEffect(() => {
-    if (mode === "evidence") setEvidenceVisited(true);
-  }, [mode]);
-  const [foldersVisited, setFoldersVisited] = useState(
-    () => mode === "notes" && notesSegment === "folders",
-  );
-  useEffect(() => {
-    if (mode === "notes" && notesSegment === "folders")
-      setFoldersVisited(true);
-  }, [mode, notesSegment]);
   const setNotesSegment = useCallback((segment: "search" | "folders") => {
     setNotesSegmentState(segment);
-    storageSet("clinical-notes.notes.segment", segment);
+    storageSet(STORAGE_KEYS.notesSegment, segment);
   }, []);
   const chooseNotesSegment = useCallback(
     (segment: "search" | "folders") => {
@@ -308,12 +275,6 @@ export function App() {
     },
     [noteStack, openListNote],
   );
-  const openInboxDetail = useCallback((issue: InboxIssue) => {
-    setInboxDetail(issue);
-  }, []);
-  const closeInboxDetail = useCallback(() => {
-    setInboxDetail(null);
-  }, []);
   const disconnect = useCallback(() => {
     vault.disconnect();
     clearInbox();
@@ -322,47 +283,14 @@ export function App() {
 
 const batches = useMemo(() => studyBatches(visibleNotes), [visibleNotes]);
 const topEntry = noteStack[noteStack.length - 1];
-const topNote = topEntry
-  ? (searchableNotes.find((n) => n.slug === topEntry.slug) ??
-    notes.find((n) => n.slug === topEntry.slug) ??
-    (extraNote && extraNote.slug === topEntry.slug
-      ? (() => {
-          const stagedRaw = filesSync.stagedContentAt(extraNote.repoPath);
-          if (stagedRaw !== null) {
-            const live = liveNoteFromRaw(
-              extraNote.repoPath,
-              extraNote.sha ?? "",
-              stagedRaw,
-            );
-            return {
-              ...extraNote,
-              title: live.title || extraNote.title,
-              specialty: live.specialty || extraNote.specialty,
-              volatility: live.volatility || extraNote.volatility,
-              depth: live.depth || extraNote.depth,
-              status: live.status || extraNote.status,
-              reviewDue: live.reviewDue || extraNote.reviewDue,
-              evidenceLastChecked:
-                live.evidenceLastChecked ?? extraNote.evidenceLastChecked,
-              evidenceSources: live.evidenceSources.length
-                ? live.evidenceSources
-                : extraNote.evidenceSources,
-              aliases: live.aliases,
-              body: live.body,
-              bodyLoaded: true,
-              live: true,
-            };
-          }
-          return {
-            ...extraNote,
-            body: bodies.get(extraNote.repoPath)?.body ?? extraNote.body,
-            bodyLoaded:
-              bodies.get(extraNote.repoPath)?.sha === extraNote.sha ||
-              extraNote.bodyLoaded,
-          };
-        })()
-      : undefined))
-  : undefined;
+const topNote = resolveTopNote({
+  topSlug: topEntry?.slug,
+  searchableNotes,
+  notes,
+  extraNote,
+  stagedContentAt: filesSync.stagedContentAt,
+  bodies,
+});
 
   useRouteSync({
     mode, setMode, setLastMainMode, reconcileNote, closeNote,
@@ -424,34 +352,34 @@ const insertCopilotText = useCallback(
   },
   [topNote, filesSync],
 );
-const pendingDrafts = usePendingDrafts(
-  `${pendingTrayOpen ? "tray" : "closed"}-${editorNote ? "editor" : "no-editor"}`,
-);
-const queuedMerge = reviewSync.mergeNeeded;
-const pendingModel = useMemo(
-  () =>
-    buildPendingModel({
-      stagedOps: filesSync.staged.state.staged,
-      basket: basket.items,
-      drafts: pendingDrafts.drafts,
-      rows: state?.pending ?? [],
-      mergeNeededPendingId: queuedMerge?.item.pendingId ?? null,
-      connected,
-    }),
-  [
-    filesSync.staged.state.staged,
-    basket.items,
-    pendingDrafts.drafts,
-    state,
-    queuedMerge,
-    connected,
-  ],
-);
-const pendingCount = pendingModel.total;
-const pendingUpdatePaths = useMemo(
-  () => new Set(reviewSync.queuedUpdates.map((q) => q.notePath)),
-  [reviewSync.queuedUpdates],
-);
+const {
+  pendingDrafts,
+  pendingModel,
+  pendingCount,
+  pendingUpdatePaths,
+  openDraftFromTray,
+  handlePendingAction,
+  handlePendingDiscard,
+} = usePendingTray({
+  notes,
+  state,
+  connected,
+  filesSync,
+  reviewSync,
+  basket,
+  pendingTrayOpen,
+  hasEditor: Boolean(editorNote),
+  setPendingTrayOpen,
+  setMergeSheetOpen,
+  setBasketSheetOpen,
+  setFilesIntent,
+  setRevealPath,
+  setNotice,
+  openEditor,
+  goMode,
+  goNotes,
+  refreshInbox,
+});
 /* Stable so memoised markdown in the note page is not invalidated
  * by a fresh callback identity on every App render. */
 const handleOpenNote = useCallback(
@@ -499,85 +427,6 @@ const selectNote = useCallback(
     mode, topEntry, isDesktop, revealPath, notesSegment,
   });
 
-const openDraftFromTray = useCallback(
-  (path: string) => {
-    const note = notes.find((n) => n.repoPath === path);
-    setPendingTrayOpen(false);
-    if (note) {
-      openEditor(note, false);
-    } else {
-      setRevealPath(path);
-      goNotes("folders");
-      setNotice({
-        text: `Draft for ${draftTitle(path)} — open the note, then Edit, to resume it.`,
-      });
-    }
-  },
-  [notes, openEditor, goNotes],
-);
-
-/** Tray group actions route into the existing flows, unchanged. */
-const handlePendingAction = useCallback(
-  (group: PendingGroup) => {
-    switch (group.id) {
-      case "merge":
-        setPendingTrayOpen(false);
-        setMergeSheetOpen(true);
-        break;
-      case "staged":
-        setPendingTrayOpen(false);
-        setFilesIntent("review");
-        goNotes("folders");
-        break;
-      case "drafts": {
-        const latest = group.items[0]?.draftPath;
-        if (latest) openDraftFromTray(latest);
-        break;
-      }
-      case "basket":
-        setBasketSheetOpen(true);
-        break;
-      case "capture":
-      case "updates":
-        if (connected) void reviewSync.syncQueuedUpdates(true);
-        else {
-          setPendingTrayOpen(false);
-          goMode("github");
-        }
-        break;
-      case "files-pr":
-        if (connected) filesSync.syncQueuedFiles();
-        else {
-          setPendingTrayOpen(false);
-          goMode("github");
-        }
-        break;
-      case "inbox":
-        setPendingTrayOpen(false);
-        goMode("inbox");
-        if (connected) void refreshInbox();
-        break;
-      case "other":
-        break;
-    }
-  },
-  [connected, filesSync, goMode, goNotes, openDraftFromTray, refreshInbox, reviewSync],
-);
-
-const handlePendingDiscard = useCallback(
-  (group: PendingGroup) => {
-    if (group.id === "staged") {
-      const removed = filesSync.staged.discardStaged();
-      setNotice({
-        text: `Discarded ${removed.length} staged file change${removed.length === 1 ? "" : "s"}.`,
-      });
-    } else if (group.id === "basket") {
-      basket.clear();
-      setNotice({ text: "Citation basket cleared." });
-    }
-  },
-  [basket, filesSync.staged],
-);
 
 /** Review outcome saved: next pending note this week, else the
  *  session ends on the completion state. Pilot-batch advance only

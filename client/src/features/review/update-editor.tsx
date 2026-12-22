@@ -19,13 +19,10 @@ import {
   UpdateMergeNeededError,
   addIssueComment,
   addMonths,
-  appendReferencesToNote,
   appendPracticeChange,
-  buildUpdatedNote,
   createInboxIssue,
   createUpdatePullRequest,
   fetchRepoFile,
-  mergeEvidenceSources,
   parseFrontmatter,
   reviewMonthsFor,
   slugify,
@@ -44,17 +41,9 @@ import {
   placeInsert,
   recallCursor,
   rememberCursor,
-} from "../copilot/openrouter";
+} from "../../lib/openrouter";
 import { useBasket } from "../evidence/basket-store";
-import { buildDiffModel } from "../editor/diff-model";
 import { DiffReview, DiscardDraftButton } from "../editor/diff-review";
-import {
-  type FrontmatterOverrides,
-  applyFrontmatterOverrides,
-  frontmatterOverridesFor,
-  hasMalformedFrontmatter,
-} from "../editor/merge";
-import { MergeReview } from "../editor/merge-review";
 import {
   blobToBase64,
   removeEmbedReference,
@@ -64,11 +53,7 @@ import {
   MarkdownEditor,
   PendingImagesBar,
 } from "../editor/markdown-editor";
-import {
-  composeNote,
-  getField,
-  renderListBlock,
-} from "../editor/properties";
+import { getField } from "../editor/properties";
 import { PropertiesEditor } from "../editor/properties-editor";
 import { savePanelPr } from "../editor/pr-record";
 import { useEditorSession } from "../editor/use-editor-session";
@@ -78,23 +63,21 @@ import {
 } from "./editor-context";
 import { inferDepth } from "./queue";
 import { type ReviewOutcome, type ReviewStateApi } from "./review-state";
+import {
+  type EditorOutcome,
+  type MergeOverlay,
+  buildMergeOverlay,
+  buildUpdatePreview,
+  computePropertyOverrides,
+  editorOutcomeLabel,
+  isDuplicateEvidence,
+} from "./update-preview";
 import { invalidateServerState } from "../../app/server-state";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 
-type EditorOutcome = "updated" | "no-change" | "needs-work";
-
-/** A reviewed three-way merge waiting for the normal save (Phase 4).
- *  The draft itself is untouched until the combined version saves. */
-interface MergeOverlay {
-  resolvedBody: string;
-  theirsRaw: string;
-  ancestorRaw: string;
-  snapshot: MergeContext["snapshot"];
-  overrides: FrontmatterOverrides;
-  bodyOnly: boolean;
-  /** Exact reviewed text when frontmatter is malformed. */
-  exactNoteText: string | null;
-}
+const MergeReview = lazy(() =>
+  import("../editor/merge-review").then((m) => ({ default: m.MergeReview })),
+);
 
 export function evidenceSourceLabel(item: EvidenceItem): string {
   return [
@@ -103,12 +86,6 @@ export function evidenceSourceLabel(item: EvidenceItem): string {
     item.year ? ` (${item.year})` : "",
     item.doi ? ` doi:${item.doi}` : item.url ? ` ${item.url}` : "",
   ].join("");
-}
-
-function isDuplicate(item: EvidenceItem, text: string): boolean {
-  if (item.doi && text.includes(item.doi)) return true;
-  if (item.url && text.includes(item.url)) return true;
-  return false;
 }
 
 export function UpdateEditor({
@@ -225,7 +202,7 @@ export function UpdateEditor({
     const associated = new Set(session?.basketKeys ?? []);
     const hasAssociated = items.some((i) => associated.has(i.key));
     const initial = items.filter((item) => {
-      if (isDuplicate(item, note.body ?? "")) return false;
+      if (isDuplicateEvidence(item, note.body ?? "")) return false;
       if (hasAssociated) return associated.has(item.key);
       const usedFor = review.state.basketUsed[item.key];
       return !usedFor || usedFor === note.repoPath;
@@ -333,121 +310,46 @@ export function UpdateEditor({
     !mergeOverlay &&
     editor.frontmatterChanged &&
     Boolean(editor.frontmatterMalformed);
-  const propertyOverrides = (() => {
-    if (mergeOverlay || malformedExact || !editor.frontmatterOverrides)
-      return null;
-    const overrides = { ...editor.frontmatterOverrides };
-    const sources = overrides.evidence_sources;
-    if (sources && outcome === "updated" && sourceAdditions.length) {
-      const items = getField(editor.frontmatterText, "evidence_sources")
-        ?.list ?? [];
-      overrides.evidence_sources = renderListBlock(
-        "evidence_sources",
-        mergeEvidenceSources(items, sourceAdditions),
-        /:\s*\[/.test(sources[0] ?? ""),
-      );
-    }
-    return overrides;
-  })();
+  const propertyOverrides = computePropertyOverrides({
+    mergeOverlay,
+    malformedExact,
+    frontmatterOverrides: editor.frontmatterOverrides,
+    frontmatterText: editor.frontmatterText,
+    outcome,
+    sourceAdditions,
+  });
 
-  const preview = useMemo(() => {
-    const rawForPreview =
-      previewRaw ??
-      [
-        "---",
-        ...(note.status ? [`status: ${note.status}`] : []),
-        ...(note.evidenceLastChecked
-          ? [`evidence_last_checked: ${note.evidenceLastChecked}`]
-          : []),
-        ...(note.reviewDue ? [`review_due: ${note.reviewDue}`] : []),
-        "---",
-        "",
-        bodyKnown ? (baseBody ?? "") : "",
-      ].join("\n");
-    const parsed = parseFrontmatter(rawForPreview);
-    // Body-only merge (legacy draft without snapshot raw): preview the
-    // combined body against the newer body; properties still apply on
-    // save against the full current note.
-    if (mergeOverlay?.bodyOnly) {
-      const withRefs = appendReferencesToNote(
-        mergeOverlay.resolvedBody,
-        outcome === "updated" ? references : [],
-      );
-      const built = {
-        text: withRefs.text,
-        addedRefs: withRefs.added,
-        skippedRefs: withRefs.skipped,
-        frontmatterChanges: [],
-      };
-      return {
-        rawForPreview,
-        built,
-        model: buildDiffModel(rawForPreview, built.text),
-      };
-    }
-    const built = buildUpdatedNote(rawForPreview, {
-      editedBody,
-      references: outcome === "updated" ? references : [],
-      frontmatter: {
-        id: parsed.fields.id || slugify(note.title) || note.slug,
-        specialty:
-          parsed.fields.specialty ||
-          note.folderSpecialty ||
-          note.specialty ||
-          undefined,
+  const preview = useMemo(
+    () =>
+      buildUpdatePreview({
+        previewRaw,
+        mergeOverlay,
+        note,
+        bodyKnown,
+        baseBody,
+        editedBody,
+        outcome,
         depth,
         volatility,
-        status: setActive ? "active" : null,
-        evidenceSources: mergeEvidenceSources(
-          parsed.lists.evidence_sources?.length
-            ? parsed.lists.evidence_sources
-            : note.evidenceSources,
-          outcome === "updated" ? sourceAdditions : [],
-        ),
-        evidenceLastChecked: bumpReviewDates ? today : undefined,
-        reviewDue: bumpReviewDates ? reviewDue : undefined,
-      },
-    });
-    const builtWithOverrides = mergeOverlay
-      ? {
-          ...built,
-          text:
-            mergeOverlay.exactNoteText ??
-            (mergeOverlay.bodyOnly
-              ? built.text
-              : applyFrontmatterOverrides(built.text, mergeOverlay.overrides)),
-        }
-      : malformedExact
-        ? {
-            ...built,
-            text: composeNote(
-              editor.frontmatterText,
-              appendReferencesToNote(
-                editedBody ??
-                  parseFrontmatter(rawForPreview).body,
-                outcome === "updated" ? references : [],
-              ).text,
-            ),
-          }
-        : propertyOverrides
-          ? {
-              ...built,
-              text: applyFrontmatterOverrides(built.text, propertyOverrides),
-            }
-          : built;
-    return {
-      rawForPreview,
-      built: builtWithOverrides,
-      model: buildDiffModel(rawForPreview, builtWithOverrides.text),
-    };
+        setActive,
+        today,
+        reviewDue,
+        bumpReviewDates,
+        references,
+        sourceAdditions,
+        malformedExact,
+        propertyOverrides,
+        frontmatterText: editor.frontmatterText,
+      }),
     // references/sourceAdditions derive from selectedItems each render;
     // keying on selectedKeys + body text keeps this stable enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    previewRaw, mergeOverlay, note, bodyKnown, baseBody, editedBody, outcome, depth, volatility,
-    setActive, today, reviewDue, bumpReviewDates, selectedKeys, basket.items,
-    malformedExact, propertyOverrides, editor.frontmatterText,
-  ]);
+    [
+      previewRaw, mergeOverlay, note, bodyKnown, baseBody, editedBody, outcome, depth, volatility,
+      setActive, today, reviewDue, bumpReviewDates, selectedKeys, basket.items,
+      malformedExact, propertyOverrides, editor.frontmatterText,
+    ],
+  );
 
   const finish = (reviewOutcome: ReviewOutcome, prUrl?: string) => {
     // The edited body was submitted (PR or queued); the draft is done.
@@ -693,25 +595,12 @@ export function UpdateEditor({
     }
   };
 
-  const outcomeLabel = mergeOverlay
-    ? github
-      ? "Save combined version"
-      : "Queue combined version"
-    : outcome === "updated"
-      ? github
-        ? editor.openPr
-          ? `Update PR #${editor.openPr.number}`
-          : "Open update PR"
-        : "Queue update"
-      : outcome === "no-change"
-        ? github
-          ? editor.openPr
-            ? `Update PR #${editor.openPr.number}`
-            : "Open review PR"
-          : "Queue review"
-        : github
-          ? "Open uncertainty"
-          : "Queue uncertainty";
+  const outcomeLabel = editorOutcomeLabel({
+    mergeOverlay,
+    github,
+    outcome,
+    openPr: editor.openPr,
+  });
 
   const backToEditing = () => {
     if (mergeOverlay) {
@@ -763,29 +652,13 @@ export function UpdateEditor({
 
       {step === "merge" && mergeContext ? (
         <div className="note-editor-review">
+        <Suspense fallback={<p className="state-msg" role="status">Loading merge review…</p>}>
         <MergeReview
           key={`${mergeContext.snapshot.mainBlobSha}-${mergeContext.snapshot.blobSha}`}
           context={mergeContext}
           noteTitle={note.title}
           onUse={(resolved, diffAgainst) => {
-            setMergeOverlay({
-              resolvedBody: mergeContext.bodyOnly
-                ? resolved
-                : parseFrontmatter(resolved).body.trim(),
-              theirsRaw: diffAgainst,
-              ancestorRaw: mergeContext.mainRaw,
-              snapshot: mergeContext.snapshot,
-              overrides: mergeContext.bodyOnly
-                ? {}
-                : frontmatterOverridesFor(resolved, diffAgainst),
-              bodyOnly: mergeContext.bodyOnly,
-              exactNoteText:
-                !mergeContext.bodyOnly &&
-                (hasMalformedFrontmatter(resolved) ||
-                  hasMalformedFrontmatter(diffAgainst))
-                  ? resolved
-                  : null,
-            });
+            setMergeOverlay(buildMergeOverlay(mergeContext, resolved, diffAgainst));
             setStep("preview");
           }}
           onAbandon={() => {
@@ -793,6 +666,7 @@ export function UpdateEditor({
             setStep("edit");
           }}
         />
+        </Suspense>
         </div>
       ) : step === "edit" ? (
         <>
@@ -904,7 +778,7 @@ export function UpdateEditor({
           ) : (
             <ul className="update-refs">
               {basket.items.map((item) => {
-                const duplicate = isDuplicate(item, previewRaw ?? bodyText);
+                const duplicate = isDuplicateEvidence(item, previewRaw ?? bodyText);
                 return (
                   <li key={item.key}>
                     <label>

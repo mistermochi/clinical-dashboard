@@ -3,6 +3,7 @@
 import { canonicalKey, normKey, significantWords, termKey, usSpelling } from "./concepts";
 import { EUTILS, eutilsIdParams } from "./pubmed";
 import { asArray, asRecord, asString, fetchJson, throttled } from "./transport";
+import { STORAGE_KEYS, storageGet, storageSet } from "../storage";
 import { type EvidenceProposal } from "./types";
 
 /* ---------- MeSH / entry-term proposals (NLM lookup + ATM) ---------- */
@@ -136,12 +137,12 @@ export function meshProposalsFromLookup(
   return [...finish(descriptors, 4), ...finish(entries, 4)];
 }
 
-const MESH_CACHE_KEY = "clinical-notes.mesh-proposals.v1";
+const MESH_CACHE_KEY = STORAGE_KEYS.meshProposalsCache;
 const MESH_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function loadMeshCache(term: string): EvidenceProposal[] | null {
   try {
-    const raw = window.localStorage.getItem(MESH_CACHE_KEY);
+    const raw = storageGet(MESH_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Record<
       string,
@@ -157,12 +158,12 @@ function loadMeshCache(term: string): EvidenceProposal[] | null {
 
 function saveMeshCache(term: string, proposals: EvidenceProposal[]): void {
   try {
-    const raw = window.localStorage.getItem(MESH_CACHE_KEY);
+    const raw = storageGet(MESH_CACHE_KEY);
     const parsed = raw
       ? (JSON.parse(raw) as Record<string, unknown>)
       : {};
     parsed[canonicalKey(term)] = { at: Date.now(), proposals };
-    window.localStorage.setItem(MESH_CACHE_KEY, JSON.stringify(parsed));
+    storageSet(MESH_CACHE_KEY, JSON.stringify(parsed));
   } catch {
     // Device storage unavailable; proposals simply re-fetch next time.
   }

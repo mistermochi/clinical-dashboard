@@ -11,7 +11,7 @@ import {
   formatUsage,
   placeInsert,
   streamChat,
-} from "./openrouter";
+} from "../../lib/openrouter";
 import { describe, expect, test } from "vitest";
 
 const context: CopilotContext = {

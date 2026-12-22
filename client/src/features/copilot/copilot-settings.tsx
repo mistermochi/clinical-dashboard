@@ -8,7 +8,7 @@ import {
   DEFAULT_MODEL,
   loadCopilotSettings,
   saveCopilotSettings,
-} from "./openrouter";
+} from "../../lib/openrouter";
 import { useState } from "react";
 
 export function CopilotSettingsFields({

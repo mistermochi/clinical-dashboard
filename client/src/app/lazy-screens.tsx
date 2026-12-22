@@ -76,6 +76,11 @@ export const ReviewHome = lazy(() =>
 export const Inbox = lazy(() =>
   import("../features/inbox/inbox").then((m) => ({ default: m.Inbox })),
 );
+export const InboxDetailPage = lazy(() =>
+  import("../features/inbox/inbox").then((m) => ({
+    default: m.InboxDetailPage,
+  })),
+);
 export const CaptureForm = lazy(() =>
   import("../features/inbox/capture-form").then((m) => ({
     default: m.CaptureForm,

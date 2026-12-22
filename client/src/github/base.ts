@@ -10,6 +10,8 @@ export const GH_API = "https://api.github.com";
 export const GH_TIMEOUT_MS = 25_000;
 export const TOKEN_STORAGE_KEY = "clinical-notes.github-token";
 
+export type GhStatus = "disconnected" | "connecting" | "connected" | "error";
+
 export interface GithubConnection {
   token: string;
   baseBranch: string;

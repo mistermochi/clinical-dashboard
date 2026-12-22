@@ -11,6 +11,12 @@ import { Files } from "../features/files/files";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const read = (p: string) => readFileSync(root + p, "utf8");
+const readCss = (p: string): string => {
+  const dir = p.slice(0, p.lastIndexOf("/") + 1);
+  return read(p).replace(/@import\s+"(\.[^"]+)";/g, (_m, rel: string) =>
+    readCss(dir + rel.replace(/^\.\//, "")),
+  );
+};
 
 function lum(hex: string): number {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -36,7 +42,7 @@ describe("tokens (P1-13)", () => {
     expect(read("client/index.html")).not.toContain("user-scalable=no");
   });
   test("--text-faint and --dim >= 4.5:1 on every surface, both themes", () => {
-    const css = read("client/src/theme.css");
+    const css = readCss("client/src/theme.css");
     for (const dark of [false, true]) {
       const v = vars(css, dark);
       for (const fg of ["--text-faint", "--dim"])
@@ -53,7 +59,7 @@ describe("tokens (P1-13)", () => {
       "client/src/features/review/review.css",
       "client/src/features/files/files.css",
     ]) {
-      const css = read(f);
+      const css = readCss(f);
       expect(css).toContain("@media (pointer: coarse)");
       expect(css).toContain("min-height: var(--touch)");
     }

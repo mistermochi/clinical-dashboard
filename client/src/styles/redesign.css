@@ -1,0 +1,923 @@
+/* ================================================================
+   Redesign Phase 1 — Obsidian shell: ribbon, collapsible sidebars,
+   one main pane (one note open at a time), status bar, drawers.
+   Flat surfaces, hairline dividers, no floating chrome.
+   ================================================================ */
+html, body, #root { height: 100%; width: 100%; margin: 0; }
+.app-shell { width: 100vw; max-width: none; }
+.app-shell { display: flex; height: 100dvh; min-height: 0; overflow: hidden; background: var(--bg); }
+.app-column { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.workbench { flex: 1 1 auto; min-height: 0; display: flex; }
+.workspace { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; position: relative; }
+/* ribbon */
+.app-ribbon { display: none; }
+@media (min-width: 768px) {
+  .app-ribbon {
+    width: 44px; flex: 0 0 44px; display: flex; flex-direction: column;
+    align-items: center; padding: 6px 0; gap: 2px;
+    background: var(--ribbon-bg, var(--panel-bg)); border-right: 1px solid var(--border);
+    z-index: 40;
+  }
+  .ribbon-nav { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .ribbon-spacer { flex: 1; }
+  .ribbon-btn {
+    appearance: none; border: none; background: none; cursor: pointer;
+    width: 36px; height: 36px; border-radius: 5px; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--dim); font-family: inherit;
+  }
+  .ribbon-btn:hover { background: var(--hover); color: var(--text); }
+  .ribbon-btn.is-active { color: var(--accent); background: var(--panel-active); }
+  .ribbon-btn.is-active::before {
+    content: ""; position: absolute; left: -4px; top: 8px; bottom: 8px;
+    width: 2px; background: var(--accent); border-radius: 1px;
+  }
+  .ribbon-badge {
+    position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px;
+    padding: 0 3px; border-radius: 7px; background: var(--accent); color: var(--on-accent);
+    font-size: 9.5px; font-weight: 650; line-height: 14px; text-align: center;
+  }
+}
+/* header: 38px desktop/tablet, 50px phone, flat */
+.app-header { position: static; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); flex: 0 0 auto; }
+.app-header-inner { max-width: none; min-height: 38px; padding: 0 8px 0 12px; gap: 2px; }
+.app-title { font-size: var(--fs-13); font-weight: 650; flex: 0 1 auto; }
+.app-header-path { color: var(--text-faint); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.app-header-actions { margin-left: auto; }
+.app-header .ui-icon-btn { width: 30px; height: 30px; border-radius: 4px; }
+.status-compact {
+  appearance: none; border: none; background: none; cursor: pointer; font: inherit;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center;
+  justify-content: center; gap: 6px; color: var(--dim); font-size: var(--fs-13); font-weight: 650;
+}
+/* Labelled phone header actions (audit P1-8/9): Edit / Actions /
+   Pending n are words, not unlabelled icons or a dot + number. */
+.header-label-btn {
+  appearance: none; border: none; background: none; cursor: pointer; font: inherit;
+  flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 0 7px; border-radius: 6px; color: var(--text);
+  font-size: var(--fs-14); font-weight: 650; white-space: nowrap;
+}
+.header-label-btn:hover { background: var(--hover); }
+.header-label-btn svg { width: 16px; height: 16px; }
+.pending-pill {
+  appearance: none; cursor: pointer; font: inherit; flex: 0 0 auto;
+  min-height: 44px; display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 10px; margin-left: 2px;
+  border: 1px solid color-mix(in srgb, var(--flag) 60%, var(--border-strong));
+  border-radius: var(--radius-pill); background: var(--surface); color: var(--text);
+  font-size: var(--fs-13-5); font-weight: 650; white-space: nowrap;
+}
+.pending-pill:hover { background: var(--hover); }
+.pending-pill-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill);
+  background: var(--flag); color: var(--bg);
+  font-size: var(--fs-11-5); font-weight: 700; line-height: 20px; text-align: center;
+}
+.header-label-btn:focus-visible, .pending-pill:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+/* sidebars */
+.left-sidebar, .right-sidebar {
+  flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0;
+  background: var(--panel-bg); font-size: var(--fs-13);
+}
+.left-sidebar { width: var(--left-panel-w, 264px); border-right: 1px solid var(--border); }
+.right-sidebar { width: var(--right-panel-w, 320px); border-left: 1px solid var(--border); }
+.side-head {
+  height: 38px; flex: 0 0 38px; display: flex; align-items: center; gap: 6px;
+  padding: 0 6px 0 14px; border-bottom: 1px solid var(--border);
+}
+.side-head h2 { font-size: var(--fs-13); font-weight: 650; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-head .ui-icon-btn { width: 30px; height: 30px; border-radius: 4px; }
+.left-sidebar .list-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 8px 20px; scrollbar-width: thin; }
+.evidence-filter-slot { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 10px 20px; scrollbar-width: thin; }
+.right-sidebar-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 12px 20px; scrollbar-width: thin; }
+.side-empty { color: var(--dim); font-size: var(--fs-13); line-height: 1.45; margin: 4px 2px 12px; }
+.side-note-title { font-weight: 650; margin: 2px 2px 2px; overflow-wrap: anywhere; }
+.side-note-path { color: var(--text-faint); font-size: var(--fs-12); margin: 0 2px 12px; overflow-wrap: anywhere; }
+.side-context { padding: 10px 10px 20px; }
+.side-context-state { display: flex; align-items: center; gap: 8px; color: var(--dim); margin: 2px 4px 12px; }
+.side-row {
+  appearance: none; border: none; background: none; cursor: pointer; font: inherit;
+  width: 100%; min-height: 32px; padding: 4px 8px; border-radius: 4px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  color: var(--text); font-size: var(--fs-13); text-align: left;
+}
+.side-row:hover { background: var(--hover); }
+.side-row span:last-child { color: var(--dim); }
+.drawer-scrim { display: none; }
+.drawer-nav { display: none; }
+/* main pane */
+.main-pane { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* shell alerts: notice/error/loading above the workspace, visible
+   in every mode/viewport (phone hides the main pane in list modes) */
+.shell-alerts { flex: 0 0 auto; padding: 10px 14px 0; }
+.shell-alerts .ui-notice { margin-bottom: 8px; }
+.shell-alerts .state-msg { padding: 2px 2px 10px; }
+@media (max-width: 767px) { .shell-alerts { padding: 10px 12px 0; } }
+/* shell error boundary: full-page crash fallback, never blank */
+.shell-error { max-width: 560px; margin: 12dvh auto 0; padding: 24px; }
+.shell-error-title { font-size: var(--fs-20); font-weight: 650; margin: 0 0 8px; }
+.shell-error .state-msg { padding: 0 0 16px; overflow-wrap: anywhere; }
+.shell-error-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+.detail-pane { padding: 18px 28px 56px; }
+.detail-pane .note-page { max-width: 74ch; margin: 0 auto; }
+.detail-empty { min-height: 60%; display: grid; place-items: center; text-align: center; }
+/* resizers + collapsed (desktop) */
+.panel-resizer { display: none; }
+@media (min-width: 1024px) {
+  .panel-resizer {
+    display: block; flex: 0 0 5px; cursor: col-resize; touch-action: none;
+    background: linear-gradient(to right, transparent 2px, var(--border) 2px, var(--border) 3px, transparent 3px);
+  }
+  .panel-resizer:hover, .panel-resizer:focus-visible { background: var(--border-strong); outline: none; }
+  .workspace.left-collapsed .left-sidebar, .workspace.left-collapsed .panel-resizer--left { display: none; }
+  .workspace.right-collapsed .right-sidebar, .workspace.right-collapsed .panel-resizer--right { display: none; }
+}
+/* status bar */
+.status-bar { display: none; }
+@media (min-width: 768px) {
+  .status-bar {
+    height: 32px; flex: 0 0 32px; display: flex; align-items: center; gap: 2px;
+    padding: 0 8px; border-top: 1px solid var(--border);
+    background: var(--panel-bg); color: var(--dim); font-size: var(--fs-12);
+    overflow: hidden; white-space: nowrap;
+  }
+  .status-item {
+    appearance: none; border: none; background: none; font: inherit; color: inherit;
+    display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px;
+    border-radius: 3px; cursor: pointer;
+  }
+  .status-item:hover { background: var(--hover); color: var(--text); }
+  .status-static { cursor: default; }
+  .status-static:hover { background: none; color: var(--dim); }
+  .status-spacer { flex: 1; }
+  .status-bar .gh-dot { width: 7px; height: 7px; }
+  .status-bar svg.ic { width: 13px; height: 13px; }
+}
+/* tablet: sidebars become overlay drawers, ribbon stays */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .left-sidebar, .right-sidebar {
+    position: fixed; top: 38px; bottom: 32px; z-index: 55;
+    width: min(320px, 85vw); box-shadow: var(--shadow-pop);
+    display: none;
+  }
+  .left-sidebar { left: 44px; }
+  .right-sidebar { right: 0; }
+  .app-shell.drawer-open .left-sidebar, .app-shell.details-open .right-sidebar {
+    display: flex;
+  }
+  .drawer-scrim {
+    display: block; position: fixed; inset: 38px 0 32px 44px; z-index: 54;
+    background: var(--scrim); border: none; cursor: pointer;
+  }
+  .detail-pane { padding: 16px 22px 48px; }
+}
+/* phone: top bar + navigation-only hamburger drawer; the current
+   screen has one home in the workspace, never inside the drawer */
+@media (max-width: 767px) {
+  .app-shell { flex-direction: column; }
+  .app-column { flex: 1 1 auto; min-height: 0; width: 100%; }
+  .app-header-inner { min-height: 50px; padding: 0 6px 0 8px; }
+  .app-title { font-size: var(--fs-15); flex: 1; }
+  .app-header .ui-icon-btn { width: 44px; height: 44px; }
+  .workspace { flex-direction: column; }
+  .left-sidebar { width: auto; flex: 1 1 auto; border-right: none; background: var(--bg); }
+  .left-sidebar .side-head { display: none; }
+  .left-sidebar .list-pane { padding: 12px 14px 24px; }
+  .main-pane { flex: 1 1 auto; }
+  .detail-pane { padding: 14px 18px 96px; }
+  /* list modes own the screen until a note opens */
+  .app-shell:not(.has-note) .main-pane { display: none; }
+  .app-shell:not(.has-note) .left-sidebar { display: flex; }
+  /* Evidence and settings own the main pane when no note is open. */
+  .app-shell:not(.has-note).mode-evidence .main-pane,
+  .app-shell:not(.has-note).mode-github .main-pane { display: block; }
+  .app-shell:not(.has-note).mode-evidence .left-sidebar,
+  .app-shell:not(.has-note).mode-github .left-sidebar { display: none; }
+  /* With a note open, only note details use a side drawer. The list
+     panel is reached by navigating back to its mode, not repeated in
+     the navigation drawer. */
+  .app-shell.has-note .left-sidebar { display: none; }
+  .right-sidebar {
+    position: fixed; top: 50px; bottom: 0; z-index: 55;
+    width: min(320px, 88vw); background: var(--panel-bg);
+    box-shadow: var(--shadow-pop); display: none;
+  }
+  .right-sidebar { right: 0; border-left: 1px solid var(--border); }
+  .app-shell.details-open .right-sidebar { display: flex; }
+  /* The drawer contains navigation only; mode screens stay in their
+     single workspace location behind the scrim. */
+  .mobile-nav-drawer {
+    position: fixed; top: 50px; bottom: 0; left: 0; z-index: 55;
+    display: none; width: min(320px, 88vw); overflow-y: auto;
+    background: var(--panel-bg); border-right: 1px solid var(--border);
+    box-shadow: var(--shadow-pop);
+  }
+  .app-shell.is-phone.drawer-open .mobile-nav-drawer { display: block; }
+  .mobile-nav-drawer .drawer-nav {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 8px;
+  }
+  .drawer-nav-btn {
+    appearance: none; border: none; background: none; cursor: pointer;
+    font: inherit; position: relative; min-height: 52px; padding: 6px 2px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--dim); font-size: var(--fs-12-5); font-weight: 600; border-radius: 6px;
+  }
+  .drawer-nav-btn svg.ic { width: 20px; height: 20px; }
+  .drawer-nav-btn:hover { background: var(--hover); color: var(--text); }
+  .drawer-nav-btn.is-active { background: var(--panel-active); color: var(--text); }
+  .drawer-nav-badge {
+    position: absolute; top: 4px; right: calc(50% - 24px);
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+    background: var(--flag); color: var(--bg);
+    font-size: var(--fs-11); font-weight: 700; line-height: 18px; text-align: center;
+  }
+  .drawer-scrim {
+    display: block; position: fixed; inset: 50px 0 0; z-index: 54;
+    background: var(--scrim); border: none; cursor: pointer;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .left-sidebar, .right-sidebar { transition: none; }
+}
+/* ================================================================
+   Redesign Phase 2 — density tokens (Linear-tight, Obsidian shell).
+   UI 13px desktop / 14px phone; note 15/1.45 desktop, 16/1.5 phone;
+   rows 28–32px desktop, 44/52px phone; radius <=6px; hairlines;
+   shadows only on menus/dialogs/drawers.
+   ================================================================ */
+@media (min-width: 768px) { body { font-size: var(--fs-13); } }
+.ui-btn { min-height: 36px; padding: 6px 14px; border-radius: 6px; font-size: var(--fs-13-5); gap: 6px; }
+.ui-btn--primary { padding-left: 16px; padding-right: 16px; }
+.ui-btn--text { min-height: 32px; font-size: var(--fs-13); }
+.ui-chip { min-height: 30px; padding: 3px 10px; border-radius: 6px; font-size: var(--fs-12-5); gap: 5px; }
+.ui-chip--small { min-height: 28px; padding: 2px 8px; font-size: var(--fs-12); }
+.ui-chip[aria-pressed="true"] { background: var(--panel-active); border-color: var(--accent); color: var(--text); }
+.ui-icon-btn { width: 32px; height: 32px; border-radius: 4px; }
+.ui-badge { border-radius: 4px; padding: 1px 6px; font-size: var(--fs-11); }
+.ui-badge--count { border-radius: 6px; }
+.ui-field { border-radius: 6px; padding: 6px 10px; font-size: var(--fs-13-5); line-height: 1.4; }
+select.ui-field { min-height: 32px; }
+.ui-notice { border-radius: 6px; padding: 7px 8px 7px 12px; font-size: var(--fs-13); margin-bottom: 10px; }
+.ui-list-row { padding: 5px 8px; min-height: 44px; gap: 8px; border-radius: 4px; }
+.ui-segmented { top: 0; gap: 0; padding: 0; margin-bottom: 14px; background: var(--bg); border-radius: 6px; overflow: hidden; }
+.ui-segmented button { min-height: 32px; padding: 4px 14px; border-radius: 0; font-size: var(--fs-13); }
+.ui-segmented button + button { border-left: 1px solid var(--border); }
+.ui-segmented button[aria-pressed="true"] { background: var(--panel-active); box-shadow: none; }
+.row-title { font-size: var(--fs-13-5); font-weight: 550; line-height: 1.3; }
+.row-meta { font-size: var(--fs-12); line-height: 1.35; margin-top: 1px; }
+.row-snippet { font-size: var(--fs-12-5); line-height: 1.4; margin-top: 3px; }
+.note-row { border-bottom: none; }
+.note-row:first-child { border-top: none; }
+.ui-list-row:hover { background: var(--hover); }
+.ui-list-row.is-active { background: var(--panel-active); box-shadow: inset 2px 0 0 var(--accent); }
+.group-head { font-size: var(--fs-11-5); margin: 14px 8px 4px; }
+.search-row { gap: 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); padding: 0 8px 0 10px; margin-bottom: 10px; min-height: 36px; }
+.search-row svg { width: 15px; height: 15px; color: var(--dim); }
+.search-row .ui-field { font-size: var(--fs-13-5); font-weight: 400; padding: 6px 0; }
+.search-count { font-size: var(--fs-12); margin: 2px 4px 6px; }
+.chip-row { gap: 5px; margin-bottom: 8px; }
+.notes-segment { display: flex; width: 100%; margin-bottom: 10px; }
+.notes-segment button { flex: 1; }
+/* note reading density */
+h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bottom: 12px; }
+.note-page h1.note-title { margin-bottom: 12px; }
+.note-meta { font-size: var(--fs-12-5); margin-bottom: 4px; }
+.note-page-body, .note-page-body .md, .md { font-size: 15px; line-height: 1.45; }
+.md-p { margin-bottom: 9px; }
+.md-list { margin-bottom: 9px; padding-left: 22px; }
+.md-list li { margin-bottom: 2px; }
+.md-h { line-height: 1.25; margin: 18px 0 7px; }
+.md-h1 { font-size: 22px; }
+.md-h2 { font-size: 18px; }
+.md-h3 { font-size: 16px; }
+.md-h4, .md-h5, .md-h6 { font-size: 15px; }
+.md-hr { margin: 18px 0; }
+.md-quote, .md-callout { border-radius: 6px; padding: 9px 12px; margin-bottom: 10px; }
+.md-table { font-size: var(--fs-13); line-height: 1.4; }
+.md-table th, .md-table td { padding: 5px 8px; }
+.md-codeblock { border-radius: 6px; padding: 10px 12px; font-size: var(--fs-12-5); line-height: 1.45; }
+.flag { border-radius: 6px; padding: 10px 12px; margin-bottom: 16px; }
+.related { margin-top: 24px; padding-top: 14px; }
+.related-list { gap: 6px; }
+.ui-btn.related-btn { min-height: 32px; padding: 4px 10px; font-size: var(--fs-13); border-radius: 6px; }
+.note-path { margin-top: 22px; font-size: var(--fs-12); }
+.note-path a { min-height: 32px; }
+.logged { margin-top: 18px; font-size: var(--fs-13-5); }
+/* quick-add / pending density (evidence/inbox/files density rules
+   moved to their feature CSS files) */
+.quick-add-menu { gap: 2px; }
+.quick-add-option { border-radius: 6px; padding: 9px 11px; }
+.quick-add-option-title { font-size: var(--fs-13-5); }
+.quick-add-option-sub { font-size: var(--fs-12-5); }
+.state-msg { padding: 20px 0; font-size: var(--fs-13-5); }
+/* focus: one accent outline everywhere */
+.ui-btn:focus-visible, .ui-chip:focus-visible, .ui-icon-btn:focus-visible,
+.ui-list-row:focus-visible, .ui-segmented button:focus-visible,
+.drawer-nav-btn:focus-visible, .ribbon-btn:focus-visible, .side-row:focus-visible,
+.status-item:focus-visible, .quick-add-option:focus-visible, .status-compact:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+/* phone: thumb-safe targets, note 16/1.5 */
+@media (max-width: 767px) {
+  .ui-btn { min-height: 44px; font-size: var(--fs-14); padding: 8px 16px; }
+  .ui-btn--text { min-height: 44px; font-size: var(--fs-13-5); }
+  .ui-chip { min-height: 40px; font-size: var(--fs-13); padding: 6px 12px; }
+  .ui-chip--small { min-height: 38px; font-size: var(--fs-12-5); }
+  .ui-icon-btn { width: 44px; height: 44px; }
+  .ui-field { font-size: 16px; padding: 9px 11px; }
+  .ui-segmented button { min-height: 42px; font-size: var(--fs-13-5); padding: 6px 14px; }
+  .ui-list-row { min-height: 52px; padding: 7px 8px; }
+  .row-title { font-size: var(--fs-14-5); }
+  .row-meta { font-size: var(--fs-12-5); }
+  .search-row { min-height: 46px; }
+  .search-row .ui-field { font-size: 16px; }
+  h1.note-title, .note-page h1.note-title { font-size: 25px; }
+  .note-page-body, .note-page-body .md, .md { font-size: 16px; line-height: 1.5; }
+  .md-h1 { font-size: 21px; } .md-h2 { font-size: 18px; } .md-h3 { font-size: 16px; }
+  .side-row { min-height: 44px; font-size: var(--fs-14); }
+}
+/* Right sidebar sections — Properties / Evidence / Outline /
+   Links / Basket stacked, each collapsible, several open at once.
+   Evidence below Properties reads beside the note; the sidebar
+   scrolls independently of the main pane. */
+.details-section { border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 4px; }
+.details-section-head-wrap { margin: 0; }
+.details-section-head {
+  appearance: none; border: none; background: none; cursor: pointer; font: inherit;
+  width: 100%; min-height: 32px; padding: 4px 2px; border-radius: 4px;
+  display: flex; align-items: center; gap: 6px; text-align: left;
+  color: var(--text); font-size: var(--fs-13); font-weight: 650;
+}
+.details-section-head:hover { background: var(--hover); }
+.details-section-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.details-section-chev { display: inline-grid; place-items: center; color: var(--dim); }
+.details-section-chev svg { width: 14px; height: 14px; }
+.details-section-chev.is-collapsed svg { transform: rotate(-90deg); }
+.details-section-body { padding: 2px 0 2px; }
+.property-list { margin: 0; }
+.property-row { display: grid; grid-template-columns: minmax(86px, 38%) 1fr; gap: 10px; padding: 5px 2px; border-bottom: 1px solid var(--border); }
+.property-row dt { color: var(--dim); font-size: var(--fs-12); overflow-wrap: anywhere; }
+.property-row dd { margin: 0; font-size: var(--fs-12-5); overflow-wrap: anywhere; }
+.side-label { font-size: var(--fs-11-5); font-weight: 650; color: var(--dim); margin: 14px 8px 4px; }
+.side-label:first-child { margin-top: 2px; }
+.side-link-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outline-row { justify-content: flex-start; }
+@media (max-width: 767px) {
+  .details-section-head { min-height: 44px; font-size: var(--fs-14); }
+}
+/* ================================================================
+   Redesign Phase 4 — no floating UI: panels, anchored menus,
+   inline basket strip, flat note actions. Dialogs only for
+   diff/conflict; shadows only on menus/dialogs/drawers.
+   ================================================================ */
+.ui-sheet-backdrop { align-items: stretch; justify-content: flex-end; }
+.ui-sheet {
+  width: min(560px, 94vw); max-width: none; max-height: none; height: 100dvh;
+  border-left: 1px solid var(--border); border-radius: 0;
+  padding: 16px 18px 14px; box-shadow: var(--shadow-pop);
+}
+.ui-sheet--wide { width: min(880px, 96vw); max-width: none; }
+.ui-sheet-backdrop--menu { align-items: flex-end; justify-content: flex-start; background: transparent; }
+.ui-sheet--menu {
+  width: min(340px, 92vw); height: auto; max-height: 80dvh;
+  margin: 0 0 32px 52px; border: 1px solid var(--border-strong);
+  border-radius: 6px; padding: 8px;
+}
+.ui-sheet-backdrop--dialog { align-items: center; justify-content: center; padding: 24px; }
+.ui-sheet--dialog {
+  width: min(880px, 96vw); height: auto; max-height: 94dvh;
+  border: 1px solid var(--border-strong); border-radius: 6px; padding: 18px;
+}
+/* Sheet standard head + dirty-discard confirm (UX audit P0-3) */
+.ui-sheet { overscroll-behavior: contain; }
+.ui-sheet:focus { outline: none; }
+.ui-sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 8px;
+}
+.ui-sheet-title { margin: 0; font-size: var(--fs-19); font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.ui-sheet--menu .ui-sheet-head { margin-bottom: 4px; padding: 2px 4px 0 8px; }
+.ui-sheet--menu .ui-sheet-title { font-size: var(--fs-15); }
+.ui-sheet-discard {
+  border: 1px solid var(--border-strong); border-radius: 6px;
+  padding: 10px 12px; margin-bottom: 12px; background: var(--surface, var(--bg));
+}
+.ui-sheet-discard p { margin: 0 0 4px; font-weight: 600; }
+.ui-sheet-discard-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.ui-sheet-discard-actions .ui-btn { min-height: 44px; }
+.ui-sheet-discard-btn { color: var(--danger); }
+@media (max-width: 767px) {
+  .ui-sheet-backdrop { align-items: flex-end; justify-content: center; }
+  .ui-sheet {
+    width: 100%; height: auto; max-height: 88dvh;
+    border-left: none; border-top: 1px solid var(--border-strong);
+    border-radius: 6px 6px 0 0; padding: 14px 16px 10px;
+  }
+  .ui-sheet--wide { width: 100%; max-height: 94dvh; }
+  .ui-sheet--menu { width: calc(100% - 16px); margin: 0 8px 8px; border-radius: 6px; }
+  .ui-sheet-backdrop--dialog { align-items: flex-end; padding: 0; }
+  .ui-sheet--dialog { width: 100%; max-height: 94dvh; border-radius: 6px 6px 0 0; }
+}
+.md-completion { border-radius: 6px; }
+.app-header { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.md-toolbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+.md-tool { border-radius: 4px; }
+.note-editor-head h2 { font-size: var(--fs-14); font-weight: 650; }
+@media (max-width: 767px) {
+  .md-tool { width: 44px; height: 44px; }
+}
+.app-shell.mode-evidence .left-sidebar .list-pane,
+.app-shell.mode-github .left-sidebar .list-pane { display: none; }
+.app-header-path { margin-left: 10px; }
+/* ================================================================
+   Note operations in the sidebar — no floating buttons, no view
+   switch. Done/Edit, Uncertain and every overflow action live at
+   the top of the right sidebar, above the Properties / Evidence /
+   Outline / Links / Basket sections: identical content and order
+   on desktop and in the phone drawer. On phone that sidebar is a
+   full-page slide-over opened from the flat header panel icon.
+   ================================================================ */
+.note-sidebar-ops {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 14px; margin-bottom: 10px;
+}
+.note-ops-label { margin: 12px 2px 6px; }
+.note-ops-label:first-child { margin-top: 2px; }
+.note-ops-primary { display: flex; gap: 8px; }
+.note-ops-primary .ui-btn {
+  flex: 1 1 0; justify-content: center; min-height: 38px; white-space: nowrap;
+}
+.note-ops-list { display: flex; flex-direction: column; margin-top: 2px; }
+.is-phone .note-edit-action { display: none; }
+/* Review outcome bar (audit P0-6): phone only — desktop decides in
+   the visible sidebar. Sticky at the note foot so Done/Uncertain/
+   Skip + "1 of 3" are reachable without opening the panel. */
+.study-outcome-bar { display: none; }
+@media (max-width: 767px) {
+  .detail-pane:has(.study-outcome-bar) { padding-bottom: 0; }
+  .note-page:has(.study-outcome-bar) {
+    display: flex; flex-direction: column;
+    min-height: calc(100dvh - 50px - 14px);
+  }
+  .study-outcome-bar {
+    display: block; position: sticky; bottom: 0; z-index: 20;
+    margin-top: auto;
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg); border-top: 1px solid var(--border);
+  }
+  .study-outcome-actions {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .study-outcome-actions .ui-btn {
+    flex: 1 1 0; justify-content: center; min-height: 48px;
+    white-space: nowrap;
+  }
+  .study-progress {
+    flex: 0 0 auto; color: var(--dim);
+    font-size: var(--fs-13-5); font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .study-outcome-error {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin: 0 0 8px; color: var(--danger); font-size: var(--fs-13-5);
+  }
+}
+.note-op-row {
+  appearance: none; border: none; background: none; cursor: pointer;
+  font: inherit; text-align: left; width: 100%;
+  padding: 7px 8px; border-radius: 4px;
+  display: flex; flex-direction: column; gap: 1px; color: var(--text);
+}
+.note-op-row:hover { background: var(--hover); }
+.note-op-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.note-op-row:disabled { opacity: 0.55; cursor: default; }
+.note-op-row:disabled:hover { background: none; }
+.note-op-row-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: var(--fs-13-5); font-weight: 600;
+}
+.note-op-row-sub {
+  color: var(--dim); font-size: var(--fs-12-5); line-height: 1.35;
+  padding-left: 24px;
+}
+.note-action-error {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--flag-line); background: var(--flag-bg);
+  color: var(--text); border-radius: 6px;
+  padding: 8px 8px 8px 12px; margin: 10px 0 0; font-size: var(--fs-13);
+}
+.note-action-error > span { flex: 1; }
+/* tablet: right sidebar slides over, same content as desktop */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .right-sidebar {
+    display: flex; width: min(360px, 85vw);
+    transform: translateX(105%); visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+  }
+  .app-shell.details-open .right-sidebar {
+    display: flex; transform: none; visibility: visible;
+    transition: transform 0.22s ease;
+  }
+}
+/* phone: the right sidebar is a full-page drawer */
+@media (max-width: 767px) {
+  .detail-pane { padding-bottom: 40px; }
+  .right-sidebar {
+    left: 0; right: 0; width: auto; border-left: none; box-shadow: none;
+    display: flex; transform: translateX(100%); visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+  }
+  .app-shell.details-open .right-sidebar {
+    display: flex; transform: none; visibility: visible;
+    transition: transform 0.22s ease;
+  }
+  .right-sidebar .side-head { height: 50px; flex-basis: 50px; padding-left: 16px; }
+  .right-sidebar .side-head h2 { font-size: var(--fs-15); }
+  .right-sidebar .side-head .ui-icon-btn { width: 44px; height: 44px; }
+  .right-sidebar-body { padding: 14px 16px 24px; }
+  .note-ops-primary .ui-btn { min-height: 48px; }
+  .note-op-row { min-height: 52px; padding: 9px 10px; justify-content: center; }
+  .note-op-row-title { font-size: var(--fs-14-5); }
+  .note-op-row-sub { font-size: var(--fs-13); }
+  .note-action-error { font-size: var(--fs-13-5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .right-sidebar, .app-shell.details-open .right-sidebar { transition: none; }
+}
+/* MDXEditor: inherit app type, minimal chrome.
+ * MDXEditor ships its own Radix slate/blue scales, switched only by a
+ * .dark-theme class we never set — so in dark mode it rendered
+ * near-black text on the app's dark background with a light toolbar.
+ * Map its variables onto the app tokens instead: the tokens already
+ * switch with prefers-color-scheme, so both modes stay cohesive.
+ * Specificity (two classes) beats its hashed single-class root rule
+ * regardless of stylesheet order. */
+.mdx-editor { position: relative; flex: 1; min-height: 0; overflow-y: auto; }
+.mdx-editor--sheet { height: min(46dvh, 520px); margin-top: 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-10); padding: 8px; }
+.mdx-editor--sheet .mdxeditor-toolbar { top: -8px; }
+.mdx-editor [contenteditable] { outline: none; }
+.mdx-editor .mdxeditor,
+.mdxeditor.mdx-editor-theme {
+  --basePageBg: var(--bg);
+  --baseBase: var(--bg);
+  --baseBgSubtle: var(--panel-bg);
+  --baseBg: var(--panel-bg);
+  --baseBgHover: var(--hover);
+  --baseBgActive: var(--panel-active);
+  --baseLine: var(--border);
+  --baseBorder: var(--border);
+  --baseBorderHover: var(--border-strong);
+  --baseSolid: var(--dim);
+  --baseSolidHover: var(--text);
+  --baseText: var(--dim);
+  --baseTextContrast: var(--text);
+  --accentBase: var(--bg);
+  --accentBgSubtle: var(--panel-active);
+  --accentBg: var(--panel-active);
+  --accentBgHover: var(--hover);
+  --accentBgActive: var(--panel-active);
+  --accentLine: var(--border-strong);
+  --accentBorder: var(--border-strong);
+  --accentBorderHover: var(--accent);
+  --accentSolid: var(--accent);
+  --accentSolidHover: var(--accent);
+  --accentText: var(--md-link);
+  --accentTextContrast: var(--text);
+  /* Scales referenced directly by some MDXEditor rules (popups,
+     table tools, select) — remap so nothing stays light in dark. */
+  --slate-1: var(--bg); --slate-2: var(--panel-bg); --slate-3: var(--panel-bg);
+  --slate-4: var(--hover); --slate-5: var(--hover); --slate-6: var(--border);
+  --slate-7: var(--border-strong); --slate-8: var(--dim); --slate-9: var(--dim);
+  --slate-10: var(--dim); --slate-11: var(--dim); --slate-12: var(--text);
+  --blue-1: var(--bg); --blue-2: var(--panel-active); --blue-3: var(--panel-active);
+  --blue-4: var(--panel-active); --blue-5: var(--hover); --blue-6: var(--border-strong);
+  --blue-7: var(--accent); --blue-8: var(--accent); --blue-9: var(--accent);
+  --blue-10: var(--accent); --blue-11: var(--md-link); --blue-12: var(--text);
+  color: var(--text);
+  background: transparent;
+  font-family: inherit;
+}
+.mdx-editor .mdxeditor-toolbar {
+  position: sticky; top: 0; z-index: 20;
+  overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: none;
+  color: var(--text);
+}
+.mdx-editor .mdx-editor-content,
+.mdx-editor [contenteditable] {
+  color: var(--text);
+  caret-color: var(--accent);
+  font-family: inherit;
+  font-size: var(--fs-16);
+  line-height: 1.5;
+}
+.mdx-editor [contenteditable] a { color: var(--md-link); }
+.mdx-editor [contenteditable] code { background: var(--md-code-bg); color: var(--text); }
+.mdx-editor [contenteditable] blockquote { border-left-color: var(--border-strong); color: var(--dim); }
+.mdx-editor [contenteditable] th,
+.mdx-editor [contenteditable] td { border-color: var(--border); color: var(--text); }
+.mdx-editor [contenteditable] th { background: var(--panel-bg); }
+/* MDXEditor content typography: Tailwind preflight resets headings
+ * and lists, and MDXEditor relies on browser defaults, so without
+ * this the editor renders flat. Mirror the reading view (.md). */
+.mdx-editor [contenteditable] { font-size: var(--fs-16-5); line-height: 1.6; overflow-wrap: break-word; }
+.mdx-editor [contenteditable] > *:first-child { margin-top: 0; }
+.mdx-editor [contenteditable] p { margin: 0 0 12px; }
+.mdx-editor [contenteditable] h1,
+.mdx-editor [contenteditable] h2,
+.mdx-editor [contenteditable] h3,
+.mdx-editor [contenteditable] h4,
+.mdx-editor [contenteditable] h5,
+.mdx-editor [contenteditable] h6 { line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+.mdx-editor [contenteditable] h1 { font-size: var(--fs-30); margin: 26px 0 12px; }
+.mdx-editor [contenteditable] h2 { font-size: var(--fs-24); margin: 24px 0 10px; }
+.mdx-editor [contenteditable] h3 { font-size: var(--fs-20); margin: 20px 0 8px; }
+.mdx-editor [contenteditable] h4 { font-size: var(--fs-17-5); margin: 18px 0 8px; }
+.mdx-editor [contenteditable] h5 { font-size: var(--fs-16); margin: 16px 0 6px; }
+.mdx-editor [contenteditable] h6 { font-size: var(--fs-14-5); margin: 14px 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.mdx-editor [contenteditable] ul,
+.mdx-editor [contenteditable] ol { margin: 0 0 12px; padding-left: 26px; }
+.mdx-editor [contenteditable] ul { list-style: disc; }
+.mdx-editor [contenteditable] ol { list-style: decimal; }
+.mdx-editor [contenteditable] ul ul { list-style: circle; }
+.mdx-editor [contenteditable] ul ul ul { list-style: square; }
+.mdx-editor [contenteditable] ol ol { list-style: lower-alpha; }
+.mdx-editor [contenteditable] li { margin-bottom: 4px; }
+.mdx-editor [contenteditable] li::marker { color: var(--text-faint); }
+.mdx-editor [contenteditable] li > ul,
+.mdx-editor [contenteditable] li > ol { margin: 4px 0 6px; }
+.mdx-editor [contenteditable] li[role="checkbox"] { list-style: none; }
+.mdx-editor [contenteditable] blockquote { margin: 0 0 14px; padding: 2px 0 2px 18px; border-left: 3px solid var(--border-strong); }
+.mdx-editor [contenteditable] hr { border: none; border-top: 1px solid var(--border-strong); margin: 24px 0; }
+.mdx-editor [contenteditable] table { border-collapse: collapse; margin: 0 0 16px; font-size: var(--fs-15); line-height: 1.55; }
+.mdx-editor [contenteditable] th,
+.mdx-editor [contenteditable] td { padding: 8px 12px; text-align: left; vertical-align: top; }
+.mdx-editor [contenteditable] strong { font-weight: 700; }
+.mdx-code-block { background: var(--panel-bg); border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 14px; }
+.mdx-code-block-lang { color: var(--dim); font-size: var(--fs-12, 12px); padding: 6px 12px 0; }
+.mdx-code-block textarea { width: 100%; box-sizing: border-box; background: transparent; border: none; outline: none; resize: vertical; color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-14, 14px); line-height: 1.55; padding: 10px 12px; }
+/* Wikilinks / embeds inside the editor */
+.wiki-host { display: inline; }
+.wiki-link-wrap { display: inline-flex; align-items: baseline; gap: 1px; }
+.wiki-edit-btn {
+  appearance: none; border: none; background: none; cursor: pointer;
+  color: var(--text-faint); padding: 2px; margin: 0 1px;
+  border-radius: var(--radius-4, 4px); line-height: 1; vertical-align: baseline;
+  opacity: 0.55;
+}
+.wiki-edit-btn:hover, .wiki-edit-btn:focus-visible { color: var(--text); background: var(--hover); opacity: 1; }
+.wiki-embed-wrap { display: block; position: relative; }
+.wiki-embed-wrap > .wiki-edit-btn { position: absolute; top: 8px; right: 8px; }
+.wiki-image-embed { display: block; position: relative; margin: 6px 0 14px; }
+.wiki-image-embed > .wiki-edit-btn {
+  position: absolute; top: 6px; right: 6px; background: var(--surface);
+  border: 1px solid var(--border); opacity: 0.9; padding: 6px;
+}
+.wiki-popover {
+  position: fixed; z-index: 60; display: block; box-sizing: border-box;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-14);
+  box-shadow: var(--shadow-pop); padding: 12px; font-size: var(--fs-14);
+}
+.wiki-popover-field { display: block; margin-bottom: 10px; }
+.wiki-popover-field > span { display: block; color: var(--dim); font-size: var(--fs-12-5); font-weight: 600; margin-bottom: 4px; }
+.wiki-popover-field input {
+  width: 100%; box-sizing: border-box; min-height: var(--touch);
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-8);
+  padding: 6px 10px; font: inherit;
+}
+.wiki-popover-actions { display: flex; align-items: center; gap: 8px; }
+.wiki-popover-spacer { flex: 1; }
+.wiki-popover-actions button {
+  appearance: none; cursor: pointer; min-height: var(--touch);
+  background: none; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-8); color: var(--text);
+  padding: 6px 14px; font: inherit; font-weight: 600;
+}
+.wiki-popover-actions .wiki-popover-save { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.wiki-popover-actions .wiki-popover-save:disabled { opacity: 0.45; cursor: default; }
+.wiki-popover-actions .wiki-popover-remove { border: none; color: var(--danger); padding-left: 2px; }
+.mdx-editor .mdxeditor-toolbar::-webkit-scrollbar { display: none; }
+@media (max-width: 760px) {
+  .mdx-editor .mdxeditor-toolbar { gap: 0; padding: 2px; }
+  .mdx-editor .mdxeditor-toolbar button { padding: 4px; }
+  .mdx-editor .mdxeditor-toolbar [role="combobox"] { max-width: 104px; }
+}
+
+/* ================================================================
+   Touch targets (audit P1-13): on coarse pointers every control
+   is at least 44px tall (icon buttons 44x44), whatever the mouse
+   density above says. Inline text links inside prose are exempt
+   (WCAG target-size exception); standalone action links are not.
+   Feature CSS loads after this file, so these selectors carry a
+   body prefix to win over single-class feature rules.
+   ================================================================ */
+@media (pointer: coarse) {
+  body .ui-btn, body .ui-btn--text, body .ui-chip, body .ui-chip--small,
+  body .ui-segmented button, body .side-row, body .details-section-head,
+  body .note-op-row, body .status-item, body .header-label-btn,
+  body .pending-pill, body .status-compact, body select.ui-field,
+  body .ui-list-row, body summary.md-callout-head,
+  body .md-frontmatter summary, body .diff-gap,
+  body .note-path a, body .vault-scope .ui-btn--text {
+    min-height: var(--touch);
+  }
+  body .ui-icon-btn, body .app-header .ui-icon-btn,
+  body .side-head .ui-icon-btn, body .ribbon-btn {
+    width: var(--touch); height: var(--touch); min-width: var(--touch);
+  }
+  body .search-row { min-height: 48px; }
+  body .search-row .ui-field { min-height: var(--touch); font-size: 16px; }
+  body input[type="checkbox"], body input[type="radio"] {
+    width: 24px; height: 24px; flex: 0 0 auto;
+  }
+  body label:has(> input[type="checkbox"]),
+  body label:has(> input[type="radio"]) { min-height: var(--touch); }
+  body .md-checkbox { width: 20px; height: 20px; }
+  body .md-tool { width: var(--touch); height: var(--touch); }
+}
+@keyframes sh-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sh-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes sh-zoom-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes sh-pop-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-2px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes sh-slide-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes sh-slide-out-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+@keyframes sh-slide-in-bottom {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes sh-slide-out-bottom {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+
+.sh-overlay[data-state="open"] { animation: sh-fade-in 160ms ease-out; }
+.sh-overlay[data-state="closed"] { animation: sh-fade-out 140ms ease-in; }
+
+.sh-dialog-content[data-state="open"] { animation: sh-zoom-in 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+.sh-dialog-content[data-state="closed"] { animation: sh-fade-out 140ms ease-in; }
+
+.sh-pop-content[data-state="open"] { animation: sh-pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1); }
+.sh-pop-content[data-state="closed"] { animation: sh-fade-out 100ms ease-in; }
+
+.sh-sheet-content--right[data-state="open"] { animation: sh-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.sh-sheet-content--right[data-state="closed"] { animation: sh-slide-out-right 180ms ease-in; }
+
+.sh-sheet-content--bottom[data-state="open"] { animation: sh-slide-in-bottom 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.sh-sheet-content--bottom[data-state="closed"] { animation: sh-slide-out-bottom 180ms ease-in; }
+
+/* Responsive shadcn drawer: right slide-over on tablet/desktop, bottom sheet on phone */
+.sh-drawer-panel {
+  position: fixed;
+  z-index: 61;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  height: 100dvh;
+  width: min(560px, 94vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  color: var(--text);
+  border-left: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-pop);
+  padding: 18px 20px 16px;
+}
+.sh-drawer-panel--wide {
+  width: min(880px, 96vw);
+}
+.sh-drawer-panel[data-state="open"] {
+  animation: sh-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sh-drawer-panel[data-state="closed"] {
+  animation: sh-slide-out-right 180ms ease-in;
+}
+@media (max-width: 767px) {
+  .sh-drawer-panel,
+  .sh-drawer-panel--wide {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+    max-height: 88dvh;
+    border-left: none;
+    border-top: 1px solid var(--border-strong);
+    border-radius: 12px 12px 0 0;
+    padding: 16px 16px 14px;
+  }
+  .sh-drawer-panel--wide {
+    max-height: 94dvh;
+  }
+  .sh-drawer-panel[data-state="open"] {
+    animation: sh-slide-in-bottom 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .sh-drawer-panel[data-state="closed"] {
+    animation: sh-slide-out-bottom 180ms ease-in;
+  }
+}
+
+.sh-dialog-panel {
+  position: fixed;
+  z-index: 61;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(880px, calc(100vw - 32px));
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-pop);
+  padding: 20px;
+}
+.sh-dialog-panel[data-state="open"] {
+  animation: sh-zoom-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sh-dialog-panel[data-state="closed"] {
+  animation: sh-fade-out 140ms ease-in;
+}
+@media (max-width: 767px) {
+  .sh-dialog-panel {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-height: 94dvh;
+    border-radius: 12px 12px 0 0;
+    padding: 16px;
+  }
+  .sh-dialog-panel[data-state="open"] {
+    animation: sh-slide-in-bottom 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+.sh-menu-panel {
+  position: fixed;
+  z-index: 61;
+  bottom: 36px;
+  left: 56px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: 80dvh;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow-pop);
+  padding: 8px;
+}
+@media (max-width: 767px) {
+  .sh-menu-panel {
+    left: 8px;
+    right: 8px;
+    bottom: 12px;
+    width: auto;
+  }
+}
+
+.sh-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--scrim);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+.sh-backdrop--transparent {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+

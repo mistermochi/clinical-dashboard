@@ -4,10 +4,9 @@
  * this pane in list modes, so recovery UI must not live here. */
 import { Suspense } from "react";
 import { NotePage } from "../features/note/note-page";
-import { InboxDetailPage } from "../features/inbox/inbox";
 import { ErrorBoundary } from "../ui/error-boundary";
 import { Button } from "../ui/primitives";
-import { EvidenceHome, GithubPanel, InlineStagedEditor, UpdateEditor } from "./lazy-screens";
+import { EvidenceHome, GithubPanel, InboxDetailPage, InlineStagedEditor, UpdateEditor } from "./lazy-screens";
 import { weekProgress } from "../features/review/review-state";
 import type { ShellState } from "./shell-state";
 
@@ -186,6 +185,7 @@ export function MainPane({ shell }: { shell: ShellState }) {
             onBack={closeInboxDetail}
             backLabel="Back to inbox"
           >
+          <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
           <InboxDetailPage
             key={inboxDetail.number}
             issue={inboxDetail}
@@ -199,6 +199,7 @@ export function MainPane({ shell }: { shell: ShellState }) {
             onNotice={setNotice}
             onIssueChanged={handleIssueChanged}
           />
+          </Suspense>
           </ErrorBoundary>
           </div>
         )}

@@ -3,10 +3,11 @@ import { storageGet } from "../../storage";
 import { type CaptureInput, type CaptureResult, type DisplayNote, type Notice } from "../../app/types";
 import { type EvidenceConcept, type EvidenceItem, type EvidenceSearchResult, type EvidenceSort, type EvidenceTypeFilter, type GuidelineSitesResult, OPENALEX_KEY_STORAGE, type ScholarFilter, type SeenRecord, TAVILY_KEY_STORAGE, bibtexCitation, crossrefCheck, deriveConcepts, extractSeedCitations, fetchGuidelineSites, fetchRelated, groupGuidelineVersions, guidelineSitesQuery, itemMatchesScholarFilters, loadCachedSearch, loadSeen, markSeen, obsidianReference, parseQueryText, parseScholarQuery, queryTextFromConcepts, queryTextFromGroups, regionForItem, searchCacheKey, searchEvidence, sortEvidence, termKey, vancouverCitation, windowFromDate, windowMonthsFor } from "../../evidence";
 import { type GithubConnection, createCitePullRequest } from "../../github";
-import { landmarksFor } from "../../landmarks";
-import { wikilinkTargets } from "../note/related";
-import { EVIDENCE_EMAIL_KEY, TYPE_FILTERS, evidenceDateLabel, useBasket } from "./basket";
-import { copyText } from "./basket";
+import { landmarksFor } from "../../evidence/data/landmarks";
+import { wikilinkTargets } from "../../lib/note-links";
+import { copyText } from "../../app/helpers";
+import { useBasket } from "./basket-store";
+import { EVIDENCE_EMAIL_KEY, TYPE_FILTERS, evidenceDateLabel } from "./constants";
 import { regionMatches, type RegionFilter } from "./region";
 import { useEffect, useMemo, useRef, useState } from "react";
 

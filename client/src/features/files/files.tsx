@@ -32,12 +32,10 @@ import { REPO } from "../../app/helpers";
 import type { DisplayNote, Notice } from "../../app/types";
 import {
   type GithubConnection,
-  fetchVaultImage,
   liveNoteFromRaw,
   parseFrontmatter,
   slugify,
 } from "../../github";
-import { storageGet, storageSet } from "../../storage";
 import {
   Ic,
   IconChev,
@@ -51,7 +49,8 @@ import {
   IconX,
 } from "../../ui/icons";
 import { Button, IconButton, Sheet, TextField } from "../../ui/primitives";
-import { getCachedImage, saveCachedImage } from "../../vault-cache";
+import { FilePreview } from "./file-preview";
+import { useFilesPrefs } from "./use-files-prefs";
 import {
   type RepoFile,
   type TreeNode,
@@ -60,7 +59,6 @@ import {
   displayName,
   fileKind,
   flattenVisible,
-  formatSize,
   pushRecent,
   searchFiles,
   togglePin,
@@ -100,24 +98,6 @@ import {
   useRef,
   useState,
 } from "react";
-
-const KEY = {
-  expanded: "clinical-notes.files.expanded",
-  pins: "clinical-notes.files.pins",
-  recent: "clinical-notes.files.recent",
-  sort: "clinical-notes.files.sort",
-  foldersFirst: "clinical-notes.files.folders-first",
-  sections: "clinical-notes.files.sections",
-};
-
-function loadJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = storageGet(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
 
 interface MenuTarget {
   path: string;
@@ -177,20 +157,20 @@ export function Files({
   hideSearch?: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
-    () => new Set(loadJson<string[]>(KEY.expanded, ["clinical"])),
-  );
-  const [pins, setPins] = useState<string[]>(() => loadJson(KEY.pins, []));
-  const [recent, setRecent] = useState<string[]>(() => loadJson(KEY.recent, []));
-  const [ascending, setAscending] = useState(
-    () => storageGet(KEY.sort) !== "desc",
-  );
-  const [foldersFirst, setFoldersFirst] = useState(
-    () => storageGet(KEY.foldersFirst) !== "0",
-  );
-  const [sections, setSections] = useState<{ pinned: boolean; recent: boolean }>(
-    () => loadJson(KEY.sections, { pinned: true, recent: true }),
-  );
+  const {
+    expanded,
+    setExpanded,
+    pins,
+    setPins,
+    recent,
+    setRecent,
+    ascending,
+    setAscending,
+    foldersFirst,
+    setFoldersFirst,
+    sections,
+    setSections,
+  } = useFilesPrefs();
   const [highlight, setHighlight] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [preview, setPreview] = useState<RepoFile | null>(null);
@@ -244,16 +224,6 @@ export function Files({
       typeof window !== "undefined" &&
       window.matchMedia("(hover: hover) and (pointer: fine)").matches,
   );
-
-  useEffect(() => storageSet(KEY.expanded, JSON.stringify([...expanded])), [expanded]);
-  useEffect(() => storageSet(KEY.pins, JSON.stringify(pins)), [pins]);
-  useEffect(() => storageSet(KEY.recent, JSON.stringify(recent)), [recent]);
-  useEffect(() => storageSet(KEY.sort, ascending ? "asc" : "desc"), [ascending]);
-  useEffect(
-    () => storageSet(KEY.foldersFirst, foldersFirst ? "1" : "0"),
-    [foldersFirst],
-  );
-  useEffect(() => storageSet(KEY.sections, JSON.stringify(sections)), [sections]);
 
   /* Disconnected / tree unavailable: the saved pilot notes as a tree. */
   const baseFiles = useMemo<RepoFile[]>(
@@ -1977,88 +1947,5 @@ export function Files({
         />
       )}
     </section>
-  );
-}
-
-function FilePreview({
-  file,
-  github,
-  onClose,
-}: {
-  file: RepoFile;
-  github: GithubConnection | null;
-  onClose: () => void;
-}) {
-  const isImage = fileKind(file.path) === "image";
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isImage) return;
-    let objectUrl: string | null = null;
-    let cancelled = false;
-    void (async () => {
-      try {
-        let blob = file.sha ? await getCachedImage(file.path, file.sha) : null;
-        if (!blob) {
-          if (!github) {
-            setError("Connect GitHub to load this image.");
-            return;
-          }
-          blob = await fetchVaultImage(github, {
-            path: file.path,
-            sha: file.sha,
-            size: file.size,
-          });
-          if (file.sha) void saveCachedImage(file.path, file.sha, blob);
-        }
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-      } catch (e) {
-        if (!cancelled)
-          setError(
-            e instanceof Error ? e.message : "Could not load this image.",
-          );
-      }
-    })();
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [file, github, isImage]);
-
-  return (
-    <Sheet label={displayName(file.path)} title={displayName(file.path)} onClose={onClose}>
-      <p className="files-menu-path mono">{file.path}</p>
-      {isImage &&
-        (url ? (
-          <img
-            className="files-preview-img"
-            src={url}
-            alt={displayName(file.path)}
-          />
-        ) : (
-          <p className="files-preview-state" role={error ? "alert" : "status"}>
-            {error ?? "Loading image…"}
-          </p>
-        ))}
-      <p className="files-preview-meta">
-        {formatSize(file.size)}
-        {file.path.includes(".")
-          ? ` · ${file.path.split(".").pop()?.toUpperCase()}`
-          : ""}
-      </p>
-      <div className="files-menu">
-        <a
-          className="files-menu-item"
-          href={REPO + file.path.split("/").map(encodeURIComponent).join("/")}
-          target="_blank"
-          rel="noopener"
-        >
-          Open in GitHub {IconExt}
-        </a>
-      </div>
-    </Sheet>
   );
 }

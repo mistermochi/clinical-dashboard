@@ -11,7 +11,7 @@
 import { type DisplayNote, typeLabel } from "../../app/types";
 import { IconChev } from "../../ui/icons";
 import { parsePropertyFields, splitFrontmatter } from "../editor/properties";
-import { backlinks, outgoingLinks } from "./related";
+import { backlinks, outgoingLinks } from "../../lib/note-links";
 import { useMemo, type ReactNode } from "react";
 
 export interface OutlineItem {

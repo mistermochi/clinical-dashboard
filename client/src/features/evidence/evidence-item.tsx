@@ -17,7 +17,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { evidenceDateLabel, evidenceTypeLabel, useBasket } from "./basket";
+import { useBasket } from "./basket-store";
+import { evidenceDateLabel, evidenceTypeLabel } from "./constants";
 import { useState } from "react";
 
 

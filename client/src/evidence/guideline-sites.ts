@@ -20,8 +20,9 @@ import { type EvidenceGroups, type EvidenceItem, REGION_RANK } from "./types";
  * Tavily; results cache on-device 24h to conserve the keyless cap.
  */
 
+import { STORAGE_KEYS, storageGet, storageSet } from "../storage";
 export { TAVILY_KEY_STORAGE } from "../storage";
-const TAVILY_CACHE_KEY = "clinical-notes.guideline-sites.v1";
+const TAVILY_CACHE_KEY = STORAGE_KEYS.guidelineSitesCache;
 
 export interface GuidelineSitesResult {
   items: EvidenceItem[];
@@ -74,7 +75,7 @@ export async function fetchGuidelineSites(
   const cacheKey = `${query}||${domains.join(",")}`;
   if (!force) {
     try {
-      const raw = window.localStorage.getItem(TAVILY_CACHE_KEY);
+      const raw = storageGet(TAVILY_CACHE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Record<string, { at: number; items: EvidenceItem[] }>;
         const hit = parsed[cacheKey];
@@ -203,10 +204,10 @@ export async function fetchGuidelineSites(
     return b.relevance - a.relevance;
   });
   try {
-    const rawCache = window.localStorage.getItem(TAVILY_CACHE_KEY);
+    const rawCache = storageGet(TAVILY_CACHE_KEY);
     const parsed = rawCache ? (JSON.parse(rawCache) as Record<string, unknown>) : {};
     parsed[cacheKey] = { at: Date.now(), items };
-    window.localStorage.setItem(TAVILY_CACHE_KEY, JSON.stringify(parsed));
+    storageSet(TAVILY_CACHE_KEY, JSON.stringify(parsed));
   } catch { /* cache best-effort */ }
   return { items, error: null, query, domains, fromCache: false };
 }

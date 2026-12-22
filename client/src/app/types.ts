@@ -1,8 +1,8 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 154-237. */
 import { type ApiResponse, api } from "../api";
 import { type CaptureDraft, type InboxIssue, type InboxKind } from "../github";
-import { cap } from "./helpers";
-import type { InsertMode } from "../features/copilot/openrouter";
+import { cap } from "../lib/text";
+import type { InsertMode } from "../lib/openrouter";
 /**
  * Input limits mirroring shared/actions.ts (the Muse space generated
  * these from the zod schemas with a build macro; here they are literal

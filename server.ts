@@ -1,19 +1,20 @@
 import express, { type Request, type Response } from "express";
 import multer from "multer";
-import crypto from "node:crypto";
 import path from "node:path";
-import fs from "node:fs";
+import fs, { readFileSync } from "node:fs";
 import { accessAllowed } from "./src/access";
-import {
-  isActionName,
-  runAction,
-} from "./src/actions";
 import { D1Shim } from "./src/db-shim";
-import { readFileSync } from "node:fs";
+import {
+  executeActionCore,
+  getDocumentSectionsCore,
+  healthPayload,
+  ingestDocumentCore,
+  MAX_PDF_BYTES,
+  type DocumentBlobStore,
+} from "./src/server-core";
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
-const MAX_PDF_BYTES = 50 * 1024 * 1024;
 const isProd = process.env.NODE_ENV === "production";
 
 const upload = multer({
@@ -34,11 +35,25 @@ for (const migration of [
   db.exec(readFileSync(path.resolve(`migrations/${migration}`), "utf8"));
 }
 
-/* R2 is not available in local dev: PDF bytes and section text live in
- * memory. Keyed by document id. */
-const pdfStore = new Map<number, Buffer>();
-const sectionStore = new Map<number, string[]>();
-let docIdCounter = 0;
+/* R2 is not available in local dev: PDF bytes and section JSON live in
+ * memory behind the shared DocumentBlobStore interface. */
+const pdfStore = new Map<string, Uint8Array>();
+const textStore = new Map<string, string>();
+const memoryBlobStore: DocumentBlobStore = {
+  async putPdf(sha256, bytes) {
+    const key = `local/pdf/${sha256}.pdf`;
+    pdfStore.set(key, bytes);
+    return key;
+  },
+  async putSections(docId, texts) {
+    const key = `local/sections/${docId}/all.json`;
+    textStore.set(key, JSON.stringify(texts));
+    return key;
+  },
+  async getText(key) {
+    return textStore.get(key) ?? null;
+  },
+};
 
 const accessEnv = {
   ACCESS_TEAM_DOMAIN: process.env.ACCESS_TEAM_DOMAIN,
@@ -70,13 +85,8 @@ async function startServer() {
   const app = express();
 
   app.get("/api/health", (_req, res) => {
-    sendJson(res, {
-      ok: true,
-      service: "clinical-dashboard",
-      accessGate: Boolean(
-        accessEnv.ACCESS_TEAM_DOMAIN && accessEnv.ACCESS_AUD,
-      ),
-    });
+    const out = healthPayload(accessEnv);
+    sendJson(res, out.body, out.status);
   });
 
   app.use("/api", async (req, res, next) => {
@@ -99,90 +109,13 @@ async function startServer() {
         sendJson(res, { error: "Expected multipart pdf + meta." }, 400);
         return;
       }
-      if (pdf.mimetype && !pdf.mimetype.includes("pdf")) {
-        sendJson(res, { error: "File is not a PDF." }, 415);
-        return;
-      }
-      let meta: {
-        title?: string;
-        issuer?: string;
-        year?: number;
-        doi?: string;
-        sourceUrl?: string;
-        inboxId?: number;
-        pageCount?: number;
-        sections?: { heading: string; pageStart: number; pageEnd: number; text: string }[];
-      };
-      try {
-        meta = JSON.parse(metaRaw);
-      } catch {
-        sendJson(res, { error: "meta must be JSON." }, 400);
-        return;
-      }
-      const sections = (meta.sections ?? []).slice(0, 500);
-      if (!meta.title || !sections.length) {
-        sendJson(
-          res,
-          { error: "Parsed sections are required — parse in the browser first." },
-          400,
-        );
-        return;
-      }
-      const pdfBytes = pdf.buffer;
-      const digest = crypto.createHash("sha256").update(pdfBytes).digest("hex");
-      const existing = await db
-        .prepare("SELECT id FROM documents WHERE sha256=?")
-        .bind(digest)
-        .first<{ id: number }>();
-      if (existing) {
-        await db.prepare(
-          "DELETE FROM doc_sections WHERE document_id=?",
-        ).bind(existing.id).run();
-        const docId = existing.id;
-        await db.prepare(
-          `INSERT INTO doc_sections(document_id,ord,heading,page_start,page_end,text_r2_key,char_count)
-           VALUES(?,?,?,?,?,?,?)`,
-        ).bind(
-          docId, 0, "local", 0, 0, `local/${docId}/all.json`, sections.reduce((s, t) => s + t.text.length, 0),
-        ).run();
-        sectionStore.set(docId, sections.map((s) => s.text));
-        pdfStore.set(docId, pdfBytes);
-        if (meta.inboxId) {
-          await db.prepare(
-            "UPDATE evidence_inbox SET status='ingested' WHERE id=?",
-          ).bind(meta.inboxId).run();
-        }
-        sendJson(res, { result: { id: docId, duplicate: true, sections: sections.length } });
-        return;
-      }
-      docIdCounter++;
-      const docId = docIdCounter;
-      const r2Key = `local/${digest}.pdf`;
-      await db.prepare(
-        `INSERT INTO documents(inbox_id,title,issuer,year,doi,source_url,r2_key,sha256,page_count,status,created_at)
-         VALUES(?,?,?,?,?,?,?,?,?,'parsed',?)`,
-      ).bind(
-        meta.inboxId ?? null, meta.title.slice(0, 500), meta.issuer ?? null,
-        meta.year ?? null, meta.doi ?? null, meta.sourceUrl ?? null, r2Key, digest,
-        meta.pageCount ?? 0, Date.now(),
-      ).run();
-      for (let i = 0; i < sections.length; i++) {
-        const s = sections[i]!;
-        await db.prepare(
-          `INSERT INTO doc_sections(document_id,ord,heading,page_start,page_end,text_r2_key,char_count)
-           VALUES(?,?,?,?,?,?,?)`,
-        ).bind(docId, i, s.heading.slice(0, 300), s.pageStart, s.pageEnd, `local/${docId}/all.json`, s.text.length);
-      }
-      sectionStore.set(docId, sections.map((s) => s.text));
-      pdfStore.set(docId, pdfBytes);
-      if (meta.inboxId) {
-        await db.prepare("UPDATE evidence_inbox SET status='ingested' WHERE id=?").bind(meta.inboxId).run();
-      }
-      await db.prepare(
-        "INSERT INTO audit_log(at,actor,action,entity,detail) VALUES(?,?,?,?,?)",
-      ).bind(Date.now(), "local", "document.ingested", String(docId),
-        JSON.stringify({ pages: meta.pageCount ?? 0, sections: sections.length })).run();
-      sendJson(res, { result: { id: docId, duplicate: false, sections: sections.length } });
+      const out = await ingestDocumentCore(db, memoryBlobStore, {
+        pdfBytes: new Uint8Array(pdf.buffer),
+        pdfType: pdf.mimetype,
+        metaRaw,
+        actor: "local",
+      });
+      sendJson(res, out.body, out.status);
     } catch (err) {
       sendJson(
         res,
@@ -195,45 +128,21 @@ async function startServer() {
   });
 
   app.get("/api/documents/:id/sections", async (req, res) => {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
-      sendJson(res, { error: "Invalid document id." }, 400);
-      return;
-    }
-    const rows = await db
-      .prepare(
-        "SELECT ord,heading,page_start,page_end,char_count FROM doc_sections WHERE document_id=? ORDER BY ord",
-      )
-      .bind(id)
-      .all<{ ord: number; heading: string; page_start: number; page_end: number; char_count: number }>();
-    const texts = sectionStore.get(id) ?? [];
-    const sections = rows.results.map((r, i) => ({
-      ord: r.ord,
-      heading: r.heading,
-      pageStart: r.page_start,
-      pageEnd: r.page_end,
-      text: texts[i] ?? "",
-    }));
-    sendJson(res, { result: { sections } });
+    const out = await getDocumentSectionsCore(
+      db,
+      memoryBlobStore,
+      Number(req.params.id),
+    );
+    sendJson(res, out.body, out.status);
   });
 
   app.use("/api/actions", express.json({ limit: "25mb" }));
 
   app.post("/api/actions/:name", async (req, res) => {
     const name = req.params.name ?? "";
-    if (!isActionName(name)) {
-      sendJson(res, { error: `Unknown action: ${name}` }, 404);
-      return;
-    }
-    try {
-      const args = (req.body as { args?: unknown } | undefined)?.args ?? {};
-      const result = await runAction(db, name, args);
-      sendJson(res, { result });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Something went wrong.";
-      sendJson(res, { error: message }, 400);
-    }
+    const args = (req.body as { args?: unknown } | undefined)?.args ?? {};
+    const out = await executeActionCore(db, name, args);
+    sendJson(res, out.body, out.status);
   });
 
   app.use("/api", (_req, res) => {

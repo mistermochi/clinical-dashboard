@@ -11,7 +11,8 @@
     "lint": "tsc --noEmit -p tsconfig.client.json",
     "typecheck": "tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.server.json",
     "dev:client": "vite",
-    "test": "vitest run client/src tests",
+    "test": "vitest run client/src && vitest run --root . tests",
+    "check:structure": "node scripts/check-structure.mjs",
     "db:migrate:local": "npx wrangler d1 migrations apply clinical-dashboard --local",
     "db:migrate:remote": "npx wrangler d1 migrations apply clinical-dashboard --remote",
     "deploy": "npm run build && npx wrangler d1 migrations apply clinical-dashboard --remote && npx wrangler deploy"

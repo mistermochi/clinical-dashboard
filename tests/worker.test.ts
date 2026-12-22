@@ -1,44 +1,20 @@
 /**
- * Worker action tests against a D1 shim over bun:sqlite, using the
+ * Worker action tests against D1Shim (better-sqlite3), using the
  * real migration SQL. Covers the ported server actions end to end:
  * empty-state (no hardcoded seed notes), outcomes, queueing, flags,
  * search misses, and request validation.
  */
-import Database from "better-sqlite3";
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
+import { D1Shim } from "../src/db-shim";
 import { runAction } from "../src/actions";
 import worker from "../src/index";
 
-/** Minimal D1Database surface the actions use: prepare/bind/first/all/run. */
-function makeDb(): D1Database {
-  const sqlite = new Database(":memory:");
-  sqlite.exec(readFileSync("migrations/0001_init.sql", "utf8"));
-  const prepare = (sql: string) => {
-    const stmt = sqlite.prepare(sql);
-    return {
-      bind(...p: unknown[]) {
-        stmt.bind(...p);
-        return stmt;
-      },
-      async first<T>() {
-        return (stmt.get() ?? null) as T | null;
-      },
-      async all<T>() {
-        return { results: stmt.all() as T[] };
-      },
-      async run() {
-        const res = stmt.run();
-        return {
-          meta: {
-            last_row_id: Number(res.lastInsertRowid),
-            changes: res.changes,
-          },
-        };
-      },
-    };
-  };
-  return { prepare } as unknown as D1Database;
+/** Real migration-backed in-memory D1 shim shared with local dev. */
+async function makeDb(): Promise<D1Database> {
+  const db = new D1Shim();
+  await db.exec(readFileSync("migrations/0001_init.sql", "utf8"));
+  return db as unknown as D1Database;
 }
 
 
@@ -70,7 +46,7 @@ async function fixtureNotes(db: D1Database) {
 
 describe("worker actions on D1", () => {
   test("getState starts empty: no hardcoded seed notes", async () => {
-    const db = makeDb();
+    const db = await makeDb();
     const empty = (await runAction(db, "getState", {})) as {
       notes: unknown[]; pendingCount: number;
     };
@@ -85,7 +61,7 @@ describe("worker actions on D1", () => {
   });
 
   test("recordOutcome done advances review due and queues sync", async () => {
-    const db = makeDb();
+    const db = await makeDb();
     const state = (await fixtureNotes(db)) as {
       notes: { id: number; volatility: string }[];
     };
@@ -118,7 +94,7 @@ describe("worker actions on D1", () => {
   });
 
   test("discardPending drops queued rows without syncing (P1-15)", async () => {
-    const db = makeDb();
+    const db = await makeDb();
     await fixtureNotes(db);
     await runAction(db, "logSearchMiss", { query: "orthostatic vitals" });
     const before = (await runAction(db, "getState", {})) as {
@@ -138,7 +114,7 @@ describe("worker actions on D1", () => {
   });
 
   test("uncertain requires text; captures and search misses queue once", async () => {
-    const db = makeDb();
+    const db = await makeDb();
     const state = (await fixtureNotes(db)) as {
       notes: { id: number }[];
     };
@@ -175,7 +151,7 @@ describe("worker actions on D1", () => {
   });
 
   test("queueUpdatePr / queueFilesPr / remapPendingPath round-trip", async () => {
-    const db = makeDb();
+    const db = await makeDb();
     await runAction(db, "getState", {});
     const upd = (await runAction(db, "queueUpdatePr", {
       noteSlug: "t1dm",
@@ -214,7 +190,7 @@ describe("worker actions on D1", () => {
   });
 
   test("decideFlag and clearBatchOutcomes", async () => {
-    const db = makeDb();
+    const db = await makeDb();
     const state = (await fixtureNotes(db)) as {
       notes: { id: number; batchDue: string; flag: { id: number } | null }[];
     };
@@ -235,7 +211,7 @@ describe("worker actions on D1", () => {
   });
 
   test("invalid args are rejected with a readable message", async () => {
-    const db = makeDb();
+    const db = await makeDb();
     await expect(
       runAction(db, "recordOutcome", { noteId: -1, outcome: "done" }),
     ).rejects.toThrow("Invalid request");
@@ -246,15 +222,15 @@ describe("worker actions on D1", () => {
 });
 
 describe("worker fetch routing", () => {
-  const env = () => ({
-    DB: makeDb(),
+  const env = async () => ({
+    DB: await makeDb(),
     ASSETS: {
       fetch: async () => new Response("shell", { status: 200 }),
     } as unknown as Fetcher,
   });
 
   test("health, action POST, unknown route, asset fallthrough", async () => {
-    const e = env();
+    const e = await env();
     const health = await worker.fetch(
       new Request("https://x.example/api/health"),
       e,
@@ -287,7 +263,7 @@ describe("worker fetch routing", () => {
 
   test("Access gate rejects unauthenticated API calls when configured", async () => {
     const e = {
-      ...env(),
+      ...(await env()),
       ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com",
       ACCESS_AUD: "aud-tag",
     };
@@ -311,7 +287,7 @@ describe("worker fetch routing", () => {
 describe("asset fallback", () => {
   test("missing hashed chunk 404s instead of SPA HTML", async () => {
     const env = {
-      DB: makeDb(),
+      DB: await makeDb(),
       ASSETS: {
         fetch: async () =>
           new Response("<html>shell</html>", {

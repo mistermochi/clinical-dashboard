@@ -1,6 +1,7 @@
 /* Obsidian wikilink model shared by the MDXEditor node, autocomplete
  * and tests. Pure functions: parsing never rewrites the raw source,
  * so an untouched [[Target|alias]] round-trips byte-for-byte. */
+import { normName } from "../../lib/text";
 
 export interface EditorNoteRef {
   slug?: string;
@@ -101,14 +102,6 @@ export function wikiLabel(parts: WikiLinkParts): string {
   return heading ? `${leaf} › ${heading}` : leaf;
 }
 
-function normName(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[’]/g, "'")
-    .replace(/[-_]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 /** Resolve a wikilink target against the vault index (title, slug or
  *  alias; first note wins on duplicates, as in Obsidian). */

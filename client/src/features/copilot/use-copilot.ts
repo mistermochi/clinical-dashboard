@@ -6,7 +6,7 @@
  * collapses the live selection before Send. */
 import type { DisplayNote } from "../../app/types";
 import type { EvidenceItem } from "../../evidence";
-import { backlinks, outgoingLinks } from "../note/related";
+import { backlinks, outgoingLinks } from "../../lib/note-links";
 import {
   type ChatMessage,
   type CopilotContext,
@@ -19,7 +19,7 @@ import {
   loadCopilotSettings,
   saveCopilotSettings,
   streamChat,
-} from "./openrouter";
+} from "../../lib/openrouter";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export interface CopilotTurn {
