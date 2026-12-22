@@ -49,7 +49,8 @@ export const RightSidebar = memo(function RightSidebar({
 }: RightSidebarProps) {
   const {
     isFullDesktop, detailsOpen, setDetailsOpen, toggleRight, openSections,
-    toggleSection, setNoteSidebarSlot, rightPanelW, setRightPanelW,
+    toggleSection, activeDetailsTab, setActiveDetailsTab,
+    setNoteSidebarSlot, rightPanelW, setRightPanelW,
     rightDragRef, handleRightPanelDrag,
   } = panels;
   const { connected, connection, bodies, notes } = vault;
@@ -92,6 +93,8 @@ export const RightSidebar = memo(function RightSidebar({
               raw={bodies.get(topNote.repoPath)?.raw ?? null}
               openSections={openSections}
               onToggleSection={toggleSection}
+              activeTab={activeDetailsTab}
+              onTabChange={setActiveDetailsTab}
               evidenceContent={
                 evidenceFor === topNote.slug ? (
                   <NoteEvidence

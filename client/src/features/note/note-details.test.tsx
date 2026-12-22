@@ -10,7 +10,9 @@ import {
   outlineFromBody,
   parseOpenSections,
   propertyRows,
+  tabForSection,
   type DetailsSection,
+  type DetailsTab,
 } from "./note-details";
 import { backlinks, outgoingLinks } from "../../lib/note-links";
 
@@ -114,7 +116,7 @@ describe("links", () => {
 });
 
 describe("sidebar sections", () => {
-  const render = (open: DetailsSection[]) =>
+  const render = (open: DetailsSection[], activeTab?: DetailsTab) =>
     renderToString(
       <NoteDetails
         note={note({ body: "## Assessment\n\nSee [[COPD]]." })}
@@ -128,30 +130,46 @@ describe("sidebar sections", () => {
         basketContent={<p>basket-marker</p>}
         onOpenNote={() => {}}
         onOutline={() => {}}
+        activeTab={activeTab}
       />,
     );
 
-  test("order: Properties, Evidence, Copilot, Outline, Links, Basket", () => {
-    const html = render(["properties", "evidence", "copilot", "outline", "links", "basket"]);
-    const order = ["Properties", "Evidence", "Copilot", "Outline", "Links", "Basket"].map(
-      (label) => html.indexOf(`>${label}`),
+  test("renders 3 tabs and default Info tab shows Properties, Outline, Links only", () => {
+    const html = render(["properties", "outline", "links", "basket"]);
+    expect(html).toContain("Info");
+    expect(html).toContain("Evidence (2)");
+    expect(html).toContain("Copilot");
+    const order = ["Properties", "Outline", "Links"].map((label) =>
+      html.indexOf(`>${label}`),
     );
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(html).toContain("evidence-marker");
-    expect(html).toContain("copilot-marker");
-    expect(html).toContain("basket-marker");
-    // No tab strip: sections stack, several open at once.
-    expect(html).not.toContain("details-tabs");
-    expect(html).not.toContain("Note details views");
-  });
-
-  test("collapsed Evidence renders no evidence content (lazy)", () => {
-    const html = render(["properties"]);
-    expect(html).toContain("Evidence");
     expect(html).not.toContain("evidence-marker");
     expect(html).not.toContain("copilot-marker");
     expect(html).not.toContain("basket-marker");
+  });
+
+  test("Evidence tab mounts evidence and open basket content", () => {
+    const html = render(["evidence", "basket"], "evidence");
+    expect(html).toContain("evidence-marker");
+    expect(html).toContain("basket-marker");
+    expect(html).not.toContain("copilot-marker");
+  });
+
+  test("Copilot tab mounts copilot content lazily", () => {
+    const html = render(["copilot"], "copilot");
+    expect(html).toContain("copilot-marker");
+    expect(html).not.toContain("evidence-marker");
+    expect(html).not.toContain("basket-marker");
+  });
+
+  test("tabForSection maps each section to its tab", () => {
+    expect(tabForSection("properties")).toBe("info");
+    expect(tabForSection("outline")).toBe("info");
+    expect(tabForSection("links")).toBe("info");
+    expect(tabForSection("evidence")).toBe("evidence");
+    expect(tabForSection("basket")).toBe("evidence");
+    expect(tabForSection("copilot")).toBe("copilot");
   });
 
   test("open-section persistence parsing", () => {

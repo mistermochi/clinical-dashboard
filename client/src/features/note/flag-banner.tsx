@@ -1,14 +1,14 @@
-/* Moved verbatim from App.tsx (refactor Pass 2): lines 603-750. */
+import { type ReactNode, useState } from "react";
+import { Flag } from "lucide-react";
 import { api } from "../../api";
 import { dueLabel } from "../../app/helpers";
+import { invalidateServerState, useAsyncAction } from "../../app/server-state";
 import { type DisplayNote, type Notice, typeLabel } from "../../app/types";
-import type { GithubConnection } from "../../github/base";
+import { type GithubConnection, todayLocal } from "../../github/base";
 import { createIssue, specialtyLabel } from "../../github/inbox";
-
+import { cn } from "../../lib/utils";
 import { Ic, IconCheck, IconFlag, IconHelp } from "../../ui/icons";
 import { Button, ConfirmButton } from "../../ui/primitives";
-import { invalidateServerState, useAsyncAction } from "../../app/server-state";
-import { type ReactNode, useState } from "react";
 
 export const OUTCOME_ICON: Record<string, ReactNode> = {
   done: IconCheck,
@@ -27,18 +27,47 @@ export const OUTCOME_CLASS: Record<string, string> = {
   skipped: "done-skipped",
 };
 
-/* ---------- note pieces ---------- */
-export function Meta({ note }: { note: DisplayNote }) {
-  const parts: string[] = [
-    `${typeLabel(note.noteType)}${note.folderSpecialty ? ` · ${note.folderSpecialty}` : ""}`,
-  ];
+export function Meta({
+  note,
+  openGapCount = 0,
+}: {
+  note: DisplayNote;
+  openGapCount?: number;
+}) {
+  const overdue = Boolean(note.reviewDue && note.reviewDue < todayLocal());
+  const parts: string[] = [typeLabel(note.noteType)];
+  if (note.folderSpecialty) parts.push(note.folderSpecialty);
   if (note.status) parts.push(note.status);
-  if (note.reviewDue) parts.push(`Due ${dueLabel(note.reviewDue)}`);
   if (note.evidenceLastChecked)
     parts.push(`Checked ${dueLabel(note.evidenceLastChecked)}`);
-  if (note.aliases.length) parts.push(note.aliases.join(", "));
-  if (note.outcome) parts.push(note.outcome.replace("_", " "));
-  return <p className="note-meta">{parts.join(" · ")}</p>;
+
+  return (
+    <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+      <span>{parts.join(" · ")}</span>
+      {note.reviewDue && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className={cn(overdue && "font-medium text-[var(--flag)]")}>
+            {overdue ? `Overdue ${dueLabel(note.reviewDue)}` : `Due ${dueLabel(note.reviewDue)}`}
+          </span>
+        </>
+      )}
+      {openGapCount > 0 && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="font-medium text-[var(--flag)]">
+            {`${openGapCount} open ${openGapCount === 1 ? "gap" : "gaps"}`}
+          </span>
+        </>
+      )}
+      {note.outcome && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="capitalize">{note.outcome.replace("_", " ")}</span>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function FlagBanner({
@@ -109,21 +138,32 @@ export function FlagBanner({
       setGhBusy(false);
     }
   };
+
   return (
-    <div className="flag" role="note">
-      <div className="flag-head">
-        {IconFlag}
-        <span>Possible update</span>
-        <span className="pending">Unverified</span>
+    <div
+      role="note"
+      className="mb-5 flex flex-col gap-2 rounded-lg border border-[var(--flag-line)] bg-[var(--flag-bg)] p-4 text-sm"
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--flag)]">
+          <Flag className="size-3.5 shrink-0" aria-hidden="true" />
+          Possible update
+        </span>
+        <span aria-hidden="true" className="text-muted-foreground">·</span>
+        <span className="text-muted-foreground">Unverified</span>
       </div>
-      <p>{note.flag.reason}</p>
-      <p className="flag-src">
+      <p className="leading-relaxed text-foreground">{note.flag.reason}</p>
+      <p className="text-xs text-muted-foreground tabular-nums">
         {note.flag.source} · flagged {dueLabel(note.flag.flaggedOn)}
       </p>
-      {error && <p className="form-error">{error}</p>}
-      <div className="flag-actions">
+      {error && (
+        <p className="text-xs font-medium text-destructive" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
         <ConfirmButton
-          variant="text"
+          variant="quiet"
           type="button"
           disabled={busy}
           resetKey={flag.id}
@@ -133,15 +173,17 @@ export function FlagBanner({
               : "Accept — queues an issue? Tap again"
           }
           onConfirm={() => void accept()}
+          className="h-8 border border-input bg-background px-3 text-xs font-medium text-foreground hover:bg-accent"
         >
           {ghBusy ? "Opening issue…" : "Accept"}
         </ConfirmButton>
         {fallback && (
-          <Button variant="text"
+          <Button
+            variant="text"
             type="button"
-           
             disabled={busy}
             onClick={() => decide.mutate({ decision: "accepted", queueOutbox: true })}
+            className="h-8 px-2.5 text-xs"
           >
             Queue instead
           </Button>
@@ -156,6 +198,7 @@ export function FlagBanner({
           onConfirm={() =>
             decide.mutate({ decision: "dismissed", queueOutbox: !github })
           }
+          className="h-8 px-2.5 text-xs"
         >
           Dismiss
         </ConfirmButton>
@@ -163,11 +206,3 @@ export function FlagBanner({
     </div>
   );
 }
-
-/* ---------- uncertainty capture ---------- */
-
-/**
- * Duplicate hint: open Inbox issues that look like the same question,
- * each with an append-instead action. Shown only when issues are loaded
- * (GitHub connected); offline captures queue without it.
- */

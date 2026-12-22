@@ -115,11 +115,12 @@ export interface ShellHeaderProps {
     | "toggleLeft"
     | "toggleRight"
     | "focusMode"
-  >;
+  > & { setEditorHeaderSlot?: (el: HTMLElement | null) => void };
   mode: Mode;
   lastMainMode: Mode;
   topEntry: NoteStackEntry | undefined;
   topNote: DisplayNote | undefined;
+  editingNote?: boolean;
   headerTitle: string;
   statusLabel: string;
   connected: boolean;
@@ -143,6 +144,7 @@ export const ShellHeader = memo(function ShellHeader({
   lastMainMode,
   topEntry,
   topNote,
+  editingNote = false,
   headerTitle,
   statusLabel,
   connected,
@@ -162,9 +164,46 @@ export const ShellHeader = memo(function ShellHeader({
   const {
     isPhone, isFullDesktop, drawerOpen, setDrawerOpen, detailsOpen,
     setDetailsOpen, leftVisible, rightVisible, toggleLeft, toggleRight,
-    focusMode,
+    focusMode, setEditorHeaderSlot,
   } = panels;
   const showInboxDetail = Boolean(inboxDetail && mode === "inbox");
+  if (editingNote && topNote && mode !== "github" && !showInboxDetail) {
+    return (
+      <header className="app-header">
+        <div className="app-header-inner">
+          <div
+            ref={setEditorHeaderSlot}
+            className="flex min-w-0 flex-1 items-center gap-1.5"
+          />
+          {isPhone ? (
+            <IconButton
+              type="button"
+              aria-label={detailsOpen ? "Close note details" : "Note details and Copilot"}
+              title={detailsOpen ? "Close note details" : "Note details and Copilot"}
+              aria-expanded={detailsOpen}
+              aria-controls="right-sidebar"
+              onClick={() => {
+                setDrawerOpen(false);
+                setDetailsOpen((v) => !v);
+              }}
+            >
+              {IconPanelRight}
+            </IconButton>
+          ) : (
+            <IconButton
+              type="button"
+              aria-label={rightVisible ? "Collapse right panel" : "Expand right panel"}
+              aria-expanded={rightVisible}
+              title="Toggle right panel (Ctrl/Cmd+Shift+\\)"
+              onClick={toggleRight}
+            >
+              {IconPanelRight}
+            </IconButton>
+          )}
+        </div>
+      </header>
+    );
+  }
   return (
       <header className="app-header">
         <div className="app-header-inner">
@@ -229,22 +268,22 @@ export const ShellHeader = memo(function ShellHeader({
             {isPhone && (
               <>
                 {topEntry && topNote && mode !== "github" && !showInboxDetail && (
-                  <button
+                  <IconButton
                     type="button"
-                    className="header-label-btn"
                     aria-label={`Edit ${topNote.title}`}
+                    title={`Edit ${topNote.title}`}
                     onPointerEnter={() => preloadEditorChunk()}
                     onFocus={() => preloadEditorChunk()}
                     onClick={() => openEditor(topNote, Boolean(topEntry.study))}
                   >
-                    {IconEdit}Edit
-                  </button>
+                    {IconEdit}
+                  </IconButton>
                 )}
                 {topEntry && mode !== "github" && !showInboxDetail && (
-                  <button
+                  <IconButton
                     type="button"
-                    className="header-label-btn"
                     aria-label={detailsOpen ? "Close note actions" : "Note actions and details"}
+                    title={detailsOpen ? "Close note actions" : "Note actions and details"}
                     aria-expanded={detailsOpen}
                     aria-controls={topNote ? "right-sidebar" : undefined}
                     onClick={() => {
@@ -252,8 +291,8 @@ export const ShellHeader = memo(function ShellHeader({
                       setDetailsOpen((v) => !v);
                     }}
                   >
-                    Actions
-                  </button>
+                    {IconPanelRight}
+                  </IconButton>
                 )}
                 {pendingCount > 0 && (
                   <button

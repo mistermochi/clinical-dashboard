@@ -509,6 +509,14 @@ export function App() {
             lastMainMode={lastMainMode}
             topEntry={topEntry}
             topNote={topNote}
+            editingNote={Boolean(
+              editorNote &&
+                topEntry &&
+                topNote &&
+                editorNote.note.repoPath === topNote.repoPath &&
+                mode !== "github" &&
+                !hasInboxDetail,
+            )}
             headerTitle={headerTitle}
             statusLabel={statusLabel}
             connected={connected}

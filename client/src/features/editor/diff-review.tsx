@@ -4,7 +4,8 @@
  * the only actions are the whole-change ones the parent renders
  * (back to editing / open PR / discard draft). Unchanged context
  * collapses behind an expandable row. */
-import { Button, SegmentedToggle } from "../../ui/primitives";
+import { ShadcnButton } from "../../components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import {
   type DiffModel,
   type DiffRow,
@@ -147,7 +148,7 @@ export function DiffReview({
 
   return (
     <div className="diff-review">
-      <div className="diff-review-head">
+      <div className="diff-review-head justify-between">
         <p className="diff-summary" role="status">
           {diffSummaryText(model)}
           {model.sections.length > 0 && (
@@ -158,22 +159,21 @@ export function DiffReview({
           )}
         </p>
         {model.items.length > 0 && (
-          <SegmentedToggle role="group" aria-label="Diff layout">
-            <button
-              type="button"
-              aria-pressed={layout === "unified"}
-              onClick={() => setLayoutChoice("unified")}
-            >
-              Unified
-            </button>
-            <button
-              type="button"
-              aria-pressed={layout === "split"}
-              onClick={() => setLayoutChoice("split")}
-            >
-              Side by side
-            </button>
-          </SegmentedToggle>
+          <Tabs
+            value={layout}
+            onValueChange={(next) =>
+              setLayoutChoice(next === "split" ? "split" : "unified")
+            }
+          >
+            <TabsList aria-label="Diff layout" className="h-8">
+              <TabsTrigger value="unified" className="px-2.5 py-1 text-xs">
+                Unified
+              </TabsTrigger>
+              <TabsTrigger value="split" className="px-2.5 py-1 text-xs">
+                Side by side
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         )}
       </div>
 
@@ -295,39 +295,43 @@ export function DiscardDraftButton({
   const [confirming, setConfirming] = useState(false);
   if (!confirming)
     return (
-      <Button
-        variant="quiet"
+      <ShadcnButton
+        variant="ghost"
+        size="sm"
         type="button"
-        danger
         disabled={disabled}
         onClick={() => setConfirming(true)}
+        className="h-9 px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
       >
         Discard draft
-      </Button>
+      </ShadcnButton>
     );
   return (
-    <span className="diff-discard-confirm">
+    <span className="inline-flex flex-wrap items-center gap-2 text-xs font-medium text-foreground">
       <span>Discard this draft?</span>
-      <Button
-        variant="primary"
+      <ShadcnButton
+        variant="destructive"
+        size="sm"
         type="button"
-        danger
         disabled={disabled}
         onClick={() => {
           setConfirming(false);
           onDiscard();
         }}
+        className="h-8 px-3 text-xs"
       >
         Discard
-      </Button>
-      <Button
-        variant="text"
+      </ShadcnButton>
+      <ShadcnButton
+        variant="ghost"
+        size="sm"
         type="button"
         disabled={disabled}
         onClick={() => setConfirming(false)}
+        className="h-8 px-2.5 text-xs"
       >
         Keep editing
-      </Button>
+      </ShadcnButton>
     </span>
   );
 }

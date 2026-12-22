@@ -32,14 +32,14 @@ import {
 } from "../../github/update-pr";
 import { fetchRepoFile } from "../../github/panel-prs";
 
-import { IconBack, IconCheck, IconExt } from "../../ui/icons";
-import {
-  Button,
-  IconButton,
-  SegmentedToggle,
-  Select,
-  TextField,
-} from "../../ui/primitives";
+import { createPortal } from "react-dom";
+import { AlertCircle, Check, ChevronLeft, ExternalLink, SlidersHorizontal } from "lucide-react";
+import { ShadcnButton } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Separator } from "../../components/ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
+import { cn } from "../../lib/utils";
+import { Select } from "../../ui/primitives";
 import {
   type InsertMode,
   placeInsert,
@@ -125,6 +125,10 @@ export interface NoteEditorProps {
   initialInsert?: { mode: InsertMode; text: string } | null;
   /** Follow a wikilink from inside the editor (draft flushed first). */
   onOpenNote?: (slug: string, heading?: string) => void;
+  /** ShellHeader slot to merge editor actions into the single top bar. */
+  headerSlot?: HTMLElement | null;
+  /** When true, render header exclusively via headerSlot (no inline fallback flicker). */
+  useHeaderSlot?: boolean;
 }
 
 /** Single unified editor entrypoint: routes both staged file edits and
@@ -139,6 +143,8 @@ export function NoteEditor(props: NoteEditorProps) {
         onSave={props.onSaveStaged}
         onClose={props.onClose}
         onOpenNote={props.onOpenNote}
+        headerSlot={props.headerSlot}
+        useHeaderSlot={props.useHeaderSlot}
       />
     );
   }
@@ -152,6 +158,8 @@ function StagedNoteEditor({
   onSave,
   onClose,
   onOpenNote,
+  headerSlot,
+  useHeaderSlot,
 }: {
   note: DisplayNote;
   initialContent: string;
@@ -159,6 +167,8 @@ function StagedNoteEditor({
   onSave: (content: string) => void;
   onClose: () => void;
   onOpenNote?: (slug: string, heading?: string) => void;
+  headerSlot?: HTMLElement | null;
+  useHeaderSlot?: boolean;
 }) {
   const initial = useMemo(() => splitFrontmatter(initialContent), [initialContent]);
   const [frontmatterText, setFrontmatterTextState] = useState<string | null>(
@@ -166,6 +176,7 @@ function StagedNoteEditor({
   );
   const [bodyText, setBodyText] = useState(initial.body);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [propsOpen, setPropsOpen] = useState(false);
 
   const frontmatterError = useMemo(
     () =>
@@ -214,47 +225,104 @@ function StagedNoteEditor({
     [allNotes],
   );
 
+  const headerContent = (
+    <div
+      className={cn(
+        "flex min-w-0 flex-1 items-center gap-1.5",
+        !useHeaderSlot && "note-editor-head",
+      )}
+    >
+      <ShadcnButton
+        variant="ghost"
+        size="sm"
+        type="button"
+        onClick={handleCancel}
+        className="h-8 shrink-0 px-2 text-xs"
+      >
+        Cancel
+      </ShadcnButton>
+      <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+        {note.title}
+      </h2>
+      <span className="note-editor-status hidden sm:inline" role="status">
+        {dirty ? "Staged · unsaved changes" : "Staged"}
+      </span>
+      <ShadcnButton
+        variant={propsOpen ? "secondary" : "ghost"}
+        size="icon"
+        type="button"
+        aria-label={propsOpen ? "Hide properties" : "Show properties"}
+        aria-expanded={propsOpen}
+        onClick={() => setPropsOpen((v) => !v)}
+        className="relative size-8 shrink-0 md:hidden"
+      >
+        <SlidersHorizontal className="size-4" aria-hidden="true" />
+        {frontmatterError && (
+          <span
+            className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-destructive"
+            aria-hidden="true"
+          />
+        )}
+      </ShadcnButton>
+      <ShadcnButton
+        variant="default"
+        size="sm"
+        type="button"
+        disabled={!canSave}
+        onClick={handleSave}
+        className="h-8 shrink-0 px-3 text-xs"
+      >
+        Save
+      </ShadcnButton>
+    </div>
+  );
+
   return (
     <div
       className="note-editor note-editor--inline"
       aria-label={`Edit ${note.title}`}
     >
-      <div className="note-editor-head">
-        <Button variant="text" type="button" onClick={handleCancel}>
-          Cancel
-        </Button>
-        <h2>{note.title}</h2>
-        <span className="note-editor-status" role="status">
-          {dirty ? "Staged · unsaved changes" : "Staged"}
-        </span>
-        <Button
-          variant="primary"
-          type="button"
-          disabled={!canSave}
-          onClick={handleSave}
-        >
-          Save
-        </Button>
-      </div>
+      {useHeaderSlot
+        ? headerSlot
+          ? createPortal(headerContent, headerSlot)
+          : null
+        : headerContent}
 
       {confirmDiscard && (
-        <div className="md-banner" role="alert">
-          <span>Discard your unsaved edits to this staged note?</span>
-          <Button
-            variant="text"
-            quiet
-            type="button"
-            onClick={() => setConfirmDiscard(false)}
-          >
-            Keep editing
-          </Button>
-          <Button variant="text" type="button" onClick={onClose}>
-            Discard
-          </Button>
+        <div
+          className="mx-auto mt-2.5 flex w-full max-w-[74ch] flex-wrap items-center justify-between gap-2 px-4"
+          role="alert"
+        >
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--flag-line)] bg-[var(--flag-bg)] px-3 py-2 text-xs text-foreground">
+            <span>Discard your unsaved edits to this staged note?</span>
+            <div className="flex items-center gap-1.5">
+              <ShadcnButton
+                variant="outline"
+                size="sm"
+                type="button"
+                className="h-7 bg-background px-2.5 text-xs"
+                onClick={() => setConfirmDiscard(false)}
+              >
+                Keep editing
+              </ShadcnButton>
+              <ShadcnButton
+                variant="destructive"
+                size="sm"
+                type="button"
+                className="h-7 px-2.5 text-xs"
+                onClick={onClose}
+              >
+                Discard
+              </ShadcnButton>
+            </div>
+          </div>
         </div>
       )}
 
       <PropertiesEditor
+        open={propsOpen}
+        onOpenChange={setPropsOpen}
+        hideTriggerOnMobile
         session={{
           frontmatterText,
           frontmatterMalformed: initial.malformed,
@@ -275,9 +343,15 @@ function StagedNoteEditor({
       />
 
       {frontmatterError && (
-        <p className="evidence-error note-editor-error" role="alert">
-          {frontmatterError} Fix the properties YAML to save.
-        </p>
+        <div className="mx-auto w-full max-w-[74ch] px-4 pt-2.5">
+          <p
+            className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+            role="alert"
+          >
+            <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{`${frontmatterError} Fix the properties YAML to save.`}</span>
+          </p>
+        </div>
       )}
 
       <MarkdownEditor
@@ -309,11 +383,14 @@ function LiveNoteEditor({
   bodyLoading,
   initialInsert,
   onOpenNote,
+  headerSlot,
+  useHeaderSlot,
 }: NoteEditorProps) {
   const basket = useBasket();
   const today = todayLocal();
   const [outcome, setOutcome] = useState<EditorOutcome>("updated");
   const [step, setStep] = useState<"edit" | "preview" | "merge">("edit");
+  const [propsOpen, setPropsOpen] = useState(false);
   const [mergeContext, setMergeContext] = useState<MergeContext | null>(null);
   const [mergeOverlay, setMergeOverlay] = useState<MergeOverlay | null>(null);
   const [raw, setRaw] = useState<string | null>(null);
@@ -774,40 +851,85 @@ function LiveNoteEditor({
     !editor.frontmatterError &&
     (showContext || editor.changed);
 
-  return (
-    <div className="note-editor note-editor--inline" aria-label={`Edit ${note.title}`}>
-      <div className="note-editor-head">
-        {step !== "edit" && (
-          <IconButton
+  const headerContent = (
+    <div
+      className={cn(
+        "flex min-w-0 flex-1 items-center gap-1.5",
+        !useHeaderSlot && "note-editor-head",
+      )}
+    >
+      {step !== "edit" && (
+        <ShadcnButton
+          variant="ghost"
+          size="icon"
+          type="button"
+          className="size-8 shrink-0"
+          aria-label="Back to editing"
+          onClick={backToEditing}
+        >
+          <ChevronLeft className="size-4" aria-hidden="true" />
+        </ShadcnButton>
+      )}
+      <ShadcnButton
+        variant="ghost"
+        size="sm"
+        type="button"
+        onClick={onClose}
+        className="h-8 shrink-0 px-2 text-xs"
+      >
+        Cancel
+      </ShadcnButton>
+      <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+        {note.title}
+      </h2>
+      <span className="note-editor-status hidden sm:inline" role="status">
+        {editor.changed
+          ? editor.draftSavedAt
+            ? `Draft saved ${new Date(editor.draftSavedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
+            : "Editing…"
+          : ""}
+      </span>
+      {step === "edit" && (
+        <>
+          <ShadcnButton
+            variant={propsOpen ? "secondary" : "ghost"}
+            size="icon"
             type="button"
-            aria-label="Back to editing"
-            onClick={backToEditing}
+            aria-label={propsOpen ? "Hide properties" : "Show properties"}
+            aria-expanded={propsOpen}
+            onClick={() => setPropsOpen((v) => !v)}
+            className="relative size-8 shrink-0 md:hidden"
           >
-            {IconBack}
-          </IconButton>
-        )}
-        <Button variant="text" type="button" onClick={onClose}>
-          Cancel
-        </Button>
-        <h2>{note.title}</h2>
-        <span className="note-editor-status" role="status">
-          {editor.changed
-            ? editor.draftSavedAt
-              ? `Draft saved ${new Date(editor.draftSavedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
-              : "Editing…"
-            : ""}
-        </span>
-        {step === "edit" && (
-          <Button
-            variant="primary"
+            <SlidersHorizontal className="size-4" aria-hidden="true" />
+            {editor.frontmatterError && (
+              <span
+                className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-destructive"
+                aria-hidden="true"
+              />
+            )}
+          </ShadcnButton>
+          <ShadcnButton
+            variant="default"
+            size="sm"
             type="button"
             disabled={!canReview}
             onClick={() => setStep("preview")}
+            className="h-8 shrink-0 px-3 text-xs"
           >
             Done
-          </Button>
-        )}
-      </div>
+          </ShadcnButton>
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="note-editor note-editor--inline" aria-label={`Edit ${note.title}`}>
+      {useHeaderSlot
+        ? headerSlot
+          ? createPortal(headerContent, headerSlot)
+          : null
+        : headerContent}
 
       {step === "merge" && mergeContext ? (
         <div className="note-editor-review">
@@ -831,6 +953,9 @@ function LiveNoteEditor({
         <>
           <EditorBanner session={editor} />
           <PropertiesEditor
+            open={propsOpen}
+            onOpenChange={setPropsOpen}
+            hideTriggerOnMobile
             session={editor}
             pilotDefaults={{
               id: slugify(note.title) || note.slug,
@@ -858,13 +983,26 @@ function LiveNoteEditor({
             }}
           />
           {error && (
-            <p className="evidence-error note-editor-error" role="alert">{error}</p>
+            <div className="mx-auto w-full max-w-[74ch] px-4 pt-2.5">
+              <p
+                className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+                role="alert"
+              >
+                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            </div>
           )}
           {editor.frontmatterError && (
-            <p className="evidence-error note-editor-error" role="alert">
-              {editor.frontmatterError} Fix the properties YAML to review
-              or save.
-            </p>
+            <div className="mx-auto w-full max-w-[74ch] px-4 pt-2.5">
+              <p
+                className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+                role="alert"
+              >
+                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{`${editor.frontmatterError} Fix the properties YAML to review or save.`}</span>
+              </p>
+            </div>
           )}
           {bodyKnown ? (
             <MarkdownEditor
@@ -904,181 +1042,199 @@ function LiveNoteEditor({
         </>
       ) : (
         <div className="note-editor-review">
-          <h3>Review changes</h3>
-          {showContext && (
-            <>
-          <SegmentedToggle role="group" aria-label="Outcome">
-            {(
-              [
-                ["updated", "Updated"],
-                ["no-change", "No change needed"],
-                ["needs-work", "Needs more work"],
-              ] as [EditorOutcome, string][]
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={outcome === id}
-                onClick={() => setOutcome(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </SegmentedToggle>
-              {outcome === "updated" && (
-                <>
-          <p className="update-label">
-            Basket references ({selectedItems.length} of {basket.items.length} selected)
-          </p>
-          {basket.items.length === 0 ? (
-            <p className="evidence-counts">
-              Basket is empty — collect references from Evidence first.
+          <div className="mb-4 flex flex-col gap-1">
+            <h3 className="text-lg font-semibold tracking-tight text-foreground">
+              Review changes
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Check the diff before saving or opening a pull request.
             </p>
-          ) : (
-            <ul className="update-refs">
-              {basket.items.map((item) => {
-                const duplicate = isDuplicateEvidence(item, previewRaw ?? bodyText);
-                return (
-                  <li key={item.key}>
-                    <label>
+          </div>
+          {showContext && (
+            <div className="mb-5 flex flex-col gap-4">
+              <Tabs
+                value={outcome}
+                onValueChange={(next) => setOutcome(next as EditorOutcome)}
+              >
+                <TabsList aria-label="Outcome">
+                  <TabsTrigger value="updated">Updated</TabsTrigger>
+                  <TabsTrigger value="no-change">No change needed</TabsTrigger>
+                  <TabsTrigger value="needs-work">Needs more work</TabsTrigger>
+                </TabsList>
+              </Tabs>
+
+              {outcome === "updated" && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold text-foreground tabular-nums">
+                    {`Basket references (${selectedItems.length} of ${basket.items.length} selected)`}
+                  </p>
+                  {basket.items.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Basket is empty — collect references from Evidence first.
+                    </p>
+                  ) : (
+                    <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
+                      {basket.items.map((item) => {
+                        const duplicate = isDuplicateEvidence(item, previewRaw ?? bodyText);
+                        return (
+                          <li key={item.key} className="flex items-start gap-2.5 px-3 py-2.5">
+                            <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={selectedKeys.has(item.key)}
+                                onChange={(e) =>
+                                  setSelectedKeys((prev) => {
+                                    const next = new Set(prev);
+                                    if (e.target.checked) next.add(item.key);
+                                    else next.delete(item.key);
+                                    return next;
+                                  })
+                                }
+                                className="mt-0.5 size-4 shrink-0 accent-primary"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="block font-medium leading-snug text-foreground">
+                                  {item.title}
+                                </span>
+                                <span className="mt-0.5 block text-xs text-muted-foreground">
+                                  {[item.issuer ?? item.journal, item.year]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                  {duplicate ? " · already in note (skipped)" : ""}
+                                  {item.retracted
+                                    ? " · Retracted"
+                                    : item.correctionFlag
+                                      ? ` · ${item.correctionFlag}`
+                                      : ""}
+                                </span>
+                              </span>
+                            </label>
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener"
+                              aria-label={`Open reference: ${item.title}`}
+                              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            >
+                              <ExternalLink className="size-3.5" aria-hidden="true" />
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  {flaggedSelected.length > 0 && (
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--flag)]">
                       <input
                         type="checkbox"
-                        checked={selectedKeys.has(item.key)}
-                        onChange={(e) =>
-                          setSelectedKeys((prev) => {
-                            const next = new Set(prev);
-                            if (e.target.checked) next.add(item.key);
-                            else next.delete(item.key);
-                            return next;
-                          })
-                        }
+                        checked={confirmFlagged}
+                        onChange={(e) => setConfirmFlagged(e.target.checked)}
+                        className="size-4 accent-primary"
                       />
-                      <span>
-                        {item.title}
-                        <span className="row-meta">
-                          {[item.issuer ?? item.journal, item.year]
-                            .filter(Boolean)
-                            .join(" · ")}
-                          {duplicate ? " · already in note (skipped)" : ""}
-                          {item.retracted
-                            ? " · Retracted"
-                            : item.correctionFlag
-                              ? ` · ${item.correctionFlag}`
-                              : ""}
-                        </span>
-                      </span>
+                      {`Include flagged references (${flaggedSelected.length})`}
                     </label>
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener"
-                      aria-label={`Open reference: ${item.title}`}
-                    >
-                      {IconExt}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {flaggedSelected.length > 0 && (
-            <label className="update-check">
-              <input
-                type="checkbox"
-                checked={confirmFlagged}
-                onChange={(e) => setConfirmFlagged(e.target.checked)}
-              />
-              Include flagged references ({flaggedSelected.length})
-            </label>
-          )}
-                </>
+                  )}
+                </div>
               )}
-          {outcome === "no-change" && (
-            <p className="evidence-counts">
-              Frontmatter dates only — body and references unchanged.
-            </p>
-          )}
 
-          <label className="update-field">
-            {outcome === "needs-work"
-              ? "What needs work"
-              : "Practice change (optional)"}
-            <TextField
-              value={practiceChange}
-              maxLength={300}
-              placeholder={
-                outcome === "needs-work"
-                  ? "What is missing or unclear?"
-                  : "What changed in my practice?"
-              }
-              onChange={(e) => setPracticeChange(e.target.value)}
-            />
-          </label>
+              {outcome === "no-change" && (
+                <p className="text-xs text-muted-foreground">
+                  Frontmatter dates only — body and references unchanged.
+                </p>
+              )}
 
-          {outcome !== "needs-work" && (
-            <div className="update-grid">
-              <label className="update-field">
-                Volatility
-                <Select
-                  aria-label="Volatility"
-                  value={volatility}
-                  onChange={(e) => changeVolatility(e.target.value)}
-                >
-                  <option value="high">High — review in 6 months</option>
-                  <option value="medium">Medium — 12 months</option>
-                  <option value="low">Low — 24 months</option>
-                </Select>
-              </label>
-              <label className="update-field">
-                Depth
-                <Select
-                  aria-label="Depth"
-                  value={depth}
-                  onChange={(e) =>
-                    setDepth(e.target.value === "stub" ? "stub" : "core")
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-foreground">
+                <span>
+                  {outcome === "needs-work"
+                    ? "What needs work"
+                    : "Practice change (optional)"}
+                </span>
+                <Input
+                  value={practiceChange}
+                  maxLength={300}
+                  placeholder={
+                    outcome === "needs-work"
+                      ? "What is missing or unclear?"
+                      : "What changed in my practice?"
                   }
-                >
-                  <option value="core">Core</option>
-                  <option value="stub">Stub</option>
-                </Select>
-              </label>
-              <label className="update-field">
-                Review due
-                <TextField
-                  type="date"
-                  aria-label="Review due date"
-                  value={reviewDue}
-                  onChange={(e) => {
-                    dueTouched.current = true;
-                    setReviewDue(e.target.value);
-                  }}
+                  onChange={(e) => setPracticeChange(e.target.value)}
+                  className="h-9 text-sm"
                 />
               </label>
-              <p className="update-field update-checked">
-                Evidence checked
-                <span>{dueLabel(today)}</span>
-              </p>
+
+              {outcome !== "needs-work" && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="flex flex-col gap-1.5 text-xs font-medium text-foreground">
+                    <span>Volatility</span>
+                    <Select
+                      aria-label="Volatility"
+                      value={volatility}
+                      onChange={(e) => changeVolatility(e.target.value)}
+                    >
+                      <option value="high">High — review in 6 months</option>
+                      <option value="medium">Medium — 12 months</option>
+                      <option value="low">Low — 24 months</option>
+                    </Select>
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-medium text-foreground">
+                    <span>Depth</span>
+                    <Select
+                      aria-label="Depth"
+                      value={depth}
+                      onChange={(e) =>
+                        setDepth(e.target.value === "stub" ? "stub" : "core")
+                      }
+                    >
+                      <option value="core">Core</option>
+                      <option value="stub">Stub</option>
+                    </Select>
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-medium text-foreground">
+                    <span>Review due</span>
+                    <Input
+                      type="date"
+                      aria-label="Review due date"
+                      value={reviewDue}
+                      onChange={(e) => {
+                        dueTouched.current = true;
+                        setReviewDue(e.target.value);
+                      }}
+                      className="h-9 text-xs tabular-nums"
+                    />
+                  </label>
+                  <div className="flex flex-col justify-between gap-1.5 text-xs">
+                    <span className="font-medium text-foreground">Evidence checked</span>
+                    <span className="flex h-9 items-center text-muted-foreground tabular-nums">
+                      {dueLabel(today)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {outcome !== "needs-work" && status !== "active" && (
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={setActive}
+                    onChange={(e) => setSetActive(e.target.checked)}
+                    className="size-4 accent-primary"
+                  />
+                  <span>{`Set status: active${status ? ` (now ${status})` : ""}`}</span>
+                </label>
+              )}
+
+              <Separator />
             </div>
           )}
-
-          {outcome !== "needs-work" && status !== "active" && (
-            <label className="update-check">
-              <input
-                type="checkbox"
-                checked={setActive}
-                onChange={(e) => setSetActive(e.target.checked)}
-              />
-              Set status: active{status ? ` (now ${status})` : ""}
-            </label>
-          )}
-            </>
-          )}
           {mergeOverlay && (
-            <p className="merge-clean-notice" role="status">
+            <p
+              className="mb-3 rounded-lg border border-[var(--flag-line)] bg-[var(--flag-bg)] px-3 py-2 text-xs font-medium text-foreground"
+              role="status"
+            >
               Combined with newer version — review before saving
             </p>
           )}
-          <p className="update-label">
+          <p className="mb-2 text-xs font-semibold text-foreground">
             {outcome === "needs-work"
               ? "Uncertainty issue"
               : github
@@ -1086,14 +1242,12 @@ function LiveNoteEditor({
                 : "Queued update preview — opens as a PR on connect"}
           </p>
           {outcome === "needs-work" ? (
-            <div className="update-diff">
-              <p>
-                <strong>
-                  {practiceChange.trim() || `Needs more work: ${note.title}`}
-                </strong>
+            <div className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
+              <p className="font-semibold text-foreground">
+                {practiceChange.trim() || `Needs more work: ${note.title}`}
               </p>
-              <p className="row-meta">
-                Linked note: {note.repoPath} · note stays in the queue
+              <p className="mt-1 text-xs text-muted-foreground">
+                {`Linked note: ${note.repoPath} · note stays in the queue`}
               </p>
             </div>
           ) : (
@@ -1104,47 +1258,50 @@ function LiveNoteEditor({
                 ariaLabel={`Changes to ${note.title}`}
               />
               {(outcome === "updated" || practiceChange.trim()) && (
-              <ul className="update-summary">
-                {editor.pendingForSubmit(
-                  mergeOverlay?.resolvedBody ?? bodyText,
-                ).length > 0 && (
-                  <li>
-                    Images:{" "}
-                    {editor
-                      .pendingForSubmit(
-                        mergeOverlay?.resolvedBody ?? bodyText,
-                      )
-                      .map((i) => i.filename)
-                      .join(", ")}{" "}
-                    — added to assets/ in the same PR
-                  </li>
-                )}
-                {outcome === "updated" && (
-                  <li>
-                    References: {preview.built.addedRefs} added
-                    {preview.built.skippedRefs
-                      ? `, ${preview.built.skippedRefs} already present (skipped)`
-                      : ""}
-                  </li>
-                )}
-                {practiceChange.trim() && (
-                  <li>
-                    Practice change: {practiceChange.trim()}
-                    {" — "}
-                    {!github
-                      ? `appended to ${PRACTICE_LOG_PATH} on sync if it can be fetched, else recorded in the PR body`
-                      : logState.kind === "ok"
-                        ? `appended to ${PRACTICE_LOG_PATH} in this PR`
-                        : logState.kind === "error"
-                          ? `log fetch failed (${logState.message}) — line goes in the PR body instead`
-                          : "checking practice log…"}
-                  </li>
-                )}
-              </ul>
+                <ul className="mt-3 flex flex-col gap-1 text-xs text-muted-foreground">
+                  {editor.pendingForSubmit(
+                    mergeOverlay?.resolvedBody ?? bodyText,
+                  ).length > 0 && (
+                    <li>
+                      Images:{" "}
+                      {editor
+                        .pendingForSubmit(
+                          mergeOverlay?.resolvedBody ?? bodyText,
+                        )
+                        .map((i) => i.filename)
+                        .join(", ")}{" "}
+                      — added to assets/ in the same PR
+                    </li>
+                  )}
+                  {outcome === "updated" && (
+                    <li className="tabular-nums">
+                      {`References: ${preview.built.addedRefs} added${
+                        preview.built.skippedRefs
+                          ? `, ${preview.built.skippedRefs} already present (skipped)`
+                          : ""
+                      }`}
+                    </li>
+                  )}
+                  {practiceChange.trim() && (
+                    <li>
+                      Practice change: {practiceChange.trim()}
+                      {" — "}
+                      {!github
+                        ? `appended to ${PRACTICE_LOG_PATH} on sync if it can be fetched, else recorded in the PR body`
+                        : logState.kind === "ok"
+                          ? `appended to ${PRACTICE_LOG_PATH} in this PR`
+                          : logState.kind === "error"
+                            ? `log fetch failed (${logState.message}) — line goes in the PR body instead`
+                            : "checking practice log…"}
+                    </li>
+                  )}
+                </ul>
               )}
               {practiceChange.trim() && logState.kind === "ok" && (
-                <details className="update-diff-details">
-                  <summary>Practice log changes</summary>
+                <details className="mt-3 text-xs">
+                  <summary className="cursor-pointer py-1 font-medium text-foreground">
+                    Practice log changes
+                  </summary>
                   <DiffReview
                     before={logState.raw}
                     after={appendPracticeChange(
@@ -1158,46 +1315,55 @@ function LiveNoteEditor({
                 </details>
               )}
               {!previewRaw && !mergeOverlay && (
-                <p className="evidence-counts">
-                  Preview from the cached note
-                  {github ? "" : " (offline)"} — submit re-checks the
-                  current file on GitHub and combines versions if it
-                  changed.
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {`Preview from the cached note${github ? "" : " (offline)"} — submit re-checks the current file on GitHub and combines versions if it changed.`}
                 </p>
               )}
             </>
           )}
           {error && (
-            <p className="evidence-error" role="alert">{error}</p>
+            <p
+              className="mt-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+              role="alert"
+            >
+              <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </p>
           )}
-          <div className="update-actions pb-safe">
-            <Button
-              variant="primary"
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4 pb-safe">
+            <ShadcnButton
+              variant="default"
+              size="sm"
               type="button"
               disabled={
                 busy || (outcome !== "needs-work" && !preview.model.changed)
               }
               onClick={() => void submit()}
+              className="h-9 px-4 text-xs"
             >
-              {IconCheck}
+              <Check className="size-3.5" aria-hidden="true" />
               {busy ? "Working…" : outcomeLabel}
-            </Button>
-            <Button
-              variant="quiet"
+            </ShadcnButton>
+            <ShadcnButton
+              variant="outline"
+              size="sm"
               type="button"
               disabled={busy}
               onClick={backToEditing}
+              className="h-9 px-3 text-xs"
             >
               {mergeOverlay ? "Back to draft" : "Back to editing"}
-            </Button>
+            </ShadcnButton>
             {editor.changed && !mergeOverlay && (
-              <DiscardDraftButton
-                disabled={busy}
-                onDiscard={() => {
-                  editor.discardDraft();
-                  setStep("edit");
-                }}
-              />
+              <div className="sm:ml-auto">
+                <DiscardDraftButton
+                  disabled={busy}
+                  onDiscard={() => {
+                    editor.discardDraft();
+                    setStep("edit");
+                  }}
+                />
+              </div>
             )}
           </div>
         </div>

@@ -529,7 +529,7 @@ select.ui-field { min-height: 32px; }
    already sticky in its own CSS — sticks inside .mdx-editor
    instead of scrolling off with a page-height editor. */
 .detail-pane:has(.note-editor) {
-  height: 100%; padding-bottom: 16px;
+  height: 100%; padding: 0; overflow: hidden;
 }
 .note-editor {
   display: flex; flex-direction: column;
@@ -548,25 +548,29 @@ select.ui-field { min-height: 32px; }
 .note-editor-error { flex: 0 0 auto; }
 .note-editor-head {
   display: flex; align-items: center; gap: 8px;
-  padding: 8px 14px;
+  min-height: 48px; padding: 6px 14px;
   border-bottom: 1px solid var(--border);
+  background: var(--bg);
 }
 .note-editor-head h2 {
   flex: 1; min-width: 0; margin: 0;
-  font-size: var(--fs-17); font-weight: 700; letter-spacing: -0.01em;
+  font-size: var(--fs-14); font-weight: 600; letter-spacing: -0.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.note-editor-status { color: var(--dim); font-size: var(--fs-13); flex: 0 0 auto; }
-.note-editor .md-editor-banner { padding: 10px 16px 0; max-width: var(--column); }
+.note-editor-status {
+  color: var(--dim); font-size: var(--fs-12); flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.note-editor .md-editor-banner { padding: 10px 16px 0; max-width: var(--column); width: 100%; margin: 0 auto; }
 .note-editor-error { padding: 10px 16px 0; max-width: var(--column); margin: 0 auto; width: 100%; }
 .note-editor-empty {
-  color: var(--dim); font-size: var(--fs-15); line-height: 1.6;
-  padding: 24px 18px; max-width: var(--reading);
+  color: var(--dim); font-size: var(--fs-14-5); line-height: 1.6;
+  padding: 28px 18px; max-width: var(--reading); margin: 0 auto;
 }
 @media (min-width: 1024px) {
-  .note-editor-head { padding-left: 28px; padding-right: 28px; }
+  .note-editor-head { padding-left: 20px; padding-right: 20px; }
 }
 @media (max-width: 760px) {
-  .note-editor-head .ui-btn { padding: 10px 16px; font-size: var(--fs-14-5); }
-  .note-editor-status { font-size: var(--fs-12); }
+  .note-editor-head { padding: 6px 10px; gap: 6px; }
+  .note-editor-status { font-size: var(--fs-11-5); }
 }

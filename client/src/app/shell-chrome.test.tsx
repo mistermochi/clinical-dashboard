@@ -93,11 +93,12 @@ function statusWith(over: Partial<ShellStatusBarProps> = {}): ShellStatusBarProp
 }
 
 describe("ShellHeader (phone)", () => {
-  test("Edit and Actions are labelled words in the header", () => {
+  test("Edit and Actions are icon buttons with accessible labels in the header", () => {
     const html = renderToString(<ShellHeader {...headerWith()} />);
     expect(html).toContain('aria-label="Edit Acne vulgaris"');
-    expect(html).toContain(">Edit</button>");
-    expect(html).toContain(">Actions</button>");
+    expect(html).toContain('aria-label="Note actions and details"');
+    expect(html).not.toContain(">Edit</button>");
+    expect(html).not.toContain(">Actions</button>");
   });
 
   test("Pending is a labelled pill beside the status dot, not replacing it", () => {
@@ -129,6 +130,17 @@ describe("ShellHeader (phone)", () => {
     const html = renderToString(<ShellHeader {...headerWith({ pendingCount: 0 })} />);
     expect(html).not.toContain("pending-pill");
     expect(html).toContain("status-compact");
+  });
+
+  test("editing mode replaces normal header chrome with single slot and panel toggle", () => {
+    const html = renderToString(
+      <ShellHeader {...headerWith({ editingNote: true })} />,
+    );
+    expect(html).not.toContain('aria-label="Edit Acne vulgaris"');
+    expect(html).not.toContain("pending-pill");
+    expect(html).not.toContain("status-compact");
+    expect(html).toContain('aria-label="Note details and Copilot"');
+    expect(html).not.toContain(">Acne vulgaris</h1>");
   });
 
   test("inbox detail prioritizes Back to inbox and hides note actions", () => {

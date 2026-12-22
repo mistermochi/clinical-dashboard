@@ -1,11 +1,7 @@
-/* Note operations in the right sidebar (same content and order on
- * desktop and in the phone full-page drawer): the primary action,
- * Uncertain, and every overflow action as a flat sidebar row.
- * Nothing here floats over the note, and there is no view switch —
- * the note always shows in the main pane and per-note Evidence is
- * a section of the sidebar below Properties. The Properties /
- * Evidence / Outline / Links / Basket sections (NoteDetails)
- * render below this in the same sidebar. */
+import type { ReactNode } from "react";
+import { ShadcnButton } from "../../components/ui/button";
+import { Separator } from "../../components/ui/separator";
+import { cn } from "../../lib/utils";
 import {
   IconArrow,
   IconCheck,
@@ -16,9 +12,8 @@ import {
   IconRefresh,
   IconX,
 } from "../../ui/icons";
-import { Button, ConfirmButton, IconButton, useTwoTapConfirm } from "../../ui/primitives";
+import { IconButton, useTwoTapConfirm } from "../../ui/primitives";
 import { preloadEditorChunk } from "../editor/preload";
-import type { ReactNode } from "react";
 
 function OpRow({
   icon,
@@ -35,8 +30,6 @@ function OpRow({
   sub: string;
   disabled?: boolean;
   onClick: () => void;
-  /** Two-tap confirm (audit P1-10) for outcomes that open/queue
-   *  GitHub work: first tap arms with the consequence as the sub. */
   confirmTitle?: string;
   confirmSub?: string;
   resetKey?: unknown;
@@ -46,17 +39,21 @@ function OpRow({
   return (
     <button
       type="button"
-      className={`note-op-row${confirming ? " note-op-row--confirming" : ""}`}
+      className={cn(
+        "flex w-full cursor-pointer flex-col gap-0.5 rounded-md px-2.5 py-2 text-left transition-colors outline-none min-h-[40px]",
+        "hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+        confirming && "bg-[var(--flag-bg)] text-[var(--flag)]",
+      )}
       disabled={disabled}
       data-confirming={confirming || undefined}
       onBlur={disarm}
       onClick={() => (confirmTitle ? tap(onClick) : onClick())}
     >
-      <span className="note-op-row-title">
+      <span className="inline-flex items-center gap-2 text-[13px] font-medium leading-tight text-foreground">
         {icon}
-        {confirming ? confirmTitle : title}
+        <span>{confirming ? confirmTitle : title}</span>
       </span>
-      <span className="note-op-row-sub">
+      <span className="pl-6 text-[11.5px] leading-snug text-muted-foreground">
         {confirming && confirmSub ? confirmSub : sub}
       </span>
     </button>
@@ -80,9 +77,7 @@ export function NoteSidebarOps({
   onSkip,
   onReveal,
 }: {
-  /** Resets armed confirms when the note changes. */
   noteSlug?: string;
-  /** Opened from the Study queue: primary is Done, Edit is secondary. */
   study: boolean;
   busy: boolean;
   ghBusy: boolean;
@@ -90,67 +85,108 @@ export function NoteSidebarOps({
   hasFallback: boolean;
   onQueueFallback: () => void;
   onDismissError: () => void;
-  /** Done in Study, Edit otherwise. */
   onPrimary: () => void;
   onUncertain: () => void;
-  /** Edit in Study, Done otherwise. */
   onSecondary: () => void;
   onSource: () => void;
   onNeedsUpdate: () => void;
   onSkip: () => void;
   onReveal: () => void;
 }) {
+  const doneConfirm = useTwoTapConfirm(noteSlug);
   return (
-    <section className="note-sidebar-ops" aria-label="Note actions">
-      <p className="side-label note-ops-label">Actions</p>
-      <div className="note-ops-primary">
-        {study ? (
-          <ConfirmButton
-            variant="primary"
+    <section
+      className="flex flex-col gap-3 border-b border-border px-3 py-3"
+      aria-label="Note actions"
+    >
+      <div className="flex flex-col gap-1.5">
+        <p className="px-0.5 text-[11.5px] font-medium text-muted-foreground">
+          Actions
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {study ? (
+            <ShadcnButton
+              variant="default"
+              size="sm"
+              type="button"
+              disabled={busy}
+              data-confirming={doneConfirm.armed || undefined}
+              onBlur={doneConfirm.disarm}
+              onClick={() => doneConfirm.tap(onPrimary)}
+              className={cn(
+                "h-8 w-full text-xs",
+                doneConfirm.armed && "ring-2 ring-ring ring-offset-1",
+              )}
+            >
+              {IconCheck}
+              {doneConfirm.armed
+                ? "Done? Tap again"
+                : ghBusy
+                  ? "Working…"
+                  : "Done"}
+            </ShadcnButton>
+          ) : (
+            <ShadcnButton
+              variant="default"
+              size="sm"
+              type="button"
+              className="note-edit-action h-8 w-full text-xs"
+              disabled={busy}
+              onClick={onPrimary}
+              onPointerEnter={() => preloadEditorChunk()}
+              onFocus={() => preloadEditorChunk()}
+            >
+              {IconEdit}Edit
+            </ShadcnButton>
+          )}
+          <ShadcnButton
+            variant="outline"
+            size="sm"
             type="button"
             disabled={busy}
-            resetKey={noteSlug}
-            confirmLabel="Done? Tap again"
-            onConfirm={onPrimary}
+            onClick={onUncertain}
+            className="h-8 w-full text-xs"
           >
-            {IconCheck}
-            {ghBusy ? "Working…" : "Done"}
-          </ConfirmButton>
-        ) : (
-          <Button variant="primary" type="button" className="note-edit-action" disabled={busy} onClick={onPrimary} onPointerEnter={() => preloadEditorChunk()} onFocus={() => preloadEditorChunk()}>
-            {IconEdit}Edit
-          </Button>
-        )}
-        <Button variant="quiet" type="button" disabled={busy} onClick={onUncertain}>
-          {IconHelp}Uncertain
-        </Button>
+            {IconHelp}Uncertain
+          </ShadcnButton>
+        </div>
       </div>
 
       {(error || hasFallback) && (
-        <div className="note-action-error" role="alert">
-          <span>{error}</span>
+        <div
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
+          role="alert"
+        >
+          <span className="flex-1 leading-snug">{error}</span>
           {hasFallback && (
-            <Button
-              variant="text"
+            <ShadcnButton
+              variant="ghost"
+              size="sm"
               type="button"
               disabled={busy}
               onClick={onQueueFallback}
+              className="h-auto px-1.5 py-0.5 text-xs text-destructive hover:text-destructive"
             >
               Queue instead
-            </Button>
+            </ShadcnButton>
           )}
           <IconButton
             type="button"
             aria-label="Dismiss error"
             onClick={onDismissError}
+            className="size-6 shrink-0"
           >
             {IconX}
           </IconButton>
         </div>
       )}
 
-      <p className="side-label note-ops-label">Review</p>
-      <div className="note-ops-list">
+      <Separator />
+
+      <div className="flex flex-col gap-0.5">
+        <p className="px-2.5 pb-0.5 text-[11.5px] font-medium text-muted-foreground">
+          Review
+        </p>
         {study ? (
           <div className="note-edit-action">
             <OpRow
@@ -194,12 +230,16 @@ export function NoteSidebarOps({
         )}
       </div>
 
-      <p className="side-label note-ops-label">Utilities</p>
-      <div className="note-ops-list">
+      <Separator />
+
+      <div className="flex flex-col gap-0.5">
+        <p className="px-2.5 pb-0.5 text-[11.5px] font-medium text-muted-foreground">
+          Utilities
+        </p>
         <OpRow
           icon={IconLink}
           title="Capture source"
-          sub="Paste a link, DOI, PMID, or selected quote into References"
+          sub="Paste a link, DOI, PMID, or quote into References"
           onClick={onSource}
         />
         <OpRow

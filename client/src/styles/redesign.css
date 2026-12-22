@@ -50,31 +50,23 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
   min-width: 44px; min-height: 44px; display: inline-flex; align-items: center;
   justify-content: center; gap: 6px; color: var(--dim); font-size: var(--fs-13); font-weight: 650;
 }
-/* Labelled phone header actions (audit P1-8/9): Edit / Actions /
-   Pending n are words, not unlabelled icons or a dot + number. */
-.header-label-btn {
-  appearance: none; border: none; background: none; cursor: pointer; font: inherit;
-  flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; gap: 5px;
-  padding: 0 7px; border-radius: 6px; color: var(--text);
-  font-size: var(--fs-14); font-weight: 650; white-space: nowrap;
-}
-.header-label-btn:hover { background: var(--hover); }
-.header-label-btn svg { width: 16px; height: 16px; }
+/* Pending pill in the phone header (audit P1-8/9). */
 .pending-pill {
   appearance: none; cursor: pointer; font: inherit; flex: 0 0 auto;
-  min-height: 44px; display: inline-flex; align-items: center; gap: 6px;
-  padding: 0 10px; margin-left: 2px;
-  border: 1px solid color-mix(in srgb, var(--flag) 60%, var(--border-strong));
+  min-height: 30px; height: 30px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 0 8px 0 9px; margin-left: 2px;
+  border: 1px solid color-mix(in srgb, var(--flag) 45%, var(--border-strong));
   border-radius: var(--radius-pill); background: var(--surface); color: var(--text);
-  font-size: var(--fs-13-5); font-weight: 650; white-space: nowrap;
+  font-size: var(--fs-12-5); font-weight: 500; white-space: nowrap;
 }
 .pending-pill:hover { background: var(--hover); }
 .pending-pill-count {
-  min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill);
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-pill);
   background: var(--flag); color: var(--bg);
-  font-size: var(--fs-11-5); font-weight: 700; line-height: 20px; text-align: center;
+  font-size: var(--fs-11); font-weight: 600; line-height: 18px; text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.header-label-btn:focus-visible, .pending-pill:focus-visible {
+.pending-pill:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
 /* sidebars */
@@ -122,6 +114,7 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
 .shell-error .state-msg { padding: 0 0 16px; overflow-wrap: anywhere; }
 .shell-error-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
 .detail-pane { padding: 18px 28px 56px; }
+.detail-pane:has(.note-editor) { padding: 0; overflow: hidden; }
 .detail-pane .note-page { max-width: 74ch; margin: 0 auto; }
 .detail-empty { min-height: 60%; display: grid; place-items: center; text-align: center; }
 /* resizers + collapsed (desktop) */
@@ -173,6 +166,7 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
     background: var(--scrim); border: none; cursor: pointer;
   }
   .detail-pane { padding: 16px 22px 48px; }
+  .detail-pane:has(.note-editor) { padding: 0; }
 }
 /* phone: top bar + navigation-only hamburger drawer; the current
    screen has one home in the workspace, never inside the drawer */
@@ -188,6 +182,7 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
   .left-sidebar .list-pane { padding: 12px 14px 24px; }
   .main-pane { flex: 1 1 auto; }
   .detail-pane { padding: 14px 18px 96px; }
+  .detail-pane:has(.note-editor) { padding: 0; }
   /* list modes own the screen until a note or inbox detail opens */
   .app-shell:not(.has-note):not(.has-inbox-detail) .main-pane { display: none; }
   .app-shell:not(.has-note):not(.has-inbox-detail) .left-sidebar { display: flex; }
@@ -587,10 +582,32 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   position: sticky; top: 0; z-index: 20;
   overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap;
   background: var(--panel-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
   box-shadow: none;
   color: var(--text);
+  padding: 4px 12px;
+  gap: 2px;
+}
+.mdx-editor--page .mdxeditor-toolbar {
+  justify-content: safe center;
+}
+.mdx-editor .mdxeditor-toolbar button {
+  border-radius: var(--radius-md);
+}
+.mdx-editor--page .mdx-editor-content,
+.mdx-editor--page [contenteditable] {
+  max-width: var(--column);
+  margin: 0 auto;
+  padding: 20px 24px 96px;
+  min-height: 100%;
+}
+@media (max-width: 760px) {
+  .mdx-editor--page .mdx-editor-content,
+  .mdx-editor--page [contenteditable] {
+    padding: 16px 16px 96px;
+  }
 }
 .mdx-editor .mdx-editor-content,
 .mdx-editor [contenteditable] {
@@ -688,10 +705,16 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .wiki-popover-actions .wiki-popover-save:disabled { opacity: 0.45; cursor: default; }
 .wiki-popover-actions .wiki-popover-remove { border: none; color: var(--danger); padding-left: 2px; }
 .mdx-editor .mdxeditor-toolbar::-webkit-scrollbar { display: none; }
+.mdx-editor--sheet .mdxeditor-toolbar {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  justify-content: flex-start;
+  padding: 2px 4px;
+}
 @media (max-width: 760px) {
-  .mdx-editor .mdxeditor-toolbar { gap: 0; padding: 2px; }
-  .mdx-editor .mdxeditor-toolbar button { padding: 4px; }
-  .mdx-editor .mdxeditor-toolbar [role="combobox"] { max-width: 104px; }
+  .mdx-editor .mdxeditor-toolbar { gap: 1px; padding: 3px 8px; }
+  .mdx-editor .mdxeditor-toolbar button { padding: 5px; }
+  .mdx-editor .mdxeditor-toolbar [role="combobox"] { max-width: 108px; }
 }
 
 /* ================================================================
@@ -705,12 +728,18 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 @media (pointer: coarse) {
   body .ui-btn, body .ui-btn--text, body .ui-chip, body .ui-chip--small,
   body .ui-segmented button, body .side-row, body .details-section-head,
-  body .note-op-row, body .status-item, body .header-label-btn,
-  body .pending-pill, body .status-compact, body select.ui-field,
+  body .note-op-row, body .status-item,
+  body .status-compact, body select.ui-field,
   body .ui-list-row, body summary.md-callout-head,
   body .md-frontmatter summary, body .diff-gap,
   body .note-path a, body .vault-scope .ui-btn--text {
     min-height: var(--touch);
+  }
+  body .pending-pill {
+    position: relative;
+  }
+  body .pending-pill::after {
+    content: ""; position: absolute; inset: -6px -2px;
   }
   body .ui-icon-btn, body .app-header .ui-icon-btn,
   body .side-head .ui-icon-btn, body .ribbon-btn {

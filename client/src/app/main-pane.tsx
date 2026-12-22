@@ -48,8 +48,8 @@ export const MainPane = memo(function MainPane({
   onSettingsSectionChange,
 }: MainPaneProps) {
   const {
-    isPhone, isFullDesktop, evidenceSlot, noteSidebarSlot, closeNoteSidebar,
-    setLeftCollapsed, setDrawerOpen, setDetailsOpen,
+    isPhone, isFullDesktop, evidenceSlot, noteSidebarSlot, editorHeaderSlot,
+    closeNoteSidebar, setLeftCollapsed, setDrawerOpen, setDetailsOpen,
   } = panels;
   const { mainPaneRef, detailPaneRef, detailScrollRef } = scroll;
   const {
@@ -157,6 +157,8 @@ export const MainPane = memo(function MainPane({
                 bodyLoading={bodyLoadingPaths.has(editorNote.note.repoPath)}
                 initialInsert={editorNote.initialInsert ?? null}
                 onOpenNote={handleOpenNote}
+                headerSlot={editorHeaderSlot}
+                useHeaderSlot
               />
               </Suspense>
             );
@@ -206,6 +208,11 @@ export const MainPane = memo(function MainPane({
             bodyError={bodyErrors.get(topNote.repoPath) ?? null}
             sidebarSlot={noteSidebarSlot}
             onCloseSidebar={closeNoteSidebar}
+            onOpenIssue={(issue) => {
+              setMode("inbox");
+              setLastMainMode("inbox");
+              openInboxDetail(issue);
+            }}
           />
           )}
           </ErrorBoundary>

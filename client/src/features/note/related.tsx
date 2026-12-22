@@ -1,10 +1,7 @@
-/* Moved verbatim from App.tsx (refactor Pass 2): lines 482-602.
- * Pure link/backlink/related logic now lives in client/src/lib/note-links.ts. */
+import { useMemo } from "react";
+import { ArrowRight } from "lucide-react";
 import { type DisplayNote } from "../../app/types";
 import { relatedNotes } from "../../lib/note-links";
-import { IconArrow } from "../../ui/icons";
-import { Button } from "../../ui/primitives";
-import { useMemo } from "react";
 
 export function RelatedNotes({
   note,
@@ -22,23 +19,33 @@ export function RelatedNotes({
   );
   if (!related.length) return null;
   return (
-    <nav className="related" aria-label={`Related to ${note.title}`}>
-      <h3>Related</h3>
-      <div className="related-list">
+    <nav
+      aria-label={`Related to ${note.title}`}
+      className="mt-8 border-t border-border pt-5"
+    >
+      <h3 className="mb-2 text-xs font-medium text-muted-foreground">
+        Related notes
+      </h3>
+      <ul className="flex flex-col divide-y divide-border">
         {related.map(({ note: target, via }) => (
-          <Button variant="quiet"
-            key={target.slug}
-            type="button"
-            className="related-btn"
-            onClick={() => onOpen(target)}
-            aria-label={`Open related note ${target.title}`}
-          >
-            <span>{target.title}</span>
-            {via === "Linked" && <span className="related-via">linked</span>}
-            {IconArrow}
-          </Button>
+          <li key={target.slug}>
+            <button
+              type="button"
+              onClick={() => onOpen(target)}
+              aria-label={`Open related note ${target.title}`}
+              className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 text-left text-sm transition-colors hover:bg-accent/50 rounded-sm px-1.5 -mx-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="min-w-0 truncate font-medium text-foreground">
+                {target.title}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                {via === "Linked" && <span>linked</span>}
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </nav>
   );
 }

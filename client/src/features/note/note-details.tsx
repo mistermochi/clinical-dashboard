@@ -1,25 +1,22 @@
-/* Right sidebar: stacked, collapsible sections for the one open
- * note — Properties, Evidence, Outline, Links (backlinks +
- * outgoing) and Basket — wired to real vault data: frontmatter
- * when the raw body is loaded, the merged note fields otherwise;
- * outline from body headings; links from the existing wikilink
- * index. Evidence sits directly below Properties so the note in
- * the main pane and its evidence read side by side on desktop
- * (same sidebar, full-page drawer, on phone). Sections stack
- * instead of tabbing: several can stay open at once, and the
- * whole sidebar scrolls independently of the note. */
+import { useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { type DisplayNote, typeLabel } from "../../app/types";
-import { IconChev } from "../../ui/icons";
-import { parsePropertyFields, splitFrontmatter } from "../editor/properties";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../../components/ui/collapsible";
+import { Separator } from "../../components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { backlinks, outgoingLinks } from "../../lib/note-links";
-import { useMemo, type ReactNode } from "react";
+import { cn } from "../../lib/utils";
+import { parsePropertyFields, splitFrontmatter } from "../editor/properties";
 
 export interface OutlineItem {
   level: number;
   text: string;
 }
 
-/** ATX headings outside code fences, in document order. */
 export function outlineFromBody(body: string | undefined): OutlineItem[] {
   if (!body) return [];
   const items: OutlineItem[] = [];
@@ -47,8 +44,6 @@ export interface PropertyRow {
   value: string;
 }
 
-/** Display properties: every frontmatter field when raw is loaded
- *  (unknown fields included, order preserved), else merged fields. */
 export function propertyRows(
   note: DisplayNote,
   raw: string | null,
@@ -92,6 +87,8 @@ export type DetailsSection =
   | "links"
   | "basket";
 
+export type DetailsTab = "info" | "evidence" | "copilot";
+
 export const DETAILS_SECTIONS: DetailsSection[] = [
   "properties",
   "evidence",
@@ -104,9 +101,12 @@ export const DETAILS_SECTIONS: DetailsSection[] = [
 export const DETAILS_SECTIONS_STORAGE =
   "clinical-notes.shell.detail-sections";
 
-/** Persisted open-section set; Properties open by default, Evidence
- *  closed until first expanded (it lazy-loads then). Unknown or
- *  junk values fall back to the default. */
+export function tabForSection(section: DetailsSection): DetailsTab {
+  if (section === "evidence" || section === "basket") return "evidence";
+  if (section === "copilot") return "copilot";
+  return "info";
+}
+
 export function parseOpenSections(
   raw: string | null,
 ): ReadonlySet<DetailsSection> {
@@ -126,7 +126,7 @@ export function parseOpenSections(
   return new Set<DetailsSection>(["properties"]);
 }
 
-function Section({
+function CollapsibleSection({
   id,
   label,
   count,
@@ -142,31 +142,34 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="details-section" data-details-section={id}>
-      <h3 className="details-section-head-wrap">
-        <button
-          type="button"
-          className="details-section-head"
-          aria-expanded={open}
-          aria-label={
-            count !== undefined && count > 0 ? `${label}, ${count}` : label
-          }
-          onClick={() => onToggle(id)}
-        >
-          <span
-            className={`details-section-chev${open ? "" : " is-collapsed"}`}
-            aria-hidden="true"
-          >
-            {IconChev}
-          </span>
-          {label}
-          {count !== undefined && count > 0 && (
-            <span className="chip-count">{count}</span>
+    <Collapsible
+      open={open}
+      onOpenChange={() => onToggle(id)}
+      data-details-section={id}
+      className="py-2"
+    >
+      <CollapsibleTrigger
+        aria-label={count !== undefined && count > 0 ? `${label}, ${count}` : label}
+        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent/60 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          {open ? (
+            <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
           )}
-        </button>
-      </h3>
-      {open && <div className="details-section-body">{children}</div>}
-    </section>
+          {label}
+        </span>
+        {count !== undefined && count > 0 && (
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">
+            {count}
+          </span>
+        )}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="px-1.5 pt-2">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -182,32 +185,43 @@ export function NoteDetails({
   basketContent,
   onOpenNote,
   onOutline,
+  activeTab: controlledTab,
+  onTabChange,
 }: {
   note: DisplayNote | null;
   allNotes: DisplayNote[];
   raw: string | null;
   openSections: ReadonlySet<DetailsSection>;
   onToggleSection: (id: DetailsSection) => void;
-  /** Per-note Evidence, rendered only while its section is open;
-   *  the caller lazy-mounts it on first expand. */
   evidenceContent: ReactNode;
-  /** Copilot chat, rendered only while its section is open; chat
-   *  state lives in the shell so collapsing keeps the thread. */
   copilotContent: ReactNode;
   basketCount: number;
   basketContent: ReactNode;
   onOpenNote: (slug: string) => void;
   onOutline: (heading: string) => void;
+  activeTab?: DetailsTab;
+  onTabChange?: (tab: DetailsTab) => void;
 }) {
+  const [localTab, setLocalTab] = useState<DetailsTab>("info");
+  const tab = controlledTab ?? localTab;
+
+  const handleTabChange = (next: string) => {
+    const resolved = next as DetailsTab;
+    setLocalTab(resolved);
+    onTabChange?.(resolved);
+    if (resolved === "evidence" && !openSections.has("evidence")) {
+      onToggleSection("evidence");
+    } else if (resolved === "copilot" && !openSections.has("copilot")) {
+      onToggleSection("copilot");
+    }
+  };
+
   const properties = useMemo(
     () => (note ? propertyRows(note, raw) : []),
     [note, raw],
   );
   const outline = useMemo(
-    () =>
-      note
-        ? outlineFromBody(note.body ?? "")
-        : [],
+    () => (note ? outlineFromBody(note.body ?? "") : []),
     [note],
   );
   const incoming = useMemo(
@@ -218,147 +232,193 @@ export function NoteDetails({
     () => (note ? outgoingLinks(note, allNotes) : []),
     [note, allNotes],
   );
+
   const linkRow = (target: DisplayNote, via: string) => (
     <button
       key={`${via}-${target.slug}`}
       type="button"
-      className="side-row side-link-row"
       onClick={() => onOpenNote(target.slug)}
       aria-label={`Open ${target.title}`}
+      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-1.5 py-1.5 text-left text-xs transition-colors hover:bg-accent/70 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="side-link-title">{target.title}</span>
-      <span>{via}</span>
+      <span className="min-w-0 truncate font-medium text-foreground">
+        {target.title}
+      </span>
+      <span className="shrink-0 text-[11px] text-muted-foreground">{via}</span>
     </button>
   );
+
   const noNote = (
-    <p className="side-empty">
-      Open a note to see its properties, evidence, outline and backlinks.
+    <p className="text-xs leading-relaxed text-muted-foreground">
+      Open a note to see its properties, outline, and backlinks.
     </p>
   );
+
   return (
-    <div className="note-details">
-      <Section
-        id="properties"
-        label="Properties"
-        open={openSections.has("properties")}
-        onToggle={onToggleSection}
-      >
-        {!note ? (
-          noNote
-        ) : (
-          <>
-            <p className="side-note-title">{note.title}</p>
-            <p className="side-note-path mono">{note.repoPath}</p>
-            {properties.length ? (
-              <dl className="property-list">
-                {properties.map((row) => (
-                  <div className="property-row" key={row.key}>
-                    <dt>{row.key}</dt>
-                    <dd>{row.value}</dd>
-                  </div>
+    <div className="px-3 py-3">
+      <Tabs value={tab} onValueChange={handleTabChange}>
+        <TabsList aria-label="Note details sections">
+          <TabsTrigger value="info">Info</TabsTrigger>
+          <TabsTrigger value="evidence" className="tabular-nums">
+            {basketCount > 0 ? `Evidence (${basketCount})` : "Evidence"}
+          </TabsTrigger>
+          <TabsTrigger value="copilot">Copilot</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="info" className="flex flex-col">
+          <CollapsibleSection
+            id="properties"
+            label="Properties"
+            open={openSections.has("properties")}
+            onToggle={onToggleSection}
+          >
+            {!note ? (
+              noNote
+            ) : (
+              <div className="flex flex-col gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-foreground">{note.title}</p>
+                  <p className="break-all font-mono text-[11px] text-muted-foreground">
+                    {note.repoPath}
+                  </p>
+                </div>
+                {properties.length ? (
+                  <dl className="flex flex-col divide-y divide-border text-xs">
+                    {properties.map((row) => (
+                      <div
+                        className="flex items-start justify-between gap-3 py-1.5"
+                        key={row.key}
+                      >
+                        <dt className="shrink-0 text-muted-foreground">{row.key}</dt>
+                        <dd className="min-w-0 break-words text-right text-foreground tabular-nums">
+                          {row.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    No properties yet — connect GitHub or open the note to load
+                    its frontmatter.
+                  </p>
+                )}
+              </div>
+            )}
+          </CollapsibleSection>
+
+          <Separator />
+
+          <CollapsibleSection
+            id="outline"
+            label="Outline"
+            count={outline.length}
+            open={openSections.has("outline")}
+            onToggle={onToggleSection}
+          >
+            {!note ? (
+              noNote
+            ) : outline.length ? (
+              <nav aria-label={`Outline of ${note.title}`} className="flex flex-col gap-0.5">
+                {outline.map((item, index) => (
+                  <button
+                    key={`${index}-${item.text}`}
+                    type="button"
+                    onClick={() => onOutline(item.text)}
+                    className={cn(
+                      "w-full cursor-pointer truncate rounded-sm py-1 pr-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      item.level <= 1
+                        ? "pl-1.5 font-medium text-foreground"
+                        : item.level === 2
+                          ? "pl-3"
+                          : item.level === 3
+                            ? "pl-5"
+                            : "pl-7",
+                    )}
+                  >
+                    {item.text}
+                  </button>
                 ))}
-              </dl>
+              </nav>
             ) : (
-              <p className="side-empty">
-                No properties yet — connect GitHub or open the note to load
-                its frontmatter.
+              <p className="text-xs text-muted-foreground">
+                No headings in this note yet.
               </p>
             )}
-          </>
-        )}
-      </Section>
-      <Section
-        id="evidence"
-        label="Evidence"
-        open={openSections.has("evidence")}
-        onToggle={onToggleSection}
-      >
-        {note ? (
-          evidenceContent
-        ) : (
-          <p className="side-empty">
-            Open a note to check its evidence beside it.
-          </p>
-        )}
-      </Section>
-      <Section
-        id="copilot"
-        label="Copilot"
-        open={openSections.has("copilot")}
-        onToggle={onToggleSection}
-      >
-        {note ? (
-          copilotContent
-        ) : (
-          <p className="side-empty">
-            Open a note to chat about it with Copilot.
-          </p>
-        )}
-      </Section>
-      <Section
-        id="outline"
-        label="Outline"
-        count={outline.length}
-        open={openSections.has("outline")}
-        onToggle={onToggleSection}
-      >
-        {!note ? (
-          noNote
-        ) : outline.length ? (
-          <nav aria-label={`Outline of ${note.title}`}>
-            {outline.map((item, index) => (
-              <button
-                key={`${index}-${item.text}`}
-                type="button"
-                className="side-row outline-row"
-                style={{ paddingLeft: `${8 + (item.level - 1) * 12}px` }}
-                onClick={() => onOutline(item.text)}
-              >
-                <span className="side-link-title">{item.text}</span>
-              </button>
-            ))}
-          </nav>
-        ) : (
-          <p className="side-empty">No headings in this note yet.</p>
-        )}
-      </Section>
-      <Section
-        id="links"
-        label="Links"
-        count={incoming.length + outgoing.length}
-        open={openSections.has("links")}
-        onToggle={onToggleSection}
-      >
-        {!note ? (
-          noNote
-        ) : (
-          <>
-            <p className="side-label">Backlinks</p>
-            {incoming.length ? (
-              incoming.map((target) => linkRow(target, "links here"))
+          </CollapsibleSection>
+
+          <Separator />
+
+          <CollapsibleSection
+            id="links"
+            label="Links"
+            count={incoming.length + outgoing.length}
+            open={openSections.has("links")}
+            onToggle={onToggleSection}
+          >
+            {!note ? (
+              noNote
             ) : (
-              <p className="side-empty">
-                No loaded note links here yet.
-              </p>
+              <div className="flex flex-col gap-2">
+                <div>
+                  <p className="mb-1 px-1.5 text-[11px] font-medium text-muted-foreground">
+                    Backlinks
+                  </p>
+                  {incoming.length ? (
+                    incoming.map((target) => linkRow(target, "links here"))
+                  ) : (
+                    <p className="px-1.5 text-xs text-muted-foreground">
+                      No loaded note links here yet.
+                    </p>
+                  )}
+                </div>
+                <Separator />
+                <div>
+                  <p className="mb-1 px-1.5 text-[11px] font-medium text-muted-foreground">
+                    Outgoing links
+                  </p>
+                  {outgoing.length ? (
+                    outgoing.map((target) => linkRow(target, "linked"))
+                  ) : (
+                    <p className="px-1.5 text-xs text-muted-foreground">
+                      No outgoing wikilinks.
+                    </p>
+                  )}
+                </div>
+              </div>
             )}
-            <p className="side-label">Outgoing links</p>
-            {outgoing.length ? (
-              outgoing.map((target) => linkRow(target, "linked"))
-            ) : (
-              <p className="side-empty">No outgoing wikilinks.</p>
-            )}
-          </>
-        )}
-      </Section>
-      <Section
-        id="basket"
-        label="Basket"
-        count={basketCount}
-        open={openSections.has("basket")}
-        onToggle={onToggleSection}
-      >
-        {basketContent}
-      </Section>
+          </CollapsibleSection>
+        </TabsContent>
+
+        <TabsContent value="evidence" className="flex flex-col gap-3">
+          {note ? (
+            <div data-details-section="evidence">{evidenceContent}</div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Open a note to check its evidence beside it.
+            </p>
+          )}
+          <Separator />
+          <CollapsibleSection
+            id="basket"
+            label="Basket"
+            count={basketCount}
+            open={openSections.has("basket")}
+            onToggle={onToggleSection}
+          >
+            {basketContent}
+          </CollapsibleSection>
+        </TabsContent>
+
+        <TabsContent value="copilot">
+          {note ? (
+            <div data-details-section="copilot">{copilotContent}</div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Open a note to chat about it with Copilot.
+            </p>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

@@ -6,7 +6,7 @@
  * Nothing is committed from here: Continue hands the resolved text
  * back for the normal diff review + atomic commit, and Abandon
  * returns to the draft untouched. */
-import { Button } from "../../ui/primitives";
+import { ShadcnButton } from "../../components/ui/button";
 import { DiffReview } from "./diff-review";
 import {
   type MergeChoice,
@@ -113,15 +113,17 @@ function ConflictCard({
         }
       >
         {options.map((option) => (
-          <Button
+          <ShadcnButton
             key={option.id}
-            variant={choice === option.id ? "primary" : "quiet"}
+            variant={choice === option.id ? "default" : "outline"}
+            size="sm"
             type="button"
             aria-pressed={choice === option.id}
             onClick={() => onChoice(option.id)}
+            className="h-9 flex-1 text-xs"
           >
             {option.label}
-          </Button>
+          </ShadcnButton>
         ))}
       </div>
     </section>
@@ -248,27 +250,31 @@ export function MergeReview({
           {error}
         </p>
       )}
-      <div className="merge-actions pb-safe">
-        <Button
-          variant="primary"
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4 pb-safe">
+        <ShadcnButton
+          variant="default"
+          size="sm"
           type="button"
           disabled={busy || resolved === null || !allChosen}
           onClick={() => void continueMerge()}
+          className="h-9 px-4 text-xs"
         >
           {busy
             ? "Working…"
             : isFirstOfTwo
               ? "Continue"
               : useLabel}
-        </Button>
-        <Button
-          variant="quiet"
+        </ShadcnButton>
+        <ShadcnButton
+          variant="outline"
+          size="sm"
           type="button"
           disabled={busy}
           onClick={onAbandon}
+          className="h-9 px-3 text-xs"
         >
           Abandon merge
-        </Button>
+        </ShadcnButton>
       </div>
       <p className="merge-draft-note">
         Your draft is kept as it is until you save the combined version.

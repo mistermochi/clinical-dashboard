@@ -7,7 +7,9 @@ import { storageGet, storageSet } from "../storage";
 import {
   DETAILS_SECTIONS_STORAGE,
   parseOpenSections,
+  tabForSection,
   type DetailsSection,
+  type DetailsTab,
 } from "../features/note/note-details";
 import {
   LEFT_COLLAPSED_STORAGE,
@@ -86,6 +88,10 @@ export function useShellPanels() {
    * (above the Properties / Evidence / Outline / Links / Basket
    * sections). */
   const [noteSidebarSlot, setNoteSidebarSlot] = useState<HTMLElement | null>(null);
+  /* Single-bar header slot the active NoteEditor portals its
+   * Cancel/title/Properties/Done controls into, replacing the normal
+   * app header chrome while editing. */
+  const [editorHeaderSlot, setEditorHeaderSlot] = useState<HTMLElement | null>(null);
   /* A choice in the note sidebar closes the overlay drawer on
    * phone/tablet so the result shows; on desktop the sidebar
    * stays beside the note. */
@@ -99,6 +105,7 @@ export function useShellPanels() {
   const [openSections, setOpenSections] = useState<
     ReadonlySet<DetailsSection>
   >(() => parseOpenSections(storageGet(DETAILS_SECTIONS_STORAGE)));
+  const [activeDetailsTab, setActiveDetailsTab] = useState<DetailsTab>("info");
   useEffect(() => {
     storageSet(DETAILS_SECTIONS_STORAGE, JSON.stringify([...openSections]));
   }, [openSections]);
@@ -136,6 +143,7 @@ export function useShellPanels() {
   const showSidebarSection = useCallback(
     (id: DetailsSection) => {
       openSection(id);
+      setActiveDetailsTab(tabForSection(id));
       if (isFullDesktop) setRightCollapsed(false);
       else {
         setDrawerOpen(false);
@@ -189,7 +197,9 @@ const handleRightPanelDrag = useCallback(
     leftCollapsed, setLeftCollapsed, rightCollapsed, setRightCollapsed,
     drawerOpen, setDrawerOpen, detailsOpen, setDetailsOpen,
     evidenceSlot, setEvidenceSlot, noteSidebarSlot, setNoteSidebarSlot,
+    editorHeaderSlot, setEditorHeaderSlot,
     closeNoteSidebar, openSections, toggleSection, openSection,
+    activeDetailsTab, setActiveDetailsTab,
     leftVisible, rightVisible, toggleLeft, toggleRight,
     showSidebarSection, focusMode,
     listDetailRef, panelDragRef, rightDragRef,
