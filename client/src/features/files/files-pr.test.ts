@@ -3,11 +3,10 @@
  * conflict, already-applied idempotence, guarded link-rewrite
  * overwrites (baseSha must match, never force).
  * Run: bun test files-pr.test.ts */
-import {
-  type GithubConnection,
-  UpdateConflictError,
-  createFilesPullRequest,
-} from "../../github";
+import type { GithubConnection } from "../../github/base";
+import { UpdateConflictError } from "../../github/update-pr";
+import { createFilesPullRequest } from "../../github/files-pr";
+
 import { afterEach, describe, expect, test } from "vitest";
 import { computeLinkPlan, mergeLinkEntries } from "./links";
 import { buildTreeEntries, type StagedOp } from "./ops";

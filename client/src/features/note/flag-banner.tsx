@@ -2,7 +2,9 @@
 import { api } from "../../api";
 import { dueLabel } from "../../app/helpers";
 import { type DisplayNote, type Notice, typeLabel } from "../../app/types";
-import { type GithubConnection, createIssue, specialtyLabel } from "../../github";
+import type { GithubConnection } from "../../github/base";
+import { createIssue, specialtyLabel } from "../../github/inbox";
+
 import { Ic, IconCheck, IconFlag, IconHelp } from "../../ui/icons";
 import { Button, ConfirmButton } from "../../ui/primitives";
 import { invalidateServerState, useAsyncAction } from "../../app/server-state";

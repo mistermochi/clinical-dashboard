@@ -7,7 +7,9 @@
 // never sent to the app server. Disconnecting GitHub clears this cache.
 // Every operation fails soft — no IndexedDB just means no cache.
 
-import type { LiveNote, RepoFile, VaultEntry } from "./github";
+import type { LiveNote } from "./github/base";
+import type { RepoFile, VaultEntry } from "./github/vault";
+
 import type { VaultAsset } from "./image-resolve";
 
 const DB_NAME = "clinical-notes-vault";

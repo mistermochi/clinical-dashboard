@@ -1,14 +1,15 @@
-/* Shell chrome (moved verbatim from App.tsx, tranche B): nav item
- * construction, header, status bar and the panel resizers. */
-import type { Dispatch, PointerEvent as ReactPointerEvent, RefObject, SetStateAction } from "react";
-import { GH_REPO } from "../github";
+/* Shell chrome: nav item construction, header, status bar and panel resizers. */
+import { memo, type Dispatch, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from "react";
+import { GH_REPO, type GhStatus } from "../github/base";
+import type { InboxIssue } from "../github/inbox";
+
 import { IconBack, IconBasket, IconBook, IconDrawer, IconEdit, IconFile, IconFocus, IconFolder, IconGear, IconInbox, IconPanelLeft, IconPanelRight, IconPlus } from "../ui/icons";
 import { preloadEditorChunk } from "../features/editor/preload";
 import { IconButton } from "../ui/primitives";
 import { AppStatusBar, type NavItem } from "../ui/app-shell";
-import type { Mode } from "./vault-merge";
+import type { DisplayNote } from "./types";
+import type { Mode, NoteStackEntry } from "./vault-merge";
 import type { ShellPanels } from "./use-shell-panels";
-import type { ShellState } from "./shell-state";
 
 /** Ribbon/drawer nav items + mode switching (panel reveal rules). */
 export function buildNavItems({
@@ -28,7 +29,7 @@ export function buildNavItems({
 }): { navItems: NavItem[]; addItem: NavItem; settingsItem: NavItem } {
   const { leftVisible, toggleLeft, isFullDesktop, isTablet, setLeftCollapsed, setDrawerOpen, setDetailsOpen } = panels;
   const topEntry = hasNote ? true : undefined;
-const switchMode = (next: Mode, segment?: "search" | "folders") => {
+  const switchMode = (next: Mode, segment?: "search" | "folders") => {
     if (mode === next && !topEntry) {
       toggleLeft();
       return;
@@ -40,72 +41,127 @@ const switchMode = (next: Mode, segment?: "search" | "folders") => {
     else setDrawerOpen(false);
     setDetailsOpen(false);
   };
-const navItems: NavItem[] = [
-  {
-    id: "study",
-    label: "Review",
-    icon: IconBook,
-    badge: studyRemaining,
-    ariaLabel: studyRemaining > 0 ? `Review, ${studyRemaining} remaining this week` : "Review",
-    current: mode === "study",
-    expanded: mode === "study" ? leftVisible : undefined,
-    onClick: () => switchMode("study"),
-  },
-  {
-    id: "notes",
-    label: "Notes",
-    icon: IconFolder,
-    current: mode === "notes",
-    expanded: mode === "notes" ? leftVisible : undefined,
-    onClick: () => switchMode("notes"),
-  },
-  {
-    id: "evidence",
-    label: "Evidence",
-    icon: IconFile,
-    current: mode === "evidence",
-    expanded: mode === "evidence" ? leftVisible : undefined,
-    onClick: () => switchMode("evidence"),
-  },
-  {
-    id: "inbox",
-    label: "Inbox",
-    icon: IconInbox,
-    current: mode === "inbox",
-    expanded: mode === "inbox" ? leftVisible : undefined,
-    onClick: () => {
-      switchMode("inbox");
-      if (connected) void refreshInbox();
+  const navItems: NavItem[] = [
+    {
+      id: "study",
+      label: "Review",
+      icon: IconBook,
+      badge: studyRemaining,
+      ariaLabel: studyRemaining > 0 ? `Review, ${studyRemaining} remaining this week` : "Review",
+      current: mode === "study",
+      expanded: mode === "study" ? leftVisible : undefined,
+      onClick: () => switchMode("study"),
     },
-  },
-];
-const addItem: NavItem = {
-  id: "add",
-  label: "Add",
-  icon: IconPlus,
-  ariaLabel: "Add",
-  expanded: quickAddMenu,
-  onClick: () => setQuickAddMenu(true),
-};
-const settingsItem: NavItem = {
-  id: "github",
-  label: "GitHub settings",
-  shortLabel: "GitHub",
-  icon: IconGear,
-  current: mode === "github",
-  onClick: () => switchMode("github"),
-};
+    {
+      id: "notes",
+      label: "Notes",
+      icon: IconFolder,
+      current: mode === "notes",
+      expanded: mode === "notes" ? leftVisible : undefined,
+      onClick: () => switchMode("notes"),
+    },
+    {
+      id: "evidence",
+      label: "Evidence",
+      icon: IconFile,
+      current: mode === "evidence",
+      expanded: mode === "evidence" ? leftVisible : undefined,
+      onClick: () => switchMode("evidence"),
+    },
+    {
+      id: "inbox",
+      label: "Inbox",
+      icon: IconInbox,
+      current: mode === "inbox",
+      expanded: mode === "inbox" ? leftVisible : undefined,
+      onClick: () => {
+        switchMode("inbox");
+        if (connected) void refreshInbox();
+      },
+    },
+  ];
+  const addItem: NavItem = {
+    id: "add",
+    label: "Add",
+    icon: IconPlus,
+    ariaLabel: "Add",
+    expanded: quickAddMenu,
+    onClick: () => setQuickAddMenu(true),
+  };
+  const settingsItem: NavItem = {
+    id: "github",
+    label: "GitHub settings",
+    shortLabel: "GitHub",
+    icon: IconGear,
+    current: mode === "github",
+    onClick: () => switchMode("github"),
+  };
   return { navItems, addItem, settingsItem };
 }
 
-export function ShellHeader({ shell }: { shell: ShellState }) {
-  const { panels, mode, topEntry, topNote, headerTitle, statusLabel, vault, canGoBack, backNote, closeNote, goMode, lastMainMode, pendingCount, statusSheetOpen, setStatusSheetOpen, setPendingTrayOpen, openEditor, inboxDetail, closeInboxDetail } = shell;
+export interface ShellHeaderProps {
+  panels: Pick<
+    ShellPanels,
+    | "isPhone"
+    | "isFullDesktop"
+    | "drawerOpen"
+    | "setDrawerOpen"
+    | "detailsOpen"
+    | "setDetailsOpen"
+    | "leftVisible"
+    | "rightVisible"
+    | "toggleLeft"
+    | "toggleRight"
+    | "focusMode"
+  >;
+  mode: Mode;
+  lastMainMode: Mode;
+  topEntry: NoteStackEntry | undefined;
+  topNote: DisplayNote | undefined;
+  headerTitle: string;
+  statusLabel: string;
+  connected: boolean;
+  ghStatus: GhStatus;
+  canGoBack: boolean;
+  pendingCount: number;
+  statusSheetOpen: boolean;
+  inboxDetail: InboxIssue | null;
+  backNote: () => void;
+  closeNote: () => void;
+  goMode: (next: Mode) => void;
+  setStatusSheetOpen: Dispatch<SetStateAction<boolean>>;
+  setPendingTrayOpen: Dispatch<SetStateAction<boolean>>;
+  openEditor: (note: DisplayNote, reviewContext: boolean) => void;
+  closeInboxDetail: () => void;
+}
+
+export const ShellHeader = memo(function ShellHeader({
+  panels,
+  mode,
+  lastMainMode,
+  topEntry,
+  topNote,
+  headerTitle,
+  statusLabel,
+  connected,
+  ghStatus,
+  canGoBack,
+  pendingCount,
+  statusSheetOpen,
+  inboxDetail,
+  backNote,
+  closeNote,
+  goMode,
+  setStatusSheetOpen,
+  setPendingTrayOpen,
+  openEditor,
+  closeInboxDetail,
+}: ShellHeaderProps) {
   const {
     isPhone, isFullDesktop, drawerOpen, setDrawerOpen, detailsOpen,
     setDetailsOpen, leftVisible, rightVisible, toggleLeft, toggleRight,
     focusMode,
   } = panels;
-  const { connected, ghStatus } = vault;
   return (
       <header className="app-header">
         <div className="app-header-inner">
@@ -165,8 +221,6 @@ export function ShellHeader({ shell }: { shell: ShellState }) {
           <div className="app-header-actions">
             {isPhone && (
               <>
-                {/* Keep note actions labelled in the phone header;
-                    details live in the right drawer. */}
                 {topEntry && topNote && mode !== "github" && (
                   <button
                     type="button"
@@ -194,9 +248,6 @@ export function ShellHeader({ shell }: { shell: ShellState }) {
                     Actions
                   </button>
                 )}
-                {/* Keep Pending and Status independently reachable on
-                    phone: the Pending pill opens the tray directly,
-                    while the status dot always opens Status & refresh. */}
                 {pendingCount > 0 && (
                   <button
                     type="button"
@@ -260,12 +311,43 @@ export function ShellHeader({ shell }: { shell: ShellState }) {
         </div>
       </header>
   );
+});
+
+export interface ShellStatusBarProps {
+  statusLabel: string;
+  statusSheetOpen: boolean;
+  connected: boolean;
+  ghStatus: GhStatus;
+  baseBranch: string;
+  indexing: boolean;
+  indexedCount: number;
+  vaultTotal: number;
+  pendingCount: number;
+  basketCount: number;
+  hasTopNote: boolean;
+  wordCount: number;
+  setStatusSheetOpen: Dispatch<SetStateAction<boolean>>;
+  setPendingTrayOpen: Dispatch<SetStateAction<boolean>>;
+  showSidebarSection: (id: "basket") => void;
 }
 
-export function ShellStatusBar({ shell }: { shell: ShellState }) {
-  const { panels, statusLabel, statusSheetOpen, setStatusSheetOpen, vault, pendingCount, setPendingTrayOpen, basket, topNote, wordCount } = shell;
-  const { showSidebarSection } = panels;
-  const { connected, ghStatus, connection, vaultEntries, indexedCount } = vault;
+export const ShellStatusBar = memo(function ShellStatusBar({
+  statusLabel,
+  statusSheetOpen,
+  connected,
+  ghStatus,
+  baseBranch,
+  indexing,
+  indexedCount,
+  vaultTotal,
+  pendingCount,
+  basketCount,
+  hasTopNote,
+  wordCount,
+  setStatusSheetOpen,
+  setPendingTrayOpen,
+  showSidebarSection,
+}: ShellStatusBarProps) {
   return (
         <AppStatusBar>
           <button
@@ -278,7 +360,7 @@ export function ShellStatusBar({ shell }: { shell: ShellState }) {
             <span className={`gh-dot${connected ? " is-on" : ghStatus === "connecting" ? " is-busy" : ""}`} aria-hidden="true" />
             {connected ? GH_REPO : ghStatus === "connecting" ? "Connecting…" : "Not connected"}
           </button>
-          <span className="status-item status-static">{connection?.baseBranch ?? "main"}</span>
+          <span className="status-item status-static">{baseBranch}</span>
           <button
             type="button"
             className="status-item"
@@ -290,14 +372,14 @@ export function ShellStatusBar({ shell }: { shell: ShellState }) {
           <button
             type="button"
             className="status-item"
-            aria-label={`Citation basket, ${basket.items.length} picked`}
+            aria-label={`Citation basket, ${basketCount} picked`}
             onClick={() => showSidebarSection("basket")}
           >
-            {IconBasket} Basket {basket.items.length}
+            {IconBasket} Basket {basketCount}
           </button>
           <span className="status-spacer" />
-          {vault.indexing && <span className="status-item status-static">Indexing {indexedCount}/{vaultEntries?.length ?? 0}</span>}
-          {topNote && wordCount > 0 && (
+          {indexing && <span className="status-item status-static">Indexing {indexedCount}/{vaultTotal}</span>}
+          {hasTopNote && wordCount > 0 && (
             <span className="status-item status-static">{wordCount.toLocaleString()} words</span>
           )}
           <span className="status-item status-static">
@@ -305,7 +387,7 @@ export function ShellStatusBar({ shell }: { shell: ShellState }) {
           </span>
         </AppStatusBar>
   );
-}
+});
 
 /** Drag/keyboard panel divider (left + right share this; the right
  *  panel grows leftwards, so its arrow keys invert). */

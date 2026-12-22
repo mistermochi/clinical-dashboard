@@ -1,5 +1,6 @@
 /* Region filter helpers (refactor Pass 2), hierarchy HK > Global > UK/US > AUS > EU. */
-import { type EvidenceItem, type EvidenceRegion, regionForItem } from "../../evidence";
+import type { EvidenceItem, EvidenceRegion } from "../../evidence/types";
+import { regionForItem } from "../../evidence/region";
 
 export type RegionFilter = "ALL" | "HK" | "GLOBAL" | "UKUS" | "AUS" | "EU";
 export const REGION_FILTERS: { id: RegionFilter; label: string }[] = [

@@ -1,14 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { readFileSync } from "node:fs";
-import { D1Shim } from "../src/db-shim";
+import { applyMigrations, D1Shim } from "../src/db-shim";
 import { dedupeKey, parseEsummary, runSurveillance } from "../src/surveillance";
 import { runAction } from "../src/actions";
 
-async function makeDb(): Promise<D1Database> {
+async function makeDb(): Promise<D1Shim> {
   const db = new D1Shim();
-  await db.exec(readFileSync("migrations/0001_init.sql", "utf8"));
-  await db.exec(readFileSync("migrations/0002_evidence.sql", "utf8"));
-  return db as unknown as D1Database;
+  await applyMigrations(db);
+  return db;
 }
 const esummary={result:{uids:["1"], "1":{title:"KDIGO guideline.",pubdate:"2026 Jan",articleids:[{idtype:"doi",value:"10.1/x"}]}}};
 function mockFetch(): typeof fetch {

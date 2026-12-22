@@ -7,18 +7,12 @@
 import "./capture.css";
 import { api } from "../../api";
 import { type DisplayNote, type Notice } from "../../app/types";
-import { type EvidenceItem } from "../../evidence";
-import {
-  type GithubConnection,
-  addMonths,
-  appendReferencesToNote,
-  applyReviewFrontmatter,
-  buildProposedNote,
-  createUpdatePullRequest,
-  parseFrontmatter,
-  reviewMonthsFor,
-  todayLocal,
-} from "../../github";
+import type { EvidenceItem } from "../../evidence/types";
+
+import { type GithubConnection, addMonths, reviewMonthsFor, todayLocal } from "../../github/base";
+import { appendReferencesToNote, applyReviewFrontmatter, parseFrontmatter } from "../../github/frontmatter";
+import { buildProposedNote, createUpdatePullRequest } from "../../github/update-pr";
+
 import { storageGet } from "../../storage";
 import { IconArrow, IconCheck, IconExt } from "../../ui/icons";
 import { Badge, Button, Chip, Select, Sheet, TextArea, TextField } from "../../ui/primitives";

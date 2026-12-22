@@ -19,7 +19,8 @@ import {
   type CaptureFetcher,
   type SuggestableNote,
 } from "./capture";
-import { appendReferencesToNote } from "../../github";
+import { appendReferencesToNote } from "../../github/frontmatter";
+
 import { describe, expect, test } from "vitest";
 
 describe("parseCaptureInput", () => {

@@ -1,30 +1,71 @@
 /* Main pane screen composition: Evidence home, Settings, the one
- * open note (reader or inline editor) and the empty states.
- * Notices/errors/loading live in ShellAlerts — phone CSS hides
- * this pane in list modes, so recovery UI must not live here. */
-import { Suspense } from "react";
+ * open note (reader or unified MDXEditor NoteEditor) and empty states. */
+import { memo, Suspense } from "react";
 import { NotePage } from "../features/note/note-page";
 import { ErrorBoundary } from "../ui/error-boundary";
 import { Button } from "../ui/primitives";
-import { EvidenceHome, GithubPanel, InboxDetailPage, InlineStagedEditor, UpdateEditor } from "./lazy-screens";
+import { EvidenceHome, GithubPanel, InboxDetailPage, NoteEditor } from "./lazy-screens";
 import { weekProgress } from "../features/review/review-state";
-import type { ShellState } from "./shell-state";
+import type {
+  CopilotSlice,
+  InboxSlice,
+  NavSlice,
+  OverlaysSlice,
+  PendingSlice,
+  ReviewSlice,
+  VaultSlice,
+} from "./shell-state";
+import type { ScrollSync } from "./use-scroll-sync";
+import type { ShellPanels } from "./use-shell-panels";
 
-export function MainPane({ shell }: { shell: ShellState }) {
-  const {
-  panels, scroll, mode, topEntry, topNote, setNotice, vault, inbox, filesSync, state, evidenceVisited, notes, searchableNotes, submitCapture, appendCapture, setCaptureSource, citable, selectNote, copilot, disconnect, editorNote, setEditorNote, review, handleOpenNote, advanceAfterEditor, openEditor, setRevealPath, setNotesSegment, setMode, setLastMainMode, advanceStudy, closeNote, reviewComplete, inboxDetail, closeInboxDetail } = shell;
-  const { handleIssueChanged } = inbox;
+export interface MainPaneProps {
+  panels: ShellPanels;
+  scroll: ScrollSync;
+  navSlice: NavSlice;
+  vaultSlice: VaultSlice;
+  reviewSlice: ReviewSlice;
+  inboxSlice: InboxSlice;
+  pendingSlice: PendingSlice;
+  copilotSlice: CopilotSlice;
+  overlays: OverlaysSlice;
+}
+
+export const MainPane = memo(function MainPane({
+  panels,
+  scroll,
+  navSlice,
+  vaultSlice,
+  reviewSlice,
+  inboxSlice,
+  pendingSlice,
+  copilotSlice,
+  overlays,
+}: MainPaneProps) {
   const {
     isPhone, isFullDesktop, evidenceSlot, noteSidebarSlot, closeNoteSidebar,
     setLeftCollapsed, setDrawerOpen, setDetailsOpen,
   } = panels;
   const { mainPaneRef, detailPaneRef, detailScrollRef } = scroll;
   const {
+    mode, topEntry, topNote, selectNote, handleOpenNote, openEditor,
+    setRevealPath, setNotesSegment, setMode, setLastMainMode, closeNote,
+  } = navSlice;
+  const { vault, effective, state, disconnect } = vaultSlice;
+  const {
     connected, ghStatus, connection, vaultEntries, liveLoadedAt,
     indexedCount, ghError, ensureBody, connect, refreshLive,
-    bodyLoadingPaths, bodyErrors,
+    bodyLoadingPaths, bodyErrors, notes,
   } = vault;
-  const { inboxIssues, refreshInbox } = inbox;
+  const { citable, searchableNotes } = effective;
+  const { review, reviewComplete, advanceStudy, advanceAfterEditor } = reviewSlice;
+  const { inbox, submitCapture, appendCapture, inboxDetail, closeInboxDetail } = inboxSlice;
+  const { inboxIssues, refreshInbox, handleIssueChanged } = inbox;
+  const { filesSync } = pendingSlice;
+  const { copilot } = copilotSlice;
+  const {
+    evidenceVisited, editorNote, setEditorNote, setNotice, setCaptureSource,
+  } = overlays;
+
   return (
         <main
           className="main-pane"
@@ -80,42 +121,25 @@ export function MainPane({ shell }: { shell: ShellState }) {
           >
           {editorNote && editorNote.note.repoPath === topNote.repoPath ? (() => {
             const stagedRaw = filesSync.stagedContentAt(topNote.repoPath);
-            if (stagedRaw !== null) {
-              return (
-                <Suspense
-                  fallback={<p className="state-msg" role="status">Loading editor…</p>}
-                >
-                  <InlineStagedEditor
-                    key={topNote.repoPath}
-                    note={topNote}
-                    initialContent={stagedRaw}
-                    allNotes={searchableNotes}
-                    onSave={(content) =>
-                      filesSync.saveStagedContent(topNote.repoPath, content)
-                    }
-                    onClose={() => setEditorNote(null)}
-                    onOpenNote={handleOpenNote}
-                  />
-                </Suspense>
-              );
-            }
             return (
               <Suspense
                 fallback={<p className="state-msg" role="status">Loading editor…</p>}
               >
-              <UpdateEditor
+              <NoteEditor
                 key={editorNote.note.repoPath}
                 note={topNote}
-                allNotes={notes}
+                allNotes={stagedRaw !== null ? searchableNotes : notes}
                 github={connected ? connection : null}
+                stagedContent={stagedRaw}
+                onSaveStaged={(content) =>
+                  filesSync.saveStagedContent(topNote.repoPath, content)
+                }
                 reviewContext={editorNote.reviewContext}
                 issues={inboxIssues}
                 review={review}
                 onNotice={setNotice}
                 onClose={() => setEditorNote(null)}
                 onDone={(outcome) => {
-                  /* Plain edit (incl. Copilot insert) never advances
-                     a Review session — only a Review outcome does. */
                   if (editorNote.reviewContext)
                     advanceAfterEditor(editorNote.note, outcome);
                 }}
@@ -237,4 +261,4 @@ export function MainPane({ shell }: { shell: ShellState }) {
         )}
         </main>
   );
-}
+});

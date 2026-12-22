@@ -1,15 +1,17 @@
-import express, { type Request, type Response } from "express";
+import express, { type Express, type Response } from "express";
 import multer from "multer";
 import path from "node:path";
-import fs, { readFileSync } from "node:fs";
-import { accessAllowed } from "./src/access";
-import { D1Shim } from "./src/db-shim";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { accessTokenAllowed, type AccessEnv } from "./src/access";
+import { applyMigrations, D1Shim } from "./src/db-shim";
 import {
   executeActionCore,
   getDocumentSectionsCore,
   healthPayload,
   ingestDocumentCore,
   MAX_PDF_BYTES,
+  type DbWithBatch,
   type DocumentBlobStore,
 } from "./src/server-core";
 
@@ -22,43 +24,26 @@ const upload = multer({
   limits: { fileSize: MAX_PDF_BYTES },
 });
 
-/* Single DB for local dev: in-memory better-sqlite3 shim running the
- * same migration SQL and action handlers as the Worker. Real D1 is used
- * in production (src/index.ts). */
-const db = new D1Shim();
-for (const migration of [
-  "0001_init.sql",
-  "0002_evidence.sql",
-  "0003_documents.sql",
-  "0004_recommendations.sql",
-]) {
-  db.exec(readFileSync(path.resolve(`migrations/${migration}`), "utf8"));
+/** In-memory blob store behind the DocumentBlobStore interface. */
+export function createMemoryBlobStore(): DocumentBlobStore {
+  const pdfStore = new Map<string, Uint8Array>();
+  const textStore = new Map<string, string>();
+  return {
+    async putPdf(sha256, bytes) {
+      const key = `local/pdf/${sha256}.pdf`;
+      pdfStore.set(key, bytes);
+      return key;
+    },
+    async putSections(docId, texts) {
+      const key = `local/sections/${docId}/all.json`;
+      textStore.set(key, JSON.stringify(texts));
+      return key;
+    },
+    async getText(key) {
+      return textStore.get(key) ?? null;
+    },
+  };
 }
-
-/* R2 is not available in local dev: PDF bytes and section JSON live in
- * memory behind the shared DocumentBlobStore interface. */
-const pdfStore = new Map<string, Uint8Array>();
-const textStore = new Map<string, string>();
-const memoryBlobStore: DocumentBlobStore = {
-  async putPdf(sha256, bytes) {
-    const key = `local/pdf/${sha256}.pdf`;
-    pdfStore.set(key, bytes);
-    return key;
-  },
-  async putSections(docId, texts) {
-    const key = `local/sections/${docId}/all.json`;
-    textStore.set(key, JSON.stringify(texts));
-    return key;
-  },
-  async getText(key) {
-    return textStore.get(key) ?? null;
-  },
-};
-
-const accessEnv = {
-  ACCESS_TEAM_DOMAIN: process.env.ACCESS_TEAM_DOMAIN,
-  ACCESS_AUD: process.env.ACCESS_AUD,
-};
 
 function sendJson(res: Response, body: unknown, status = 200): void {
   res
@@ -68,20 +53,18 @@ function sendJson(res: Response, body: unknown, status = 200): void {
     .json(body);
 }
 
-async function isAllowed(req: Request): Promise<boolean> {
-  const headerVal = req.headers["cf-access-jwt-assertion"];
-  const headers = new Headers();
-  if (typeof headerVal === "string") {
-    headers.set("cf-access-jwt-assertion", headerVal);
-  }
-  const webReq = new globalThis.Request("http://localhost" + req.originalUrl, {
-    method: req.method,
-    headers,
-  });
-  return accessAllowed(webReq, accessEnv);
+export interface ApiAppOptions {
+  db: DbWithBatch;
+  blobStore: DocumentBlobStore;
+  accessEnv?: AccessEnv;
 }
 
-async function startServer() {
+/** Express app wired with all /api/* routes (used by both runtime and tests). */
+export function createApiApp({
+  db,
+  blobStore,
+  accessEnv = {},
+}: ApiAppOptions): Express {
   const app = express();
 
   app.get("/api/health", (_req, res) => {
@@ -90,15 +73,21 @@ async function startServer() {
   });
 
   app.use("/api", async (req, res, next) => {
-    if (!(await isAllowed(req))) {
-      sendJson(
-        res,
-        { error: "Not authorised. Sign in through Cloudflare Access." },
-        401,
-      );
-      return;
+    const headerVal = req.headers["cf-access-jwt-assertion"];
+    const token = typeof headerVal === "string" ? headerVal : undefined;
+    try {
+      if (!(await accessTokenAllowed(token, accessEnv))) {
+        sendJson(
+          res,
+          { error: "Not authorised. Sign in through Cloudflare Access." },
+          401,
+        );
+        return;
+      }
+      next();
+    } catch {
+      sendJson(res, { error: "Access verification failed." }, 401);
     }
-    next();
   });
 
   app.post("/api/documents", upload.single("pdf"), async (req, res) => {
@@ -109,11 +98,11 @@ async function startServer() {
         sendJson(res, { error: "Expected multipart pdf + meta." }, 400);
         return;
       }
-      const out = await ingestDocumentCore(db, memoryBlobStore, {
+      const out = await ingestDocumentCore(db, blobStore, {
         pdfBytes: new Uint8Array(pdf.buffer),
         pdfType: pdf.mimetype,
         metaRaw,
-        actor: "local",
+        actor: "express",
       });
       sendJson(res, out.body, out.status);
     } catch (err) {
@@ -130,7 +119,7 @@ async function startServer() {
   app.get("/api/documents/:id/sections", async (req, res) => {
     const out = await getDocumentSectionsCore(
       db,
-      memoryBlobStore,
+      blobStore,
       Number(req.params.id),
     );
     sendJson(res, out.body, out.status);
@@ -147,6 +136,47 @@ async function startServer() {
 
   app.use("/api", (_req, res) => {
     sendJson(res, { error: "Unknown API route." }, 404);
+  });
+
+  return app;
+}
+
+/** Attach static asset serving with SPA fallback (404ing missing /assets/* chunks). */
+export function attachStaticFallback(app: Express, distDir = path.resolve("dist")): void {
+  const safeDist = path.resolve(distDir);
+  app.use(express.static(safeDist));
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || req.path.startsWith("/api/")) {
+      next();
+      return;
+    }
+    if (req.path.startsWith("/assets/")) {
+      res.status(404).send("Asset not found");
+      return;
+    }
+    const indexHtml = path.join(safeDist, "index.html");
+    if (fs.existsSync(indexHtml)) {
+      res.sendFile(indexHtml);
+    } else {
+      res.status(404).send("Not found");
+    }
+  });
+}
+
+async function startServer() {
+  const dbPath = process.env.DATABASE_PATH?.trim() || ":memory:";
+  const db = new D1Shim(dbPath);
+  await applyMigrations(db);
+
+  const accessEnv: AccessEnv = {
+    ACCESS_TEAM_DOMAIN: process.env.ACCESS_TEAM_DOMAIN,
+    ACCESS_AUD: process.env.ACCESS_AUD,
+  };
+
+  const app = createApiApp({
+    db,
+    blobStore: createMemoryBlobStore(),
+    accessEnv,
   });
 
   if (!isProd) {
@@ -181,24 +211,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve("dist");
-    app.use(express.static(distDir));
-    app.use((req, res, next) => {
-      if (req.method !== "GET" || req.path.startsWith("/api/")) {
-        next();
-        return;
-      }
-      if (req.path.startsWith("/assets/")) {
-        res.status(404).send("Asset not found");
-        return;
-      }
-      const indexHtml = path.join(distDir, "index.html");
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
-        res.status(404).send("Not found");
-      }
-    });
+    attachStaticFallback(app);
   }
 
   app.listen(PORT, HOST, () => {
@@ -208,7 +221,13 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error("Failed to start server:", err);
-  process.exit(1);
-});
+const isMain =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  startServer().catch((err) => {
+    console.error("Failed to start server:", err);
+    process.exit(1);
+  });
+}

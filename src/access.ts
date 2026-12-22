@@ -1,15 +1,12 @@
 /**
  * Optional Cloudflare Access gate for /api/*.
  *
- * When ACCESS_TEAM_DOMAIN and ACCESS_AUD are set (wrangler.toml [vars]
- * or secrets), every API request must carry a valid
- * `Cf-Access-Jwt-Assertion` header — the JWT Cloudflare Access injects
- * after the user passes the Access login. The signature is verified
+ * When ACCESS_TEAM_DOMAIN and ACCESS_AUD are set, every API request must
+ * carry a valid `Cf-Access-Jwt-Assertion` header — the JWT Cloudflare Access
+ * injects after the user passes the Access login. The signature is verified
  * against the team's published JWKS; audience and expiry are checked.
  *
- * When the vars are unset the API is open to anyone who knows the URL.
- * That is fine for local `wrangler dev`, but enable Access before
- * relying on the deployed URL — see README "Lock it down".
+ * When the vars are unset the API is open for local use.
  */
 
 export interface AccessEnv {
@@ -55,16 +52,15 @@ function b64urlToBytes(s: string): Uint8Array {
   return out;
 }
 
-/** True when Access is not configured, or the request carries a valid JWT. */
-export async function accessAllowed(
-  request: Request,
+/** True when Access is not configured, or the header carries a valid JWT. */
+export async function accessTokenAllowed(
+  token: string | undefined,
   env: AccessEnv,
 ): Promise<boolean> {
   const domain = env.ACCESS_TEAM_DOMAIN?.trim();
   const aud = env.ACCESS_AUD?.trim();
-  if (!domain || !aud) return true; // not configured — see README
+  if (!domain || !aud) return true; // not configured
 
-  const token = request.headers.get("cf-access-jwt-assertion");
   if (!token) return false;
   const parts = token.split(".");
   if (parts.length !== 3) return false;

@@ -26,18 +26,16 @@ import {
 } from "../features/files/links";
 import {
   committedMerged,
-  useStagedFiles,
+  type StagedFilesApi,
 } from "../features/files/staged";
 import { type RepoFile } from "../features/files/tree";
 import { type ReviewStateApi } from "../features/review/review-state";
-import {
-  type GithubConnection,
-  createFilesPullRequest,
-  fetchPullRequest,
-  fetchRepoFile,
-  fetchVaultTree,
-  todayLocal,
-} from "../github";
+import { type GithubConnection, todayLocal } from "../github/base";
+import { createFilesPullRequest } from "../github/files-pr";
+import { fetchPullRequest, fetchRepoFile } from "../github/panel-prs";
+import { fetchVaultTree } from "../github/vault";
+
+import type { EffectiveVault } from "./effective-vault";
 import { type Notice, type State } from "./types";
 import { invalidateServerState } from "./server-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,8 +46,8 @@ export function useFilesSync({
   connection,
   connectionRef,
   vaultFiles,
-  fallbackFiles,
-  bodies,
+  staged,
+  effective,
   review,
   setNotice,
   onVaultMoved,
@@ -59,21 +57,26 @@ export function useFilesSync({
   connection: GithubConnection | null;
   connectionRef: { current: GithubConnection | null };
   vaultFiles: RepoFile[] | null;
-  fallbackFiles: RepoFile[];
-  /** Cached note bodies (raw) for the link scan. */
-  bodies: ScanBody[];
+  staged: StagedFilesApi;
+  effective: EffectiveVault;
   review: ReviewStateApi;
   setNotice: (notice: Notice) => void;
   /** Refresh the vault tree/bodies after main moved under a scan. */
   onVaultMoved: () => void;
 }) {
-  const staged = useStagedFiles();
   const attemptedRef = useRef(new Set<number>());
   const runningRef = useRef(false);
   const [filesSyncError, setFilesSyncError] = useState<string | null>(null);
   const prCheckedRef = useRef<number | null>(null);
 
-  const baseFiles = vaultFiles ?? fallbackFiles;
+  const {
+    baseFiles,
+    scanBodies: bodies,
+    allOps,
+    overlayFiles,
+    trashedPaths,
+    stagedContentAt,
+  } = effective;
   const queued = useMemo(
     () =>
       (state?.pending ?? [])
@@ -352,45 +355,12 @@ export function useFilesSync({
     [review],
   );
 
-  /** Staged-created note content at a path, for the note-page Edit. */
-  const stagedContentAt = useCallback(
-    (path: string): string | null => {
-      const overlay = applyStagedOps(baseFiles, [
-        ...staged.state.committed,
-        ...staged.state.staged,
-      ]);
-      return overlay.find((f) => f.path === path)?.content ?? null;
-    },
-    [baseFiles, staged.state],
-  );
-
   const saveStagedContent = useCallback(
     (path: string, content: string) => {
       staged.stage({ id: newOpId(), kind: "edit", path, content });
       setNotice({ text: "Staged note saved — review in Pending when ready." });
     },
     [staged, setNotice],
-  );
-
-  const allOps = useMemo(
-    () => [...staged.state.committed, ...staged.state.staged],
-    [staged.state],
-  );
-  const overlayFiles = useMemo(
-    () => applyStagedOps(baseFiles, allOps),
-    [baseFiles, allOps],
-  );
-
-  /** Original paths hidden by a staged/committed trash op, so
-   * Lookup and the review queue drop them before the PR merges. */
-  const trashedPaths = useMemo(
-    () =>
-      new Set(
-        overlayFiles
-          .filter((f) => f.staged === "trashed" && f.stagedFrom)
-          .map((f) => f.stagedFrom as string),
-      ),
-    [overlayFiles],
   );
 
   return {

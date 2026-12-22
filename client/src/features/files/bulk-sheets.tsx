@@ -2,7 +2,8 @@
  * One preview for the whole selection — counts, collisions and
  * per-item skips named — then the composed ops stage together and
  * land in the same one PR from Review. */
-import { todayLocal } from "../../github";
+import { todayLocal } from "../../github/base";
+
 import { Button, Sheet } from "../../ui/primitives";
 import {
   SelectRoot,

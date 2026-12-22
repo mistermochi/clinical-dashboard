@@ -7,8 +7,14 @@
 import "./evidence.css";
 import { dueLabel } from "../../app/helpers";
 import { ageLabel } from "../../app/types";
-import { type EvidenceSort, type EvidenceTypeFilter, TIER_LABEL, buildEuropePmcQuery, buildPubmedQuery, guidelineSitesQuery, humanLaneLinks, windowMonthsFor } from "../../evidence";
-import { slugify } from "../../github";
+import type { EvidenceSort } from "../../evidence/ranking";
+import type { EvidenceTypeFilter } from "../../evidence/types";
+import { TIER_LABEL } from "../../evidence/region";
+import { buildEuropePmcQuery, buildPubmedQuery, humanLaneLinks, windowMonthsFor } from "../../evidence/query";
+import { guidelineSitesQuery } from "../../evidence/guideline-sites";
+
+import { slugify } from "../../github/base";
+
 import { IconChev, IconExt, IconLink, IconSearch } from "../../ui/icons";
 import { Button, Chip, Sheet, TextArea } from "../../ui/primitives";
 import { BasketBar } from "./basket";

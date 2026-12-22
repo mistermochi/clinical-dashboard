@@ -1,20 +1,34 @@
 /* Shell-level notice / error / loading strip, rendered between the
- * header and the workspace in every mode and viewport.
- *
- * These used to live at the top of the main pane, which phone CSS
- * hides in list modes (no note open) — so with /api failing, a
- * phone showed header + empty body and the Retry button was 0x0
- * in a display:none pane. Nothing the user must see or tap to
- * recover may live in a pane another layout can hide. */
+ * header and the workspace in every mode and viewport. */
+import { memo, type Dispatch, type SetStateAction } from "react";
 import { IconExt, IconX } from "../ui/icons";
 import { Button, IconButton, Notice as NoticeBanner } from "../ui/primitives";
-import type { ShellState } from "./shell-state";
+import type { Notice } from "./types";
+import type { Mode } from "./vault-merge";
 
-export function ShellAlerts({ shell }: { shell: ShellState }) {
-  const { notice, setNotice, mode, vault, stateQuery } = shell;
-  const { ghError, setGhError } = vault;
+export interface ShellAlertsProps {
+  notice: Notice | null;
+  setNotice: Dispatch<SetStateAction<Notice | null>>;
+  mode: Mode;
+  ghError: string | null;
+  setGhError: Dispatch<SetStateAction<string | null>>;
+  statePending: boolean;
+  stateError: boolean;
+  refetchState: () => unknown;
+}
+
+export const ShellAlerts = memo(function ShellAlerts({
+  notice,
+  setNotice,
+  mode,
+  ghError,
+  setGhError,
+  statePending,
+  stateError,
+  refetchState,
+}: ShellAlertsProps) {
   const showGhError = Boolean(ghError) && mode !== "github";
-  if (!notice && !showGhError && !stateQuery.isPending && !stateQuery.isError)
+  if (!notice && !showGhError && !statePending && !stateError)
     return null;
   return (
     <div className="shell-alerts">
@@ -49,18 +63,18 @@ export function ShellAlerts({ shell }: { shell: ShellState }) {
           </IconButton>
         </NoticeBanner>
       )}
-      {stateQuery.isPending && (
+      {statePending && (
         <p className="state-msg" role="status">
           Loading…
         </p>
       )}
-      {stateQuery.isError && (
+      {stateError && (
         <NoticeBanner tone="error" role="alert">
           <span>Could not load notes.</span>
           <Button
             variant="quiet"
             type="button"
-            onClick={() => void stateQuery.refetch()}
+            onClick={() => void refetchState()}
           >
             Retry
           </Button>
@@ -68,4 +82,4 @@ export function ShellAlerts({ shell }: { shell: ShellState }) {
       )}
     </div>
   );
-}
+});

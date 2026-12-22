@@ -3,7 +3,10 @@
  * (audit P1-18: not hidden behind overflow), a Why/Abstract
  * disclosure, and a ••• overflow sheet holding copy formats, save,
  * related and source links. */
-import { type EvidenceItem, type SeenRecord, regionBadgeLabel, regionForItem } from "../../evidence";
+import type { EvidenceItem } from "../../evidence/types";
+import type { SeenRecord } from "../../evidence/cache";
+import { regionBadgeLabel, regionForItem } from "../../evidence/region";
+
 import { type DisplayNote } from "../../app/types";
 import { IconCheck, IconDots, IconExt } from "../../ui/icons";
 import { Badge, Button, Chip, IconButton, Select } from "../../ui/primitives";
@@ -20,7 +23,6 @@ import {
 import { useBasket } from "./basket-store";
 import { evidenceDateLabel, evidenceTypeLabel } from "./constants";
 import { useState } from "react";
-
 
 export interface EvidenceItemProps {
   item: EvidenceItem;

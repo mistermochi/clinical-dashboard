@@ -2,7 +2,8 @@
  * tranche B): heavy screens load on first use, not at shell start,
  * and stay mounted after their first visit. */
 import { Suspense, lazy, useEffect } from "react";
-import type { GithubConnection } from "../github";
+import type { GithubConnection } from "../github/base";
+
 import type { CaptureInput, CaptureResult, DisplayNote, Notice } from "./types";
 import { useBasket } from "../features/evidence/basket-store";
 import { useBasketSessionTracking, type ReviewStateApi } from "../features/review/review-state";
@@ -20,9 +21,9 @@ export const EvidenceHome = lazy(() =>
 export const Files = lazy(() =>
   import("../features/files/files").then((m) => ({ default: m.Files })),
 );
-export const UpdateEditor = lazy(() =>
-  import("../features/review/update-editor").then((m) => ({
-    default: m.UpdateEditor,
+export const NoteEditor = lazy(() =>
+  import("../features/editor/note-editor").then((m) => ({
+    default: m.NoteEditor,
   })),
 );
 export const CaptureSheet = lazy(() =>
@@ -33,11 +34,6 @@ export const CaptureSheet = lazy(() =>
 export const MergeReview = lazy(() =>
   import("../features/editor/merge-review").then((m) => ({
     default: m.MergeReview,
-  })),
-);
-export const InlineStagedEditor = lazy(() =>
-  import("../features/files/staged-inline-editor").then((m) => ({
-    default: m.InlineStagedEditor,
   })),
 );
 export const BasketPanel = lazy(() =>

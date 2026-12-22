@@ -1,8 +1,20 @@
 /* Extracted verbatim from EvidenceView (refactor Pass 2): state, generation guards and widen-state sync unchanged. */
 import { storageGet } from "../../storage";
 import { type CaptureInput, type CaptureResult, type DisplayNote, type Notice } from "../../app/types";
-import { type EvidenceConcept, type EvidenceItem, type EvidenceSearchResult, type EvidenceSort, type EvidenceTypeFilter, type GuidelineSitesResult, OPENALEX_KEY_STORAGE, type ScholarFilter, type SeenRecord, TAVILY_KEY_STORAGE, bibtexCitation, crossrefCheck, deriveConcepts, extractSeedCitations, fetchGuidelineSites, fetchRelated, groupGuidelineVersions, guidelineSitesQuery, itemMatchesScholarFilters, loadCachedSearch, loadSeen, markSeen, obsidianReference, parseQueryText, parseScholarQuery, queryTextFromConcepts, queryTextFromGroups, regionForItem, searchCacheKey, searchEvidence, sortEvidence, termKey, vancouverCitation, windowFromDate, windowMonthsFor } from "../../evidence";
-import { type GithubConnection, createCitePullRequest } from "../../github";
+import type { EvidenceConcept, EvidenceItem, EvidenceSearchResult, EvidenceTypeFilter, ScholarFilter } from "../../evidence/types";
+import { type EvidenceSort, groupGuidelineVersions, sortEvidence } from "../../evidence/ranking";
+import { type GuidelineSitesResult, TAVILY_KEY_STORAGE, fetchGuidelineSites, guidelineSitesQuery } from "../../evidence/guideline-sites";
+import { OPENALEX_KEY_STORAGE } from "../../evidence/openalex";
+import { type SeenRecord, loadCachedSearch, loadSeen, markSeen, searchCacheKey } from "../../evidence/cache";
+import { bibtexCitation, crossrefCheck, extractSeedCitations, fetchRelated, obsidianReference, vancouverCitation } from "../../evidence/citations";
+import { deriveConcepts, termKey } from "../../evidence/concepts";
+import { itemMatchesScholarFilters, parseQueryText, parseScholarQuery, queryTextFromConcepts, queryTextFromGroups, windowFromDate, windowMonthsFor } from "../../evidence/query";
+import { regionForItem } from "../../evidence/region";
+import { searchEvidence } from "../../evidence/search";
+
+import type { GithubConnection } from "../../github/base";
+import { createCitePullRequest } from "../../github/panel-prs";
+
 import { landmarksFor } from "../../evidence/data/landmarks";
 import { wikilinkTargets } from "../../lib/note-links";
 import { copyText } from "../../app/helpers";

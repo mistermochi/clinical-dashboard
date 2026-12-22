@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 import { EditorBanner } from "./markdown-editor";
 import type { EditorSession } from "./use-editor-session";
-import { UpdateEditor } from "../review/update-editor";
+import { NoteEditor } from "./note-editor";
 import type { DisplayNote } from "../../app/types";
 
 const note = {
@@ -61,7 +61,7 @@ describe("draft restore banner", () => {
 describe("inline editor", () => {
   test("renders in-pane with Cancel/Done, not a modal dialog", () => {
     const html = renderToString(
-        <UpdateEditor
+        <NoteEditor
           note={note}
           allNotes={[note]}
           github={null}

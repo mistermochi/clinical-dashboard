@@ -1,6 +1,8 @@
 /* Extracted verbatim from App root (refactor Pass 2). */
 import { api } from "../api";
-import { type GithubConnection, type InboxIssue, PRIORITY_LABEL, addIssueComment, addIssueLabels, captureCommentBody, createInboxIssue, todayLocal } from "../github";
+import { type GithubConnection, todayLocal } from "../github/base";
+import { type InboxIssue, PRIORITY_LABEL, addIssueComment, addIssueLabels, captureCommentBody, createInboxIssue } from "../github/inbox";
+
 import { normText } from "./helpers";
 import { type CaptureInput, type CaptureResult, type Notice, draftFromCapture } from "./types";
 import { invalidateServerState } from "./server-state";

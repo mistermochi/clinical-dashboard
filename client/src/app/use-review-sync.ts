@@ -16,15 +16,10 @@ import {
   queuedUpdate,
 } from "../features/review/queued-update";
 import { type ReviewStateApi } from "../features/review/review-state";
-import {
-  type GithubConnection,
-  UpdateMergeNeededError,
-  addMonths,
-  createUpdatePullRequest,
-  parseFrontmatter,
-  reviewMonthsFor,
-  todayLocal,
-} from "../github";
+import { type GithubConnection, addMonths, reviewMonthsFor, todayLocal } from "../github/base";
+import { UpdateMergeNeededError, createUpdatePullRequest } from "../github/update-pr";
+import { parseFrontmatter } from "../github/frontmatter";
+
 import { type Notice, type State } from "./types";
 import { invalidateServerState } from "./server-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

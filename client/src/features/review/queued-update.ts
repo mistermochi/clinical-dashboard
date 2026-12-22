@@ -1,10 +1,8 @@
 /* Parsing queued update_pr outbox rows (offline Update submissions).
  * Pure, so the queue payload shape — including the Phase 3 snapshot
  * base the sync re-checks before opening the PR — is unit-tested. */
-import {
-  type FrontmatterOverrides,
-  type UpdateSnapshotBase,
-} from "../../github";
+import type { FrontmatterOverrides } from "../editor/merge";
+import type { UpdateSnapshotBase } from "../../github/update-pr";
 
 /** Structural slice of an outbox row, so this stays pure/testable. */
 export interface PendingRow {

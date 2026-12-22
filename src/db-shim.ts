@@ -1,11 +1,10 @@
-/* Minimal database surface used by every action handler, plus an
- * in-memory better-sqlite3 implementation for local dev.
- *
- * The real Worker passes a Cloudflare D1Database; local dev (server.ts)
- * passes D1Shim. Same handler code, two bindings.
+/* Minimal database surface used by every action handler, backed by
+ * better-sqlite3 for the Express server and tests.
  */
 
 import Database from "better-sqlite3";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 type SqliteDatabase = InstanceType<typeof Database>;
 type SqliteStatement = ReturnType<SqliteDatabase["prepare"]>;
@@ -68,8 +67,8 @@ export class D1Shim implements DbLike {
   private sqlite: SqliteDatabase;
   private stmtCache = new Map<string, SqliteStatement>();
 
-  constructor() {
-    this.sqlite = new Database(":memory:");
+  constructor(dbPath = ":memory:") {
+    this.sqlite = new Database(dbPath);
     this.sqlite.pragma("journal_mode = WAL");
   }
 
@@ -100,6 +99,34 @@ export class D1Shim implements DbLike {
   }
 }
 
-export function makeDb(): DbLike {
-  return new D1Shim();
+/** Dynamically load and apply all SQL migrations in alphabetical order. */
+export async function applyMigrations(
+  db: D1Shim,
+  migrationsDir = path.resolve("migrations"),
+): Promise<string[]> {
+  const files = readdirSync(migrationsDir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+  await db.exec(
+    "CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)",
+  );
+  const applied: string[] = [];
+  for (const file of files) {
+    const already = await db
+      .prepare("SELECT name FROM _migrations WHERE name = ?")
+      .bind(file)
+      .first<{ name: string }>();
+    if (already) continue;
+    await db.exec(readFileSync(path.join(migrationsDir, file), "utf8"));
+    await db
+      .prepare("INSERT INTO _migrations (name, applied_at) VALUES (?, ?)")
+      .bind(file, Date.now())
+      .run();
+    applied.push(file);
+  }
+  return applied;
+}
+
+export function makeDb(dbPath = ":memory:"): DbLike {
+  return new D1Shim(dbPath);
 }

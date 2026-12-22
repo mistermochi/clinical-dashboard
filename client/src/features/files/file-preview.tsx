@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { REPO } from "../../app/helpers";
-import { fetchVaultImage, type GithubConnection, type RepoFile } from "../../github";
+import { fetchVaultImage, type RepoFile } from "../../github/vault";
+import type { GithubConnection } from "../../github/base";
+
 import { IconExt } from "../../ui/icons";
 import { Sheet } from "../../ui/primitives";
 import { getCachedImage, saveCachedImage } from "../../vault-cache";

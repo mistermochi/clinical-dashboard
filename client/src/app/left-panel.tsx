@@ -1,26 +1,68 @@
 /* Left panel screen composition: per-mode list screens (Review /
- * Notes Search+Folders / Inbox), Evidence filter slot, Settings context.
- * Notes segments stay mounted once visited, as before. */
-import { Suspense } from "react";
-import { GH_REPO } from "../github";
+ * Notes Search+Folders / Inbox), Evidence filter slot, Settings context. */
+import { memo, Suspense } from "react";
+import { GH_REPO } from "../github/base";
+
 import { NotesBrowser } from "../features/notes/notes-browser";
 import { IconPanelLeft } from "../ui/icons";
 import { IconButton } from "../ui/primitives";
 import { Files, Inbox, ReviewHome } from "./lazy-screens";
-import type { ShellState } from "./shell-state";
+import type {
+  InboxSlice,
+  NavSlice,
+  OverlaysSlice,
+  PendingSlice,
+  ReviewSlice,
+  VaultSlice,
+} from "./shell-state";
+import type { ScrollSync } from "./use-scroll-sync";
+import type { ShellPanels } from "./use-shell-panels";
 
-export function LeftPanel({ shell }: { shell: ShellState }) {
-  const { panels, scroll, mode, topEntry, topNote, state, queueEntries, review, vault, inbox, filesSync, reviewSync, pendingUpdatePaths, batches, batchIdx, setBatchIdx, selectNote, openEditor, goMode, goNotes, notesVisited, studyVisited, inboxVisited, searchableNotes, notes, submitSearchMiss, scanBodies, revealPath, setRevealPath, setExtraNote, setNotice, filesIntent, setFilesIntent, handleOpenNote, setPendingTrayOpen, reviewComplete } = shell;
+export interface LeftPanelProps {
+  panels: ShellPanels;
+  scroll: ScrollSync;
+  navSlice: NavSlice;
+  vaultSlice: VaultSlice;
+  reviewSlice: ReviewSlice;
+  inboxSlice: InboxSlice;
+  pendingSlice: PendingSlice;
+  overlays: OverlaysSlice;
+}
+
+export const LeftPanel = memo(function LeftPanel({
+  panels,
+  scroll,
+  navSlice,
+  vaultSlice,
+  reviewSlice,
+  inboxSlice,
+  pendingSlice,
+  overlays,
+}: LeftPanelProps) {
   const { isFullDesktop, isDesktop, toggleLeft, setEvidenceSlot, showSidebarSection } = panels;
   const { listPaneRef, handleListKeyDown, leftScrollRef, leftKey } = scroll;
   const {
+    mode, topEntry, topNote, selectNote, openEditor, goMode, goNotes,
+    revealPath, setRevealPath, setExtraNote, filesIntent, setFilesIntent,
+    handleOpenNote,
+  } = navSlice;
+  const { vault, effective, state } = vaultSlice;
+  const {
     connected, ghStatus, connection, vaultEntries, vaultFiles, treeFailed,
-    liveLoadedAt, indexedCount, vaultScope,
+    liveLoadedAt, indexedCount, vaultScope, notes,
   } = vault;
+  const { searchableNotes, scanBodies } = effective;
+  const {
+    review, reviewSync, queueEntries, batches, batchIdx, setBatchIdx, reviewComplete,
+  } = reviewSlice;
+  const { inbox, submitSearchMiss, openInboxDetail } = inboxSlice;
   const {
     inboxIssues, inboxLoading, inboxError, inboxSyncing, inboxSyncError,
     queuedCaptures, refreshInbox, syncQueuedCaptures, discardQueued,
   } = inbox;
+  const { filesSync, pendingUpdatePaths } = pendingSlice;
+  const { notesVisited, studyVisited, inboxVisited, setNotice, setPendingTrayOpen } = overlays;
+
   return (
         <aside id="left-sidebar" className="left-sidebar pb-safe" aria-label="Left panel">
           <div className="side-head">
@@ -138,7 +180,7 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
               onRefresh={() => void refreshInbox()}
               onSyncQueued={() => void syncQueuedCaptures(true)}
               onDiscardQueued={discardQueued}
-              onIssueSelected={(issue) => shell.openInboxDetail(issue)}
+              onIssueSelected={openInboxDetail}
               onOpenNote={(slug, heading) =>
                 heading ? handleOpenNote(slug, heading) : selectNote(slug)
               }
@@ -163,4 +205,4 @@ export function LeftPanel({ shell }: { shell: ShellState }) {
           )}
         </aside>
   );
-}
+});

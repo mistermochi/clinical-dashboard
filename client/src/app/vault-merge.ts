@@ -3,7 +3,10 @@ import { storageGet } from "../storage";
 import { type OverlayFile, type StagedOp } from "../features/files/ops";
 import { displayName, fileKind } from "../features/files/tree";
 import { isTrashPath } from "../features/files/trash";
-import { type LiveNote, TOKEN_STORAGE_KEY, type VaultEntry, liveNoteFromRaw, normalizeToken, parseVaultPath, slugify } from "../github";
+import { type LiveNote, TOKEN_STORAGE_KEY, slugify } from "../github/base";
+import { type VaultEntry, liveNoteFromRaw, parseVaultPath } from "../github/vault";
+import { normalizeToken } from "../github/token";
+
 import { type DisplayNote, type Note } from "./types";
 
 export type Mode = "study" | "notes" | "evidence" | "inbox" | "github";

@@ -4,7 +4,8 @@
  * with collision rename, permanent delete and empty-trash confirms.
  * Everything stages locally in the same one-PR model — nothing
  * reaches GitHub until Review → Open PR. */
-import { todayLocal } from "../../github";
+import { todayLocal } from "../../github/base";
+
 import { Button, Sheet, TextField } from "../../ui/primitives";
 import {
   type OverlayFile,

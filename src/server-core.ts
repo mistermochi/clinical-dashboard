@@ -1,10 +1,8 @@
 /**
- * Shared server-side HTTP handler logic used by both the Cloudflare Worker
- * (src/index.ts) and the local Express server (server.ts).
+ * Core HTTP handler logic for the Express server (server.ts).
  *
  * Transport-agnostic: returns `{ status, body }` payloads and delegates
- * PDF/section blob persistence to a tiny `DocumentBlobStore` interface
- * (R2 in production, in-memory map in local dev).
+ * PDF/section blob persistence to the `DocumentBlobStore` interface.
  */
 import type { AccessEnv } from "./access";
 import { isActionName, runAction } from "./actions";

@@ -6,13 +6,11 @@
  * notes themselves (scanCitedSources), computed on device, never
  * stored. Everything here is pure except fetchCaptureMetadata, whose
  * fetcher is injectable for tests. */
-import {
-  type EvidenceItem,
-  crossrefCheck,
-  domainInfoFor,
-  obsidianReference,
-  parsePubmedRecords,
-} from "../../evidence";
+import type { EvidenceItem } from "../../evidence/types";
+import { crossrefCheck, obsidianReference } from "../../evidence/citations";
+import { domainInfoFor } from "../../evidence/region";
+import { parsePubmedRecords } from "../../evidence/pubmed";
+
 import { LANDMARKS, type LandmarkEntry } from "../../evidence/data/landmarks";
 
 /* ---------- parsing what was pasted / shared ---------- */

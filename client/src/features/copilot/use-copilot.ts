@@ -5,7 +5,8 @@
  * made inside the note pane, since tapping into the chat box
  * collapses the live selection before Send. */
 import type { DisplayNote } from "../../app/types";
-import type { EvidenceItem } from "../../evidence";
+import type { EvidenceItem } from "../../evidence/types";
+
 import { backlinks, outgoingLinks } from "../../lib/note-links";
 import {
   type ChatMessage,

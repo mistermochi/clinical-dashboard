@@ -3,14 +3,11 @@
  * request counts), alias mapping, faithful-body guards that route to
  * REST fallback, and whole-batch failure kinds.
  * Run: bun test github-batch.test.ts */
-import {
-  type GithubConnection,
-  GithubError,
-  type VaultEntry,
-  fetchVaultNotesBatch,
-  getRateLimit,
-  planIndexBatches,
-} from "./github";
+import type { GithubConnection } from "./github/base";
+import { GithubError } from "./github/errors";
+import { type VaultEntry, fetchVaultNotesBatch, planIndexBatches } from "./github/vault";
+import { getRateLimit } from "./github/transport";
+
 import { afterEach, describe, expect, test } from "vitest";
 
 const CONN: GithubConnection = {

@@ -2,7 +2,8 @@
  * so consumers needing keys/filters/labels don't pull the lazy BasketPanel UI
  * chunk into their bundle. */
 import { cap, dueLabel } from "../../app/helpers";
-import type { EvidenceItem, EvidenceTypeFilter } from "../../evidence";
+import type { EvidenceItem, EvidenceTypeFilter } from "../../evidence/types";
+
 import { STORAGE_KEYS } from "../../storage";
 
 export const EVIDENCE_EMAIL_KEY = STORAGE_KEYS.evidenceEmail;

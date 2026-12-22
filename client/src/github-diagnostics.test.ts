@@ -1,15 +1,9 @@
 /* Connection diagnostics: preserved fetch errors, environment/storage
  * probes, and the host-CSP vs GitHub-specific vs token reading.
  * Run: bun test github-diagnostics.test.ts */
-import {
-  GithubError,
-  type ProbeStorage,
-  describeFetchError,
-  probeStorage,
-  testConnection,
-  tokenStorageWarning,
-  verifyToken,
-} from "./github";
+import { GithubError, describeFetchError } from "./github/errors";
+import { type ProbeStorage, probeStorage, testConnection, tokenStorageWarning, verifyToken } from "./github/diagnostics";
+
 import { afterEach, describe, expect, test } from "vitest";
 
 const TOKEN = `github_pat_${"A".repeat(82)}`;

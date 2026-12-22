@@ -2,8 +2,10 @@
 import "./evidence.css";
 import { storageGet, storageSet } from "../../storage";
 import { type CaptureInput, type CaptureResult, type DisplayNote, type Notice } from "../../app/types";
-import { parseScholarQuery, removeScholarFilter } from "../../evidence";
-import { type GithubConnection } from "../../github";
+import { parseScholarQuery, removeScholarFilter } from "../../evidence/query";
+
+import type { GithubConnection } from "../../github/base";
+
 import { landmarkTopics } from "../../evidence/data/landmarks";
 import { IconSearch } from "../../ui/icons";
 import { Button, Chip, SegmentedToggle, TextField } from "../../ui/primitives";

@@ -4,7 +4,8 @@
  * panel into the initial execution graph. Storage key, event name
  * and item format are unchanged; basket.tsx re-exports these. */
 import { storageGet, storageSet } from "../../storage";
-import { type EvidenceItem } from "../../evidence";
+import type { EvidenceItem } from "../../evidence/types";
+
 import { useCallback, useEffect, useState } from "react";
 
 export const BASKET_KEY = "clinical-notes.citation-basket.v1";

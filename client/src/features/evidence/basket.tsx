@@ -6,8 +6,12 @@ import { useBasket } from "./basket-store";
 export { BASKET_EVENT, BASKET_KEY, loadBasket, saveBasket, useBasket } from "./basket-store";
 import { evidenceDateLabel } from "./constants";
 import { type DisplayNote, type Notice } from "../../app/types";
-import { type EvidenceItem, crossrefCheck, numberedVancouverList, obsidianReference, obsidianReferenceList } from "../../evidence";
-import { type GithubConnection, createCitePullRequest } from "../../github";
+import type { EvidenceItem } from "../../evidence/types";
+import { crossrefCheck, numberedVancouverList, obsidianReference, obsidianReferenceList } from "../../evidence/citations";
+
+import type { GithubConnection } from "../../github/base";
+import { createCitePullRequest } from "../../github/panel-prs";
+
 import { IconExt } from "../../ui/icons";
 import { Badge, Chip, ConfirmButton, Select, Sheet } from "../../ui/primitives";
 import { useState } from "react";

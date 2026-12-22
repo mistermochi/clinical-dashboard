@@ -1,7 +1,9 @@
 /* Extracted verbatim from App root (refactor Pass 2). */
 import { api } from "../api";
 import { type QueuedCapture, queuedCapture } from "../features/inbox/queued";
-import { type GithubConnection, type InboxIssue, createInboxIssue, listInboxIssues, sortInboxIssues } from "../github";
+import type { GithubConnection } from "../github/base";
+import { type InboxIssue, createInboxIssue, listInboxIssues, sortInboxIssues } from "../github/inbox";
+
 import { type Notice, type State } from "./types";
 import { invalidateServerState } from "./server-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

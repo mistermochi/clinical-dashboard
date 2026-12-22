@@ -1,13 +1,23 @@
 /* Phone header labels (UX audit P1-8/9): Pending is a labelled
  * pill (one tap into the tray), Edit and Actions are words in the
- * header — not a grey dot + number or unlabelled icons.
- * Run: bun test shell-chrome.test.tsx */
-import { ShellHeader, ShellStatusBar } from "./shell-chrome";
-import type { ShellState } from "./shell-state";
+ * header — not a grey dot + number or unlabelled icons. */
+import {
+  ShellHeader,
+  ShellStatusBar,
+  type ShellHeaderProps,
+  type ShellStatusBarProps,
+} from "./shell-chrome";
+import type { DisplayNote } from "./types";
 import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
 
-function shellWith(over: Record<string, unknown>): ShellState {
+const topNote = {
+  slug: "acne-vulgaris",
+  title: "Acne vulgaris",
+  repoPath: "clinical/Acne vulgaris.md",
+} as DisplayNote;
+
+function headerWith(over: Partial<ShellHeaderProps> = {}): ShellHeaderProps {
   return {
     panels: {
       isPhone: true,
@@ -21,63 +31,77 @@ function shellWith(over: Record<string, unknown>): ShellState {
       toggleLeft: () => {},
       toggleRight: () => {},
       focusMode: () => {},
-      showSidebarSection: () => {},
     },
     mode: "notes",
-    topEntry: { slug: "acne-vulgaris", study: true },
-    topNote: { slug: "acne-vulgaris", title: "Acne vulgaris", repoPath: "clinical/Acne vulgaris.md" },
+    lastMainMode: "notes",
+    topEntry: { id: 1, slug: "acne-vulgaris", study: true, scrollY: 0 },
+    topNote,
     headerTitle: "Acne vulgaris",
     statusLabel: "Status, not connected to GitHub, 3 pending",
-    vault: {
-      connected: false,
-      ghStatus: "disconnected",
-      connection: null,
-      vaultEntries: [],
-      indexedCount: 0,
-      indexing: false,
-    },
+    connected: false,
+    ghStatus: "disconnected",
     canGoBack: false,
+    pendingCount: 3,
+    statusSheetOpen: false,
+    inboxDetail: null,
     backNote: () => {},
     closeNote: () => {},
     goMode: () => {},
-    lastMainMode: "notes",
-    pendingCount: 3,
-    statusSheetOpen: false,
     setStatusSheetOpen: () => {},
     setPendingTrayOpen: () => {},
     openEditor: () => {},
-    basket: { items: [] },
-    wordCount: 0,
+    closeInboxDetail: () => {},
     ...over,
-  } as unknown as ShellState;
+  };
+}
+
+function statusWith(over: Partial<ShellStatusBarProps> = {}): ShellStatusBarProps {
+  return {
+    statusLabel: "Status, not connected to GitHub, 3 pending",
+    statusSheetOpen: false,
+    connected: false,
+    ghStatus: "disconnected",
+    baseBranch: "main",
+    indexing: false,
+    indexedCount: 0,
+    vaultTotal: 0,
+    pendingCount: 3,
+    basketCount: 0,
+    hasTopNote: true,
+    wordCount: 0,
+    setStatusSheetOpen: () => {},
+    setPendingTrayOpen: () => {},
+    showSidebarSection: () => {},
+    ...over,
+  };
 }
 
 describe("ShellHeader (phone)", () => {
   test("Edit and Actions are labelled words in the header", () => {
-    const html = renderToString(<ShellHeader shell={shellWith({})} />);
+    const html = renderToString(<ShellHeader {...headerWith()} />);
     expect(html).toContain('aria-label="Edit Acne vulgaris"');
     expect(html).toContain(">Edit</button>");
     expect(html).toContain(">Actions</button>");
   });
 
   test("Pending is a labelled pill beside the status dot, not replacing it", () => {
-    const html = renderToString(<ShellHeader shell={shellWith({})} />);
+    const html = renderToString(<ShellHeader {...headerWith()} />);
     expect(html).toContain("pending-pill");
     expect(html).toContain('aria-label="Pending changes, 3"');
     expect(html).toContain("Pending");
-    expect(html).toContain('pending-pill-count');
+    expect(html).toContain("pending-pill-count");
     expect(html).toContain("status-compact");
   });
 
   test("phone menu toggle controls the standalone navigation drawer", () => {
-    const html = renderToString(<ShellHeader shell={shellWith({})} />);
+    const html = renderToString(<ShellHeader {...headerWith()} />);
     expect(html).toContain('aria-controls="mobile-nav-drawer"');
     expect(html).toContain('aria-controls="right-sidebar"');
   });
 
   test("settings shows settings navigation when a note is retained by history", () => {
     const html = renderToString(
-      <ShellHeader shell={shellWith({ mode: "github", headerTitle: "GitHub" })} />,
+      <ShellHeader {...headerWith({ mode: "github", headerTitle: "GitHub" })} />,
     );
     expect(html).toContain(">GitHub</h1>");
     expect(html).toContain('aria-label="Back"');
@@ -86,9 +110,7 @@ describe("ShellHeader (phone)", () => {
   });
 
   test("nothing pending: status dot alone, no pill", () => {
-    const html = renderToString(
-      <ShellHeader shell={shellWith({ pendingCount: 0 })} />,
-    );
+    const html = renderToString(<ShellHeader {...headerWith({ pendingCount: 0 })} />);
     expect(html).not.toContain("pending-pill");
     expect(html).toContain("status-compact");
   });
@@ -96,7 +118,7 @@ describe("ShellHeader (phone)", () => {
 
 describe("ShellStatusBar", () => {
   test("disconnected reads Not connected, never Offline", () => {
-    const html = renderToString(<ShellStatusBar shell={shellWith({})} />);
+    const html = renderToString(<ShellStatusBar {...statusWith()} />);
     expect(html).toContain("Not connected");
     expect(html).not.toContain("Offline");
     expect(html).toContain('aria-label="Pending changes, 3"');

@@ -1,26 +1,48 @@
 /**
- * Worker action tests against D1Shim (better-sqlite3), using the
- * real migration SQL. Covers the ported server actions end to end:
- * empty-state (no hardcoded seed notes), outcomes, queueing, flags,
- * search misses, and request validation.
+ * Express server & action tests against D1Shim (better-sqlite3), using the
+ * real migration SQL dynamically loaded from migrations/.
  */
 import { describe, expect, test } from "vitest";
-import { readFileSync } from "node:fs";
-import { D1Shim } from "../src/db-shim";
+import http from "node:http";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { applyMigrations, D1Shim, type DbLike } from "../src/db-shim";
 import { runAction } from "../src/actions";
-import worker from "../src/index";
+import {
+  attachStaticFallback,
+  createApiApp,
+  createMemoryBlobStore,
+} from "../server";
 
-/** Real migration-backed in-memory D1 shim shared with local dev. */
-async function makeDb(): Promise<D1Database> {
+async function makeDb(): Promise<D1Shim> {
   const db = new D1Shim();
-  await db.exec(readFileSync("migrations/0001_init.sql", "utf8"));
-  return db as unknown as D1Database;
+  await applyMigrations(db);
+  return db;
 }
 
+async function withServer(
+  opts: Parameters<typeof createApiApp>[0] & { staticDir?: string },
+  fn: (baseUrl: string) => Promise<void>,
+) {
+  const app = createApiApp(opts);
+  if (opts.staticDir) attachStaticFallback(app, opts.staticDir);
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const addr = server.address();
+  const port = typeof addr === "object" && addr ? addr.port : 0;
+  try {
+    await fn(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+  }
+}
 
 /** Test fixture: two review-state rows inserted directly (the app
  * itself seeds nothing; notes come from live GitHub). */
-async function fixtureNotes(db: D1Database) {
+async function fixtureNotes(db: DbLike) {
   const insert =
     "INSERT INTO notes (slug, title, specialty, volatility, depth, status," +
     " review_due, batch_due, aliases, repo_path, updated_at)" +
@@ -44,7 +66,15 @@ async function fixtureNotes(db: D1Database) {
   return runAction(db, "getState", {});
 }
 
-describe("worker actions on D1", () => {
+describe("server actions on SQLite", () => {
+  test("applyMigrations is idempotent and loads all SQL files", async () => {
+    const db = new D1Shim();
+    const first = await applyMigrations(db);
+    expect(first.length).toBeGreaterThanOrEqual(4);
+    const second = await applyMigrations(db);
+    expect(second).toEqual([]);
+  });
+
   test("getState starts empty: no hardcoded seed notes", async () => {
     const db = await makeDb();
     const empty = (await runAction(db, "getState", {})) as {
@@ -71,7 +101,6 @@ describe("worker actions on D1", () => {
       outcome: "done",
       evidenceLastCheckedOverride: "2026-12-17",
     })) as { reviewDue: string };
-    // high volatility -> +6 months, medium -> +12, low -> +24
     const months =
       note.volatility === "high" ? "2027-06-17" : "2027-12-17";
     expect(res.reviewDue).toBe(months);
@@ -221,86 +250,69 @@ describe("worker actions on D1", () => {
   });
 });
 
-describe("worker fetch routing", () => {
-  const env = async () => ({
-    DB: await makeDb(),
-    ASSETS: {
-      fetch: async () => new Response("shell", { status: 200 }),
-    } as unknown as Fetcher,
-  });
-
+describe("express routing", () => {
   test("health, action POST, unknown route, asset fallthrough", async () => {
-    const e = await env();
-    const health = await worker.fetch(
-      new Request("https://x.example/api/health"),
-      e,
-    );
-    expect(((await health.json()) as { ok: boolean }).ok).toBe(true);
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "clinical-static-"));
+    writeFileSync(path.join(tmp, "index.html"), "<html>shell</html>");
+    try {
+      await withServer(
+        {
+          db: await makeDb(),
+          blobStore: createMemoryBlobStore(),
+          staticDir: tmp,
+        },
+        async (base) => {
+          const health = await fetch(`${base}/api/health`);
+          expect(((await health.json()) as { ok: boolean }).ok).toBe(true);
 
-    const res = await worker.fetch(
-      new Request("https://x.example/api/actions/getState", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ args: {} }),
-      }),
-      e,
-    );
-    const body = (await res.json()) as { result: { notes: unknown[] } };
-    expect(body.result.notes.length).toBe(0);
+          const res = await fetch(`${base}/api/actions/getState`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ args: {} }),
+          });
+          const body = (await res.json()) as { result: { notes: unknown[] } };
+          expect(body.result.notes.length).toBe(0);
 
-    const unknown = await worker.fetch(
-      new Request("https://x.example/api/actions/nope", {
-        method: "POST",
-        body: "{}",
-      }),
-      e,
-    );
-    expect(unknown.status).toBe(404);
+          const unknown = await fetch(`${base}/api/actions/nope`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: "{}",
+          });
+          expect(unknown.status).toBe(404);
 
-    const shell = await worker.fetch(new Request("https://x.example/"), e);
-    expect(await shell.text()).toBe("shell");
+          const missingChunk = await fetch(`${base}/assets/mdx-editor-OLD.js`);
+          expect(missingChunk.status).toBe(404);
+
+          const nav = await fetch(`${base}/notes/acne`);
+          expect(nav.status).toBe(200);
+          expect(await nav.text()).toContain("shell");
+        },
+      );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   test("Access gate rejects unauthenticated API calls when configured", async () => {
-    const e = {
-      ...(await env()),
-      ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com",
-      ACCESS_AUD: "aud-tag",
-    };
-    const res = await worker.fetch(
-      new Request("https://x.example/api/actions/getState", {
-        method: "POST",
-        body: JSON.stringify({ args: {} }),
-      }),
-      e,
-    );
-    expect(res.status).toBe(401);
-    // Health stays public so uptime checks work.
-    const health = await worker.fetch(
-      new Request("https://x.example/api/health"),
-      e,
-    );
-    expect(health.status).toBe(200);
-  });
-});
-
-describe("asset fallback", () => {
-  test("missing hashed chunk 404s instead of SPA HTML", async () => {
-    const env = {
-      DB: await makeDb(),
-      ASSETS: {
-        fetch: async () =>
-          new Response("<html>shell</html>", {
-            headers: { "content-type": "text/html" },
-          }),
+    await withServer(
+      {
+        db: await makeDb(),
+        blobStore: createMemoryBlobStore(),
+        accessEnv: {
+          ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com",
+          ACCESS_AUD: "aud-tag",
+        },
       },
-    } as never;
-    const res = await worker.fetch(
-      new Request("https://x/assets/mdx-editor-OLD.js"),
-      env,
+      async (base) => {
+        const res = await fetch(`${base}/api/actions/getState`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ args: {} }),
+        });
+        expect(res.status).toBe(401);
+        const health = await fetch(`${base}/api/health`);
+        expect(health.status).toBe(200);
+      },
     );
-    expect(res.status).toBe(404);
-    const nav = await worker.fetch(new Request("https://x/notes/acne"), env);
-    expect(nav.status).toBe(200);
   });
 });

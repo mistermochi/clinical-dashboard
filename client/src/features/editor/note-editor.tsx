@@ -1,33 +1,37 @@
-/* The one note editor (Simplify Phase B): full-page visual
- * editing, then a review step with an exact diff before anything is
- * submitted. Plain edit shows no review clutter; opened from Review
- * or with a non-empty basket, the review step adds the outcome row,
- * basket references and the practice-change line. Connected: one
- * update PR. Offline: queued in the outbox (update_pr) and synced on
- * connect. Needs more work: uncertainty issue created or updated,
- * note stays queued. */
-import "./review.css";
+/* Unified note editor (MDXEditor-only): handles both live/review
+ * edits (draft session, properties, diff/merge review, PR/queue submit)
+ * and staged file edits inside the exact same .note-editor--inline
+ * shell, PropertiesEditor, and full-page MarkdownEditor (MDXEditor). */
+import "../review/review.css";
 import { api } from "../../api";
 import { dueLabel } from "../../app/helpers";
 import { type DisplayNote, type Notice } from "../../app/types";
-import { type EvidenceItem, obsidianReference } from "../../evidence";
+import type { EvidenceItem } from "../../evidence/types";
+import { obsidianReference } from "../../evidence/citations";
+
 import {
   type GithubConnection,
-  type InboxIssue,
-  type MergeContext,
-  PRACTICE_LOG_PATH,
-  UpdateMergeNeededError,
-  addIssueComment,
   addMonths,
-  appendPracticeChange,
-  createInboxIssue,
-  createUpdatePullRequest,
-  fetchRepoFile,
-  parseFrontmatter,
   reviewMonthsFor,
   slugify,
   todayLocal,
-} from "../../github";
+} from "../../github/base";
+import {
+  type InboxIssue,
+  addIssueComment,
+  createInboxIssue,
+} from "../../github/inbox";
+import {
+  PRACTICE_LOG_PATH,
+  appendPracticeChange,
+  parseFrontmatter,
+} from "../../github/frontmatter";
+import {
+  UpdateMergeNeededError,
+  createUpdatePullRequest,
+} from "../../github/update-pr";
+import { fetchRepoFile } from "../../github/panel-prs";
+
 import { IconBack, IconCheck, IconExt } from "../../ui/icons";
 import {
   Button,
@@ -43,26 +47,15 @@ import {
   rememberCursor,
 } from "../../lib/openrouter";
 import { useBasket } from "../evidence/basket-store";
-import { DiffReview, DiscardDraftButton } from "../editor/diff-review";
-import {
-  blobToBase64,
-  removeEmbedReference,
-} from "../editor/image-pipeline";
-import {
-  EditorBanner,
-  MarkdownEditor,
-  PendingImagesBar,
-} from "../editor/markdown-editor";
-import { getField } from "../editor/properties";
-import { PropertiesEditor } from "../editor/properties-editor";
-import { savePanelPr } from "../editor/pr-record";
-import { useEditorSession } from "../editor/use-editor-session";
 import {
   editorBumpsReviewDates,
   editorShowsContext,
-} from "./editor-context";
-import { inferDepth } from "./queue";
-import { type ReviewOutcome, type ReviewStateApi } from "./review-state";
+} from "../review/editor-context";
+import { inferDepth } from "../review/queue";
+import {
+  type ReviewOutcome,
+  type ReviewStateApi,
+} from "../review/review-state";
 import {
   type EditorOutcome,
   type MergeOverlay,
@@ -71,12 +64,32 @@ import {
   computePropertyOverrides,
   editorOutcomeLabel,
   isDuplicateEvidence,
-} from "./update-preview";
+} from "../review/update-preview";
 import { invalidateServerState } from "../../app/server-state";
+import { DiffReview, DiscardDraftButton } from "./diff-review";
+import {
+  blobToBase64,
+  removeEmbedReference,
+} from "./image-pipeline";
+import {
+  EditorBanner,
+  MarkdownEditor,
+  PendingImagesBar,
+} from "./markdown-editor";
+import type { MergeContext } from "./merge";
+import {
+  composeNote,
+  getField,
+  splitFrontmatter,
+  validateFrontmatterInner,
+} from "./properties";
+import { PropertiesEditor } from "./properties-editor";
+import { savePanelPr } from "./pr-record";
+import { useEditorSession } from "./use-editor-session";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 
 const MergeReview = lazy(() =>
-  import("../editor/merge-review").then((m) => ({ default: m.MergeReview })),
+  import("./merge-review").then((m) => ({ default: m.MergeReview })),
 );
 
 export function evidenceSourceLabel(item: EvidenceItem): string {
@@ -88,25 +101,13 @@ export function evidenceSourceLabel(item: EvidenceItem): string {
   ].join("");
 }
 
-export function UpdateEditor({
-  note,
-  allNotes,
-  github,
-  reviewContext,
-  issues,
-  review,
-  onNotice,
-  onClose,
-  onDone,
-  onInboxChanged,
-  ensureBody,
-  bodyLoading,
-  initialInsert,
-  onOpenNote,
-}: {
+export interface NoteEditorProps {
   note: DisplayNote;
   allNotes: DisplayNote[];
   github: GithubConnection | null;
+  /** Non-null when editing a staged/committed file op directly (no PR). */
+  stagedContent?: string | null;
+  onSaveStaged?: (content: string) => void;
   /** Opened from Review: review step shows outcome/references/practice. */
   reviewContext: boolean;
   issues: InboxIssue[] | null;
@@ -124,7 +125,191 @@ export function UpdateEditor({
   initialInsert?: { mode: InsertMode; text: string } | null;
   /** Follow a wikilink from inside the editor (draft flushed first). */
   onOpenNote?: (slug: string, heading?: string) => void;
+}
+
+/** Single unified editor entrypoint: routes both staged file edits and
+ *  live/review PR edits through MDXEditor (`MarkdownEditor`). */
+export function NoteEditor(props: NoteEditorProps) {
+  if (props.stagedContent !== null && props.stagedContent !== undefined && props.onSaveStaged) {
+    return (
+      <StagedNoteEditor
+        note={props.note}
+        initialContent={props.stagedContent}
+        allNotes={props.allNotes}
+        onSave={props.onSaveStaged}
+        onClose={props.onClose}
+        onOpenNote={props.onOpenNote}
+      />
+    );
+  }
+  return <LiveNoteEditor {...props} />;
+}
+
+function StagedNoteEditor({
+  note,
+  initialContent,
+  allNotes,
+  onSave,
+  onClose,
+  onOpenNote,
+}: {
+  note: DisplayNote;
+  initialContent: string;
+  allNotes: DisplayNote[];
+  onSave: (content: string) => void;
+  onClose: () => void;
+  onOpenNote?: (slug: string, heading?: string) => void;
 }) {
+  const initial = useMemo(() => splitFrontmatter(initialContent), [initialContent]);
+  const [frontmatterText, setFrontmatterTextState] = useState<string | null>(
+    initial.inner,
+  );
+  const [bodyText, setBodyText] = useState(initial.body);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const frontmatterError = useMemo(
+    () =>
+      frontmatterText !== null
+        ? validateFrontmatterInner(frontmatterText)
+        : null,
+    [frontmatterText],
+  );
+  const frontmatterChanged = frontmatterText !== initial.inner;
+  const dirty = bodyText !== initial.body || frontmatterChanged;
+  const canSave = dirty && !frontmatterError;
+
+  const setFrontmatterText = (next: string | null) => {
+    setConfirmDiscard(false);
+    setFrontmatterTextState(next);
+  };
+
+  const handleBodyChange = (next: string) => {
+    if (confirmDiscard) setConfirmDiscard(false);
+    setBodyText(next);
+  };
+
+  const handleSave = () => {
+    if (!canSave) return;
+    onSave(composeNote(frontmatterText, bodyText));
+    onClose();
+  };
+
+  const handleCancel = () => {
+    if (dirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onClose();
+  };
+
+  const specialties = useMemo(
+    () =>
+      [
+        ...new Set(
+          allNotes
+            .map((n) => n.folderSpecialty || n.specialty)
+            .filter(Boolean),
+        ),
+      ].sort(),
+    [allNotes],
+  );
+
+  return (
+    <div
+      className="note-editor note-editor--inline"
+      aria-label={`Edit ${note.title}`}
+    >
+      <div className="note-editor-head">
+        <Button variant="text" type="button" onClick={handleCancel}>
+          Cancel
+        </Button>
+        <h2>{note.title}</h2>
+        <span className="note-editor-status" role="status">
+          {dirty ? "Staged · unsaved changes" : "Staged"}
+        </span>
+        <Button
+          variant="primary"
+          type="button"
+          disabled={!canSave}
+          onClick={handleSave}
+        >
+          Save
+        </Button>
+      </div>
+
+      {confirmDiscard && (
+        <div className="md-banner" role="alert">
+          <span>Discard your unsaved edits to this staged note?</span>
+          <Button
+            variant="text"
+            quiet
+            type="button"
+            onClick={() => setConfirmDiscard(false)}
+          >
+            Keep editing
+          </Button>
+          <Button variant="text" type="button" onClick={onClose}>
+            Discard
+          </Button>
+        </div>
+      )}
+
+      <PropertiesEditor
+        session={{
+          frontmatterText,
+          frontmatterMalformed: initial.malformed,
+          frontmatterKnown: true,
+          frontmatterChanged,
+          frontmatterError,
+          setFrontmatterText,
+        }}
+        pilotDefaults={{
+          id: slugify(note.title) || note.slug,
+          type: note.noteType,
+          specialty: note.folderSpecialty || note.specialty,
+          depth: note.depth || undefined,
+          volatility: note.volatility || undefined,
+          status: note.status || undefined,
+        }}
+        specialties={specialties}
+      />
+
+      {frontmatterError && (
+        <p className="evidence-error note-editor-error" role="alert">
+          {frontmatterError} Fix the properties YAML to save.
+        </p>
+      )}
+
+      <MarkdownEditor
+        value={bodyText}
+        onChange={handleBodyChange}
+        ariaLabel={`Note body (markdown): ${note.title}`}
+        variant="page"
+        notes={allNotes}
+        repoPath={note.repoPath}
+        noteSlug={note.slug}
+        onOpenNote={onOpenNote}
+      />
+    </div>
+  );
+}
+
+function LiveNoteEditor({
+  note,
+  allNotes,
+  github,
+  reviewContext,
+  issues,
+  review,
+  onNotice,
+  onClose,
+  onDone,
+  onInboxChanged,
+  ensureBody,
+  bodyLoading,
+  initialInsert,
+  onOpenNote,
+}: NoteEditorProps) {
   const basket = useBasket();
   const today = todayLocal();
   const [outcome, setOutcome] = useState<EditorOutcome>("updated");
@@ -151,9 +336,6 @@ export function UpdateEditor({
     | { kind: "error"; message: string }
   >({ kind: "unknown" });
 
-  // Editor session: snapshot at the base-branch head (connected) or the
-  // saved copy (disconnected), draft restore + autosave on this device.
-  // The snapshot raw drives the diff preview, byte for byte.
   const editor = useEditorSession({
     note,
     github,
@@ -208,17 +390,10 @@ export function UpdateEditor({
       return !usedFor || usedFor === note.repoPath;
     });
     return new Set(initial.map((i) => i.key));
-    // Basket/session snapshot at open; later basket changes are the
-    // user's explicit checkbox choices.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   });
 
-  /* Context sections (outcome, basket references, practice change)
-   * only when this edit is part of a review or references are waiting
-   * in the basket; a plain edit stays a plain edit. */
   const showContext = editorShowsContext(reviewContext, basket.items.length);
-  /* Dates bump only on a Review outcome — a plain edit's diff must
-   * show the body change and nothing else (audit P0-4). */
   const bumpReviewDates = editorBumpsReviewDates(reviewContext, outcome);
   const bodyKnown = editor.bodyKnown;
   const selectedItems = basket.items.filter((i) => selectedKeys.has(i.key));
@@ -234,8 +409,6 @@ export function UpdateEditor({
     if (note.vault && !note.bodyLoaded) ensureBody(note);
   }, [note, ensureBody]);
 
-  // Property-form edits to the fields this sheet also controls win:
-  // sync the controls so what is shown is what will be submitted.
   const fmText = editor.frontmatterText;
   const fmOriginal = editor.originalFrontmatterText;
   useEffect(() => {
@@ -258,7 +431,6 @@ export function UpdateEditor({
     if (st !== null) setSetActive(st === "active");
   }, [fmText, fmOriginal]);
 
-  // Practice-log preview: fetch on the preview step when connected.
   useEffect(() => {
     if (step !== "preview" || !practiceChange.trim() || !github) return;
     let cancelled = false;
@@ -302,10 +474,6 @@ export function UpdateEditor({
       ? bodyText
       : null;
 
-  // Phase 6: property edits ride the frontmatter-overrides path into
-  // the atomic commit; malformed originals commit the exact reviewed
-  // text instead. Basket additions merge into an edited
-  // evidence_sources list rather than being overwritten by it.
   const malformedExact =
     !mergeOverlay &&
     editor.frontmatterChanged &&
@@ -341,8 +509,6 @@ export function UpdateEditor({
         propertyOverrides,
         frontmatterText: editor.frontmatterText,
       }),
-    // references/sourceAdditions derive from selectedItems each render;
-    // keying on selectedKeys + body text keeps this stable enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       previewRaw, mergeOverlay, note, bodyKnown, baseBody, editedBody, outcome, depth, volatility,
@@ -352,12 +518,7 @@ export function UpdateEditor({
   );
 
   const finish = (reviewOutcome: ReviewOutcome, prUrl?: string) => {
-    // The edited body was submitted (PR or queued); the draft is done.
-    // Other outcomes keep it — nothing was submitted for the body.
     if (reviewOutcome === "updated") void editor.clearDraft();
-    /* A plain edit is not a review: it must not mark the week item
-     * done or stamp the reviewed map. Context edits (Review, or
-     * basket references waiting) record as before. */
     if (showContext)
       review.recordOutcome(note, reviewOutcome, {
         prUrl,
@@ -368,7 +529,6 @@ export function UpdateEditor({
     onDone(reviewOutcome);
   };
 
-  // A no-change review whose merge chose the older body is an update.
   const effectiveOutcome: "updated" | "no-change" =
     mergeOverlay && editedBody
       ? "updated"
@@ -580,7 +740,6 @@ export function UpdateEditor({
       }
     } catch (e) {
       if (e instanceof UpdateMergeNeededError) {
-        // Phase 4: combine versions first; draft stays untouched.
         setMergeContext(e.merge);
         setMergeOverlay(null);
         setStep("merge");
@@ -1010,7 +1169,8 @@ export function UpdateEditor({
           )}
           {error && (
             <p className="evidence-error" role="alert">{error}</p>
-          )}          <div className="update-actions pb-safe">
+          )}
+          <div className="update-actions pb-safe">
             <Button
               variant="primary"
               type="button"

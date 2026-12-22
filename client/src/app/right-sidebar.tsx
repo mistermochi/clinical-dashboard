@@ -1,9 +1,8 @@
-/* Right sidebar (moved verbatim from App.tsx, tranche B): resizer +
- * note actions slot + Properties / Evidence / Copilot / Outline /
- * Links / Basket sections, in that order. Rendered only with an
- * open note outside Settings (caller gates). */
-import { Suspense } from "react";
+/* Right sidebar: resizer + note actions slot + Properties / Evidence /
+ * Copilot / Outline / Links / Basket sections. */
+import { memo, Suspense, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { NoteDetails } from "../features/note/note-details";
+import type { ReviewStateApi } from "../features/review/review-state";
 import { headingSlug } from "../markdown";
 import { IconPanelRight } from "../ui/icons";
 import { IconButton } from "../ui/primitives";
@@ -13,18 +12,49 @@ import {
   RIGHT_PANEL_DEFAULT, RIGHT_PANEL_MAX, RIGHT_PANEL_MIN,
   clampRightPanelWidth,
 } from "./desktop-panel";
-import type { ShellState } from "./shell-state";
+import type { CopilotSlice } from "./shell-state";
+import type { CaptureInput, CaptureResult, DisplayNote, Notice } from "./types";
+import type { useVaultConnection } from "./use-vault-connection";
+import type { ShellPanels } from "./use-shell-panels";
+import type { Mode } from "./vault-merge";
 
-export function RightSidebar({ shell }: { shell: ShellState }) {
-  const { panels, scroll, topNote, notes, vault, evidenceFor, review, submitCapture, setNotice, copilot, insertCopilotText, basket, handleOpenNote, goMode } = shell;
-  if (!topNote) return null; // caller gates on an open note
+export interface RightSidebarProps {
+  panels: ShellPanels;
+  rightSidebarBodyRef: RefObject<HTMLDivElement | null>;
+  topNote: DisplayNote;
+  vault: ReturnType<typeof useVaultConnection>;
+  review: ReviewStateApi;
+  basketCount: number;
+  copilotSlice: CopilotSlice;
+  evidenceFor: string | null;
+  submitCapture: (input: CaptureInput) => Promise<CaptureResult>;
+  setNotice: Dispatch<SetStateAction<Notice | null>>;
+  handleOpenNote: (slug: string, heading?: string) => void;
+  goMode: (next: Mode) => void;
+}
+
+export const RightSidebar = memo(function RightSidebar({
+  panels,
+  rightSidebarBodyRef,
+  topNote,
+  vault,
+  review,
+  basketCount,
+  copilotSlice,
+  evidenceFor,
+  submitCapture,
+  setNotice,
+  handleOpenNote,
+  goMode,
+}: RightSidebarProps) {
   const {
     isFullDesktop, detailsOpen, setDetailsOpen, toggleRight, openSections,
     toggleSection, setNoteSidebarSlot, rightPanelW, setRightPanelW,
     rightDragRef, handleRightPanelDrag,
   } = panels;
-  const { rightSidebarBodyRef } = scroll;
-  const { connected, connection, bodies } = vault;
+  const { connected, connection, bodies, notes } = vault;
+  const { copilot, insertCopilotText } = copilotSlice;
+
   return (
     <>
         <PanelResizer
@@ -57,13 +87,13 @@ export function RightSidebar({ shell }: { shell: ShellState }) {
           <div className="right-sidebar-body" ref={rightSidebarBodyRef}>
             <div ref={setNoteSidebarSlot} className="note-sidebar-slot" />
             <NoteDetails
-              note={topNote ?? null}
+              note={topNote}
               allNotes={notes}
-              raw={topNote ? (bodies.get(topNote.repoPath)?.raw ?? null) : null}
+              raw={bodies.get(topNote.repoPath)?.raw ?? null}
               openSections={openSections}
               onToggleSection={toggleSection}
               evidenceContent={
-                topNote && evidenceFor === topNote.slug ? (
+                evidenceFor === topNote.slug ? (
                   <NoteEvidence
                     key={topNote.slug}
                     note={topNote}
@@ -80,18 +110,16 @@ export function RightSidebar({ shell }: { shell: ShellState }) {
                 )
               }
               copilotContent={
-                topNote ? (
-                  <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
+                <Suspense fallback={<p className="state-msg" role="status">Loading…</p>}>
                   <CopilotPanel
                     copilot={copilot}
                     noteTitle={topNote.title}
                     onInsert={insertCopilotText}
                     onOpenSettings={() => goMode("github")}
                   />
-                  </Suspense>
-                ) : null
+                </Suspense>
               }
-              basketCount={basket.items.length}
+              basketCount={basketCount}
               onOpenNote={(slug) => {
                 setDetailsOpen(false);
                 handleOpenNote(slug);
@@ -101,14 +129,14 @@ export function RightSidebar({ shell }: { shell: ShellState }) {
                   `[data-md-heading="${headingSlug(heading)}"]`,
                 );
                 if (target) target.scrollIntoView({ block: "start" });
-                else if (topNote) handleOpenNote(topNote.slug, heading);
+                else handleOpenNote(topNote.slug, heading);
                 if (!isFullDesktop) setDetailsOpen(false);
               }}
               basketContent={
                 <Suspense fallback={null}>
                   <BasketPanel
                     allNotes={notes}
-                    fixedNote={topNote ?? null}
+                    fixedNote={topNote}
                     github={connected ? connection : null}
                     onNotice={setNotice}
                   />
@@ -119,4 +147,4 @@ export function RightSidebar({ shell }: { shell: ShellState }) {
         </aside>
     </>
   );
-}
+});

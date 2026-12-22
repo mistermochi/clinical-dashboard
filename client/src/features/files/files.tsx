@@ -30,12 +30,10 @@ import { ShadcnButton as TreeButton } from "@/components/ui/button";
 import { FileTree, FileTreeFolder, FileTreeFile } from "@/components/ui/file-tree";
 import { REPO } from "../../app/helpers";
 import type { DisplayNote, Notice } from "../../app/types";
-import {
-  type GithubConnection,
-  liveNoteFromRaw,
-  parseFrontmatter,
-  slugify,
-} from "../../github";
+import { type GithubConnection, slugify } from "../../github/base";
+import { liveNoteFromRaw } from "../../github/vault";
+import { parseFrontmatter } from "../../github/frontmatter";
+
 import {
   Ic,
   IconChev,

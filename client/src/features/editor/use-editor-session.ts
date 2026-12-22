@@ -11,15 +11,10 @@
  * failure is named and never blocks typing. Reverting to the original
  * text deletes the draft. */
 import { type DisplayNote } from "../../app/types";
-import {
-  type GithubConnection,
-  type NoteSnapshot,
-  fetchNoteSnapshot,
-  fetchPullRequest,
-  fetchRepoFile,
-  parseFrontmatter,
-  slugify,
-} from "../../github";
+import { type GithubConnection, slugify } from "../../github/base";
+import { type NoteSnapshot, fetchNoteSnapshot, fetchPullRequest, fetchRepoFile } from "../../github/panel-prs";
+import { parseFrontmatter } from "../../github/frontmatter";
+
 import {
   type PendingImage,
   deleteDraft,

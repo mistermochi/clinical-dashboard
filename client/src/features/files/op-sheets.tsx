@@ -5,10 +5,9 @@
  * staged-note editor. Staging is local — nothing reaches GitHub
  * until Review → Open PR. */
 import "./files.css";
-import {
-  type GithubConnection,
-  fetchRepoFile,
-} from "../../github";
+import type { GithubConnection } from "../../github/base";
+import { fetchRepoFile } from "../../github/panel-prs";
+
 import { Button, Chip, ConfirmButton, Sheet, TextField } from "../../ui/primitives";
 import {
   SelectRoot,
@@ -881,5 +880,4 @@ export function ReviewSheet({
     </Sheet>
   );
 }
-
 

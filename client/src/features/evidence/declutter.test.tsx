@@ -2,7 +2,8 @@
  * Cite per audit P1-18, ≤2
  * badges), sticky basket bar, refine summary defaults.
  * Run: bun test declutter.test.tsx */
-import { type EvidenceItem as EvidenceItemData } from "../../evidence";
+import type { EvidenceItem as EvidenceItemData } from "../../evidence/types";
+
 import { BasketBar, saveBasket } from "./basket";
 import { EvidenceItem, cardBadges } from "./evidence-item";
 import { refineSummary } from "./evidence-view";

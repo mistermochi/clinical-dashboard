@@ -1,7 +1,8 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 751-969. */
 import "./inbox.css";
 import { type CaptureInput, type CaptureResult, type DisplayNote, FIELDS, KIND_LABEL_UI } from "../../app/types";
-import { type InboxIssue, type InboxKind, similarOpenIssues } from "../../github";
+import { type InboxIssue, type InboxKind, similarOpenIssues } from "../../github/inbox";
+
 import { IconArrow, IconFlag, IconLink, IconShield } from "../../ui/icons";
 import { Button, Chip, TextArea } from "../../ui/primitives";
 import { useEffect, useMemo, useRef, useState } from "react";

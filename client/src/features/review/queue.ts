@@ -23,7 +23,7 @@
  */
 import { dueLabel } from "../../app/helpers";
 import { type DisplayNote } from "../../app/types";
-import { type InboxIssue } from "../../github";
+import type { InboxIssue } from "../../github/inbox";
 
 export type QueueLens = "all" | "stale" | "stubs" | "weak" | "snoozed";
 

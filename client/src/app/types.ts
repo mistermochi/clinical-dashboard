@@ -1,6 +1,7 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 154-237. */
 import { type ApiResponse, api } from "../api";
-import { type CaptureDraft, type InboxIssue, type InboxKind } from "../github";
+import type { CaptureDraft, InboxIssue, InboxKind } from "../github/inbox";
+
 import { cap } from "../lib/text";
 import type { InsertMode } from "../lib/openrouter";
 /**

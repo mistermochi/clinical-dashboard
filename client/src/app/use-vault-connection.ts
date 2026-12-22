@@ -1,8 +1,16 @@
 /* Extracted verbatim from App root (refactor Pass 2); disconnect inbox/notice clearing moved to the App wrapper. */
 import { storageGet, storageSet, storageRemove } from "../storage";
 import { type VaultScope } from "../features/lookup/lookup";
-import { type GhStatus } from "../github";
-import { GH_NOTES_DIR, type GithubConnection, GithubError, type LiveNote, TOKEN_STORAGE_KEY, type RepoFile, type VaultAsset, type VaultEntry, fetchVaultNote, fetchVaultNotesBatch, fetchVaultTree, getRateLimit, normalizeToken, planIndexBatches, verifyToken } from "../github";
+import type { GhStatus } from "../github/base";
+
+import { GH_NOTES_DIR, type GithubConnection, type LiveNote, TOKEN_STORAGE_KEY } from "../github/base";
+import { GithubError } from "../github/errors";
+import { type RepoFile, type VaultEntry, fetchVaultNote, fetchVaultNotesBatch, fetchVaultTree, planIndexBatches } from "../github/vault";
+import type { VaultAsset } from "../image-resolve";
+import { getRateLimit } from "../github/transport";
+import { normalizeToken } from "../github/token";
+import { verifyToken } from "../github/diagnostics";
+
 import { clearVaultCache, loadCachedVault, pruneCachedBodies, pruneCachedImages, saveCachedBodies, saveCachedTree } from "../vault-cache";
 import { instantLabel, sleep } from "./helpers";
 import { type DisplayNote, type State, typeRank } from "./types";

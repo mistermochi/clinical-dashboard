@@ -1,34 +1,24 @@
 import { describe, expect, test } from "vitest";
 import { renderToString } from "react-dom/server";
-import { ShellAlerts } from "./shell-alerts";
-import type { ShellState } from "./shell-state";
+import { ShellAlerts, type ShellAlertsProps } from "./shell-alerts";
 
-/* Minimal shell slice ShellAlerts reads; cast past the full
- * ShellState wiring object. */
-function shellWith(over: Record<string, unknown>): ShellState {
+function alertsWith(over: Partial<ShellAlertsProps> = {}): ShellAlertsProps {
   return {
     notice: null,
     setNotice: () => {},
     mode: "notes",
-    vault: { ghError: null, setGhError: () => {} },
-    stateQuery: { isPending: false, isError: false, refetch: async () => {} },
+    ghError: null,
+    setGhError: () => {},
+    statePending: false,
+    stateError: false,
+    refetchState: async () => {},
     ...over,
-  } as unknown as ShellState;
+  };
 }
 
 describe("ShellAlerts", () => {
   test("API failure shows Could not load notes with a Retry button", () => {
-    const html = renderToString(
-      <ShellAlerts
-        shell={shellWith({
-          stateQuery: {
-            isPending: false,
-            isError: true,
-            refetch: async () => {},
-          },
-        })}
-      />,
-    );
+    const html = renderToString(<ShellAlerts {...alertsWith({ stateError: true })} />);
     expect(html).toContain("shell-alerts");
     expect(html).toContain("Could not load notes.");
     expect(html).toContain("Retry");
@@ -38,13 +28,9 @@ describe("ShellAlerts", () => {
   test("loading and notice render at shell level", () => {
     const html = renderToString(
       <ShellAlerts
-        shell={shellWith({
+        {...alertsWith({
           notice: { text: "Saved." },
-          stateQuery: {
-            isPending: true,
-            isError: false,
-            refetch: async () => {},
-          },
+          statePending: true,
         })}
       />,
     );
@@ -54,18 +40,17 @@ describe("ShellAlerts", () => {
   });
 
   test("GitHub error shows outside Settings, hidden inside it", () => {
-    const vault = { ghError: "GitHub unreachable", setGhError: () => {} };
     expect(
-      renderToString(<ShellAlerts shell={shellWith({ vault })} />),
+      renderToString(<ShellAlerts {...alertsWith({ ghError: "GitHub unreachable" })} />),
     ).toContain("GitHub unreachable");
     expect(
       renderToString(
-        <ShellAlerts shell={shellWith({ vault, mode: "github" })} />,
+        <ShellAlerts {...alertsWith({ ghError: "GitHub unreachable", mode: "github" })} />,
       ),
     ).toBe("");
   });
 
   test("nothing to report renders nothing (no layout strip)", () => {
-    expect(renderToString(<ShellAlerts shell={shellWith({})} />)).toBe("");
+    expect(renderToString(<ShellAlerts {...alertsWith()} />)).toBe("");
   });
 });

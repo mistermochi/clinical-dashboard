@@ -4,18 +4,11 @@
  * context + resolved retry, ref rejection retry/stop, offline queue
  * payload + sync merge, closed-PR record/restore fetch.
  * Run: bun test github-update-pr.test.ts */
-import {
-  type GithubConnection,
-  type UpdatePullRequestInput,
-  UpdateConflictError,
-  UpdateMergeNeededError,
-  buildProposedNote,
-  createUpdatePullRequest,
-  fetchNoteSnapshot,
-  fetchPullRequest,
-  fetchRepoFile,
-  parseFrontmatter,
-} from "./github";
+import type { GithubConnection } from "./github/base";
+import { type UpdatePullRequestInput, UpdateConflictError, UpdateMergeNeededError, buildProposedNote, createUpdatePullRequest } from "./github/update-pr";
+import { fetchNoteSnapshot, fetchPullRequest, fetchRepoFile } from "./github/panel-prs";
+import { parseFrontmatter } from "./github/frontmatter";
+
 import {
   frontmatterOverridesFor,
   mergeStages,

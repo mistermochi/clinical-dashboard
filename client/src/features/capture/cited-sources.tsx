@@ -4,7 +4,8 @@
  * record, so the list cannot go stale. Retraction flags are checked
  * on demand against Crossref (one request per DOI, capped). */
 import "./capture.css";
-import { crossrefCheck } from "../../evidence";
+import { crossrefCheck } from "../../evidence/citations";
+
 import { IconChev, IconExt } from "../../ui/icons";
 import { Badge, Button, Chip, TextField } from "../../ui/primitives";
 import { scanCitedSources, type CitableNote } from "./capture";

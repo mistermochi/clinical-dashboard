@@ -1,7 +1,10 @@
 /* Moved verbatim from App.tsx (refactor Pass 2): lines 4878-5051. */
 import "./settings.css";
 import { instantLabel, copyText } from "../../app/helpers";
-import { type DiagnosticStep, GH_REPO, type GhStatus, type GithubConnection, normalizeToken, testConnection, tokenFormatProblem, tokenStorageWarning } from "../../github";
+import { type DiagnosticStep, testConnection, tokenStorageWarning } from "../../github/diagnostics";
+import { GH_REPO, type GhStatus, type GithubConnection } from "../../github/base";
+import { normalizeToken, tokenFormatProblem } from "../../github/token";
+
 import type { CopilotSettings } from "../../lib/openrouter";
 import { storageGet, storageSet } from "../../storage";
 import { IconKey, IconSync } from "../../ui/icons";

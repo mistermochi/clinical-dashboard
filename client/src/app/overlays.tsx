@@ -1,9 +1,8 @@
-/* Shell overlays (moved verbatim from App.tsx, tranche B): quick-add
- * menu, status sheet, Pending tray, basket sheet, capture sheet,
- * quick-add uncertainty, staged editor and merge review. */
-import { Suspense, useState } from "react";
-import type { ShellState } from "./shell-state";
-import { GH_REPO } from "../github";
+/* Shell overlays: quick-add menu, status sheet, Pending tray, basket sheet,
+ * capture sheet, quick-add uncertainty, and merge review. */
+import { memo, Suspense, useState } from "react";
+import { GH_REPO } from "../github/base";
+
 import { folderPaths } from "../features/files/ops";
 import { frontmatterOverridesFor } from "../features/editor/merge";
 import { draftTitle } from "../features/pending/pending";
@@ -14,11 +13,49 @@ import { Sheet } from "../ui/primitives";
 import {
   BasketPanel, CaptureForm, CaptureSheet, MergeReview,
 } from "./lazy-screens";
+import type {
+  InboxSlice,
+  OverlaysSlice,
+  PendingSlice,
+  VaultSlice,
+} from "./shell-state";
+import type { useReviewSync } from "./use-review-sync";
+import type { Mode } from "./vault-merge";
 
-export function ShellOverlays({ shell }: { shell: ShellState }) {
-  const { quickAddMenu, setQuickAddMenu, statusSheetOpen, setStatusSheetOpen, pendingTrayOpen, setPendingTrayOpen, basketSheetOpen, setBasketSheetOpen, captureSource, setCaptureSource, mergeSheetOpen, setMergeSheetOpen, quickAdd, setQuickAdd, goMode, vault, inbox, filesSync, reviewSync, basket, pendingDrafts, pendingModel, pendingCount, state, stateQuery, refreshing, notes, visibleNotes, submitCapture, appendCapture, setNotice, handlePendingAction, handlePendingDiscard, openDraftFromTray } = shell;
-  const { connected, ghStatus, connection, bodies, vaultFiles, ensureBody, refreshLive } = vault;
+export interface ShellOverlaysProps {
+  overlays: OverlaysSlice;
+  vaultSlice: VaultSlice;
+  inboxSlice: InboxSlice;
+  pendingSlice: PendingSlice;
+  reviewSync: ReturnType<typeof useReviewSync>;
+  goMode: (next: Mode) => void;
+  refreshing: boolean;
+}
+
+export const ShellOverlays = memo(function ShellOverlays({
+  overlays,
+  vaultSlice,
+  inboxSlice,
+  pendingSlice,
+  reviewSync,
+  goMode,
+  refreshing,
+}: ShellOverlaysProps) {
+  const {
+    quickAddMenu, setQuickAddMenu, statusSheetOpen, setStatusSheetOpen,
+    pendingTrayOpen, setPendingTrayOpen, basketSheetOpen, setBasketSheetOpen,
+    captureSource, setCaptureSource, mergeSheetOpen, setMergeSheetOpen,
+    quickAdd, setQuickAdd, setNotice,
+  } = overlays;
+  const { vault, effective, state, stateQuery } = vaultSlice;
+  const { connected, ghStatus, connection, bodies, vaultFiles, ensureBody, refreshLive, notes } = vault;
+  const { visibleNotes } = effective;
+  const { inbox, submitCapture, appendCapture } = inboxSlice;
   const { inboxIssues, inboxSyncError, refreshInbox, syncQueuedCaptures } = inbox;
+  const {
+    filesSync, basket, pendingDrafts, pendingModel, pendingCount,
+    handlePendingAction, handlePendingDiscard, openDraftFromTray,
+  } = pendingSlice;
   const queuedMerge = reviewSync.mergeNeeded;
   const [captureDirty, setCaptureDirty] = useState(false);
   const [mergeDirty, setMergeDirty] = useState(false);
@@ -261,4 +298,4 @@ export function ShellOverlays({ shell }: { shell: ShellState }) {
           )}
         </>
   );
-}
+});

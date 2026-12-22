@@ -17,10 +17,9 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import {
-  fetchVaultImage,
-  type GithubConnection,
-} from "./github";
+import { fetchVaultImage } from "./github/vault";
+import type { GithubConnection } from "./github/base";
+
 import {
   buildAssetIndex,
   imageFilename,

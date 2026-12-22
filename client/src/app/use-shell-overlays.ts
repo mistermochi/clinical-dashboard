@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { shareParamsFromSearch, sharePrefill } from "../features/capture/share-params";
-import type { InboxIssue } from "../github";
+import type { InboxIssue } from "../github/inbox";
+
 import type { CaptureSource, EditorNoteState } from "./types";
 import type { Mode } from "./vault-merge";
 

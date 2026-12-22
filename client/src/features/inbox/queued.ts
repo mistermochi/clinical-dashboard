@@ -2,7 +2,8 @@
  * so the shell's inbox sync does not pull the Inbox screen into the
  * initial bundle. */
 import { type Pending } from "../../app/types";
-import { type CaptureDraft, type InboxKind, parseVaultPath } from "../../github";
+import type { CaptureDraft, InboxKind } from "../../github/inbox";
+import { parseVaultPath } from "../../github/vault";
 
 export interface QueuedCapture {
   pendingId: number;

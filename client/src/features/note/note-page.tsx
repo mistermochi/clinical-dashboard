@@ -2,7 +2,10 @@
 import { api } from "../../api";
 import { Highlighted, dueLabel, githubUrl } from "../../app/helpers";
 import { type CaptureInput, type CaptureResult, type DisplayNote, type Notice, type Outcome } from "../../app/types";
-import { type GithubConnection, type InboxIssue, addMonths, createInboxIssue, createIssue, createReviewPullRequest, reviewMonthsFor, specialtyLabel, todayLocal } from "../../github";
+import { type GithubConnection, addMonths, reviewMonthsFor, todayLocal } from "../../github/base";
+import { type InboxIssue, createInboxIssue, createIssue, specialtyLabel } from "../../github/inbox";
+import { createReviewPullRequest } from "../../github/panel-prs";
+
 import { headingSlug } from "../../markdown";
 import { IconExt } from "../../ui/icons";
 import { Button, ConfirmButton, Sheet } from "../../ui/primitives";

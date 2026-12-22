@@ -24,12 +24,7 @@
 // ACSQHC + NICE cover that cluster. To maintain: edit this one list,
 // re-verify the link, update verifiedOn.
 
-import {
-REGION_RANK,
-type EvidenceGroups,
-type EvidenceItem,
-type EvidenceRegion,
-} from "../../evidence";
+import { REGION_RANK, type EvidenceGroups, type EvidenceItem, type EvidenceRegion } from "../types";
 
 export interface LandmarkEntry {
   title: string;

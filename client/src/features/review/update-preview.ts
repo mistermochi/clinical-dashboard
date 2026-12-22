@@ -1,14 +1,10 @@
 import { type DisplayNote } from "../../app/types";
-import { type EvidenceItem } from "../../evidence";
-import {
-  type GithubConnection,
-  type MergeContext,
-  appendReferencesToNote,
-  buildUpdatedNote,
-  mergeEvidenceSources,
-  parseFrontmatter,
-  slugify,
-} from "../../github";
+import type { EvidenceItem } from "../../evidence/types";
+
+import { type GithubConnection, slugify } from "../../github/base";
+import type { MergeContext } from "../editor/merge";
+import { appendReferencesToNote, buildUpdatedNote, mergeEvidenceSources, parseFrontmatter } from "../../github/frontmatter";
+
 import { buildDiffModel } from "../editor/diff-model";
 import {
   type FrontmatterOverrides,

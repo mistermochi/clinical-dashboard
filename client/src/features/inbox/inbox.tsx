@@ -2,7 +2,9 @@
 import "./inbox.css";
 import { REPO, instantLabel, normText } from "../../app/helpers";
 import { type DisplayNote, KIND_LABEL_UI, type Notice, ageDays, ageLabel } from "../../app/types";
-import { type GithubConnection, type InboxIssue, type InboxKind, type IssueComment, addIssueComment, closeIssue, displayIssueBody, listIssueComments, reopenIssue, sortInboxIssues } from "../../github";
+import type { GithubConnection } from "../../github/base";
+import { type InboxIssue, type InboxKind, type IssueComment, addIssueComment, closeIssue, displayIssueBody, listIssueComments, reopenIssue, sortInboxIssues } from "../../github/inbox";
+
 import { Markdown } from "../../markdown";
 import { IconBook, IconCheck, IconChev, IconClock, IconComment, IconExt, IconFlag, IconLink, IconSync } from "../../ui/icons";
 import { Badge, Button, Chip, ConfirmButton, IconButton, ListRow, TextArea } from "../../ui/primitives";
