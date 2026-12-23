@@ -590,21 +590,21 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .mdx-editor .mdxeditor-toolbar button {
   border-radius: var(--radius-md);
 }
-.mdx-editor--page .mdx-editor-content,
-.mdx-editor--page [contenteditable] {
+/* Root editor only (.mdx-editor-content): a bare [contenteditable]
+ * selector also matches every table cell's nested editor, giving each
+ * cell page padding (96px bottom) and min-height — the tall-row bug. */
+.mdx-editor--page .mdx-editor-content {
   max-width: var(--column);
   margin: 0 auto;
   padding: 20px 24px 96px;
   min-height: 100%;
 }
 @media (max-width: 760px) {
-  .mdx-editor--page .mdx-editor-content,
-  .mdx-editor--page [contenteditable] {
+  .mdx-editor--page .mdx-editor-content {
     padding: 16px 16px 96px;
   }
 }
-.mdx-editor .mdx-editor-content,
-.mdx-editor [contenteditable] {
+.mdx-editor .mdx-editor-content {
   color: var(--text);
   caret-color: var(--accent);
   font-family: inherit;
@@ -620,7 +620,7 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 /* MDXEditor content typography: Tailwind preflight resets headings
  * and lists, and MDXEditor relies on browser defaults, so without
  * this the editor renders flat. Mirror the reading view (.md). */
-.mdx-editor [contenteditable] { font-size: var(--fs-16-5); line-height: 1.6; overflow-wrap: break-word; }
+.mdx-editor .mdx-editor-content { font-size: var(--fs-16-5); line-height: 1.6; overflow-wrap: break-word; }
 .mdx-editor [contenteditable] > *:first-child { margin-top: 0; }
 .mdx-editor [contenteditable] p { margin: 0 0 12px; }
 .mdx-editor [contenteditable] h1,
@@ -649,9 +649,62 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .mdx-editor [contenteditable] li[role="checkbox"] { list-style: none; }
 .mdx-editor [contenteditable] blockquote { margin: 0 0 14px; padding: 2px 0 2px 18px; border-left: 3px solid var(--border-strong); }
 .mdx-editor [contenteditable] hr { border: none; border-top: 1px solid var(--border-strong); margin: 24px 0; }
-.mdx-editor [contenteditable] table { border-collapse: collapse; margin: 0 0 16px; font-size: var(--fs-15); line-height: 1.55; }
+/* Tables mirror read mode (.md-table: 13px/1.4, 5px 8px cells,
+ * sideways scroll on narrow screens) instead of MDXEditor's defaults
+ * (table-layout: fixed + height: 100% squeezed columns to ~84px on
+ * phone, broke words mid-syllable and stretched rows to fill the
+ * editor height; 2rem tool gutters ate another 64px). The table
+ * itself becomes the scroll container; thead/tbody render as inner
+ * tables sized to content with a full-width floor, so narrow tables
+ * fill the column and wide ones scroll like read mode. */
+.mdx-editor [contenteditable] table {
+  display: block; overflow-x: auto; max-width: 100%; width: 100%; height: auto;
+  margin: 0 0 16px; font-size: var(--fs-13); line-height: 1.4;
+  scrollbar-width: thin;
+}
+.mdx-editor [contenteditable] table > thead,
+.mdx-editor [contenteditable] table > tbody {
+  display: table; width: max-content; min-width: 100%;
+  border-collapse: collapse; table-layout: fixed;
+}
 .mdx-editor [contenteditable] th,
-.mdx-editor [contenteditable] td { padding: 8px 12px; text-align: left; vertical-align: top; }
+.mdx-editor [contenteditable] td {
+  padding: 5px 8px; text-align: left; vertical-align: top;
+  overflow-wrap: normal; word-break: normal; hyphens: none;
+}
+.mdx-editor [contenteditable] td > div > p,
+.mdx-editor [contenteditable] th > div > p { margin: 0; }
+/* Tool gutters (row/column handles): slim, no cell minimum. */
+.mdx-editor [contenteditable] table > thead > tr > th:first-child,
+.mdx-editor [contenteditable] table > thead > tr > th:last-child,
+.mdx-editor [contenteditable] table > tbody > tr > td:first-child,
+.mdx-editor [contenteditable] table > tbody > tr > td:last-child,
+.mdx-editor [contenteditable] table > tbody > tr > th:first-child,
+.mdx-editor [contenteditable] table > tbody > tr > th:last-child {
+  min-width: 0; width: 20px; padding: 2px 0; border: none; background: none;
+}
+/* Column-tool header row: just the triggers, no empty height. */
+.mdx-editor [contenteditable] table > thead > tr > th {
+  padding: 0 8px; height: 20px; width: var(--mdx-table-col, 190px); background: none; border: none; text-align: center;
+}
+.mdx-editor [contenteditable] table > thead button { padding: 1px; line-height: 1; }
+/* Fixed layout takes column widths from the first row of each inner
+ * table: data columns 160px (scroll instead of squeeze), gutters 20px. */
+.mdx-editor [contenteditable] table > tbody > tr:first-child > th:not(:first-child):not(:last-child),
+.mdx-editor [contenteditable] table > tbody > tr:first-child > td:not(:first-child):not(:last-child) { width: var(--mdx-table-col, 190px); }
+.mdx-editor [contenteditable] table > tbody > tr > td:first-child button,
+.mdx-editor [contenteditable] table > tbody > tr > td:last-child button,
+.mdx-editor [contenteditable] table > thead button {
+  padding: 1px; line-height: 1; min-width: 0; min-height: 0; width: 18px; height: 18px;
+}
+.mdx-editor [contenteditable] table button svg { width: 14px; height: 14px; }
+.mdx-editor [contenteditable] table > tbody > tr:last-child > td { padding: 1px 8px; }
+.mdx-editor [contenteditable] table > tbody > tr > th { font-weight: 700; }
+@media (max-width: 760px) {
+  /* Phone: narrower columns so the next column peeks in, signalling
+   * sideways scroll, closer to read mode's fit. */
+  .mdx-editor [contenteditable] table { --mdx-table-col: 138px; }
+}
 .mdx-editor [contenteditable] strong { font-weight: 700; }
 .mdx-code-block { background: var(--panel-bg); border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 14px; }
 .mdx-code-block-lang { color: var(--dim); font-size: var(--fs-12, 12px); padding: 6px 12px 0; }

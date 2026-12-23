@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import MdxEditor from "./features/editor/mdx-editor";
 import { DiffReview } from "./features/editor/diff-review";
+import { Markdown } from "./markdown";
 import "./theme.css";
 const SAMPLE = `# Acne vulgaris
 
@@ -36,6 +37,21 @@ Intro with **bold**, *italic*, \`inline code\`, [[Rosacea]], [[Topical Corticost
 |---|---|---|
 | Adapalene | [[Rosacea]] | Irritation |
 | Oral isotretinoin | Severe / scarring | [[Topical Corticosteroid\|steroid]] caution |
+
+## Leg ulcer comparison
+
+| Assessment | Venous | Arterial |
+|---|---|---|
+| Site | Gaiter area, medial malleolus | Toes, heel, lateral leg, pressure points |
+| Pain | Aching, worse standing, relieved by elevation | Severe, worse at night, relieved by dependency |
+| Surrounding skin | Haemosiderin deposition, lipodermatosclerosis, varicose eczema | Shiny, hairless, cool, pale on elevation |
+| Pulses | Present | Absent or reduced, ABPI < 0.8 |
+| Risk factors | Previous DVT, varicose veins, obesity, prolonged standing | Smoking, diabetes, hypertension, hyperlipidaemia |
+
+| Drug | Dose | Frequency | Duration | Monitoring | Notes |
+|---|---|---|---|---|---|
+| Metformin | 500 mg | BD | Ongoing | eGFR yearly | With food |
+| Gliclazide | 80 mg | Daily | Ongoing | HbA1c 3-monthly | Hypoglycaemia risk |
 
 > Counsel on adherence: visible change takes weeks, not days.
 
@@ -80,6 +96,10 @@ function Preview() {
         onCursorChange={setCursor}
         onOpenNote={(slug, heading) => setLog(`open:${slug}${heading ? "#" + heading : ""}`)}
       />
+      </div>
+      <h2 style={{ fontSize: 16 }}>Read mode (same markdown)</h2>
+      <div data-testid="preview-read" style={{ padding: "0 16px" }}>
+        <Markdown source={value} notes={NOTES} repoPath="clinical/condition/derm/Acne vulgaris.md" />
       </div>
       <h2 style={{ fontSize: 16 }}>Save diff vs original</h2>
       <DiffReview before={SAMPLE} after={value} />
