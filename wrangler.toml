@@ -1,0 +1,44 @@
+# Clinical Dashboard — Cloudflare Worker + static assets + D1.
+# Docs: https://developers.cloudflare.com/workers/wrangler/configuration/
+
+name = "clinical-dashboard"
+main = "src/index.ts"
+account_id = "b47b4d73e0d2563ce8be8a56f2f990d5"
+compatibility_date = "2025-12-01"
+
+# Built panel (npm run build -> dist/). run_worker_first keeps /api/*
+# on the Worker instead of the SPA fallback.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/assets/*"]
+
+# D1 database. One-time setup (see README):
+#   npx wrangler d1 create clinical-dashboard
+# then paste the printed database_id below, replacing the placeholder.
+[[d1_databases]]
+binding = "DB"
+database_name = "clinical-dashboard"
+database_id = "9ebed2fb-1639-4198-a7d3-6b0846f00c48"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
+
+# Optional Cloudflare Access gate for /api/* (strongly recommended —
+# see README "Lock it down"). After creating the Access application,
+# uncomment and fill in:
+# [vars]
+# ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"
+# ACCESS_AUD = "the-application-audience-tag"
+
+# Evidence automation Phase 0+1 (spec 2026-12-17)
+[triggers]
+crons = ["0 1 * * 1"] # weekly Mon 09:00 HKT
+
+# R2 document store: create the bucket first (dashboard R2 > Create bucket
+# "clinical-dashboard-docs", or: npx wrangler r2 bucket create clinical-dashboard-docs).
+[[r2_buckets]]
+binding = "DOCS"
+bucket_name = "clinical-dashboard-docs"
