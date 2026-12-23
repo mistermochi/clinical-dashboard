@@ -669,19 +669,26 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 }
 .mdx-editor [contenteditable] th,
 .mdx-editor [contenteditable] td {
+  box-sizing: border-box;
   padding: 5px 8px; text-align: left; vertical-align: top;
   overflow-wrap: normal; word-break: normal; hyphens: none;
+}
+/* Data-cell borders in the app token, incl. the last column's right
+ * edge. Select by data-tool-cell, not position: body rows have a
+ * left tool gutter but NO right one, so :last-child is the last
+ * data column — positional gutter rules stripped its border and
+ * padding (missing right border, text flush to the edge). */
+.mdx-editor [contenteditable] table > tbody > tr:not(:last-child) > th:not([data-tool-cell="true"]),
+.mdx-editor [contenteditable] table > tbody > tr:not(:last-child) > td:not([data-tool-cell="true"]) {
+  border: 1px solid var(--border);
 }
 .mdx-editor [contenteditable] td > div > p,
 .mdx-editor [contenteditable] th > div > p { margin: 0; }
 /* Tool gutters (row/column handles): slim, no cell minimum. */
 .mdx-editor [contenteditable] table > thead > tr > th:first-child,
 .mdx-editor [contenteditable] table > thead > tr > th:last-child,
-.mdx-editor [contenteditable] table > tbody > tr > td:first-child,
-.mdx-editor [contenteditable] table > tbody > tr > td:last-child,
-.mdx-editor [contenteditable] table > tbody > tr > th:first-child,
-.mdx-editor [contenteditable] table > tbody > tr > th:last-child {
-  min-width: 0; width: 20px; padding: 2px 0; border: none; background: none;
+.mdx-editor [contenteditable] table > tbody > tr > [data-tool-cell="true"] {
+  min-width: 20px; max-width: 20px; width: 20px; padding: 2px 0; border: none; background: none;
 }
 /* Column-tool header row: just the triggers, no empty height. */
 .mdx-editor [contenteditable] table > thead > tr > th {
@@ -690,10 +697,9 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .mdx-editor [contenteditable] table > thead button { padding: 1px; line-height: 1; }
 /* Fixed layout takes column widths from the first row of each inner
  * table: data columns 160px (scroll instead of squeeze), gutters 20px. */
-.mdx-editor [contenteditable] table > tbody > tr:first-child > th:not(:first-child):not(:last-child),
-.mdx-editor [contenteditable] table > tbody > tr:first-child > td:not(:first-child):not(:last-child) { width: var(--mdx-table-col, 190px); }
-.mdx-editor [contenteditable] table > tbody > tr > td:first-child button,
-.mdx-editor [contenteditable] table > tbody > tr > td:last-child button,
+.mdx-editor [contenteditable] table > tbody > tr:first-child > th:not([data-tool-cell="true"]),
+.mdx-editor [contenteditable] table > tbody > tr:first-child > td:not([data-tool-cell="true"]) { width: var(--mdx-table-col, 190px); }
+.mdx-editor [contenteditable] table > tbody > tr > [data-tool-cell="true"] button,
 .mdx-editor [contenteditable] table > thead button {
   padding: 1px; line-height: 1; min-width: 0; min-height: 0; width: 18px; height: 18px;
 }
@@ -704,6 +710,20 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
   /* Phone: narrower columns so the next column peeks in, signalling
    * sideways scroll, closer to read mode's fit. */
   .mdx-editor [contenteditable] table { --mdx-table-col: 138px; }
+  /* Tables with <=3 data columns (5 cells incl. tool gutters) fit the
+   * container like read mode instead of scrolling: fixed 138px
+   * columns + gutters overflowed, clipping the first column at rest
+   * and pushing the last column's right border/padding off-screen.
+   * Column width is a share of the editor width (cqw; container =
+   * contenteditable), minus gutters/borders. Wider tables keep
+   * 138px columns and the scroll peek. */
+  .mdx-editor [contenteditable] { container-type: inline-size; }
+  .mdx-editor [contenteditable] table:has(> tbody > tr:first-child > :nth-child(4)):not(:has(> tbody > tr:first-child > :nth-child(5))) {
+    --mdx-table-col: calc((100cqw - 48px) / 2);
+  }
+  .mdx-editor [contenteditable] table:has(> tbody > tr:first-child > :nth-child(5)):not(:has(> tbody > tr:first-child > :nth-child(6))) {
+    --mdx-table-col: calc((100cqw - 48px) / 3);
+  }
 }
 .mdx-editor [contenteditable] strong { font-weight: 700; }
 .mdx-code-block { background: var(--panel-bg); border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 14px; }
