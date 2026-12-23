@@ -1,7 +1,7 @@
 // Review-loop update PR: safe atomic commit and conflict handling (split from github.ts).
 
 import { diffLines } from "diff";
-import { applyFrontmatterOverrides, type FrontmatterOverrides, type MergeContext } from "../features/editor/merge";
+import { applyFrontmatterOverrides, type FrontmatterOverrides, type MergeContext } from "../lib/merge-primitives";
 import { GH_REPO, slugify, type CreatedLink, type GithubConnection } from "./base";
 import { GithubError } from "./errors";
 import { PRACTICE_LOG_PATH, appendPracticeChange, buildUpdatedNote, appendReferencesToNote, mergeEvidenceSources, parseFrontmatter, type BuiltNoteUpdate, type FrontmatterChange } from "./frontmatter";

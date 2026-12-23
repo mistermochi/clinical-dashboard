@@ -13,7 +13,5 @@
 
 @import "./styles/tokens.css";
 @import "./styles/markdown.css";
-@import "./styles/shell.css";
+@import "./styles/design-system.css";
 @import "./styles/editor-review.css";
-@import "./styles/redesign.css";
-@import "./styles/shadcn-overrides.css";

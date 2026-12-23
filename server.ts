@@ -1,10 +1,10 @@
 import express, { type Express, type Response } from "express";
 import multer from "multer";
 import path from "node:path";
-import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { accessTokenAllowed, type AccessEnv } from "./src/access";
 import { applyMigrations, D1Shim } from "./src/db-shim";
+import { startScheduler } from "./src/scheduler";
 import {
   executeActionCore,
   getDocumentSectionsCore,
@@ -14,6 +14,7 @@ import {
   type DbWithBatch,
   type DocumentBlobStore,
 } from "./src/server-core";
+import { createLocalBlobStore } from "./src/local-blob-store";
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
@@ -144,7 +145,8 @@ export function createApiApp({
 /** Attach static asset serving with SPA fallback (404ing missing /assets/* chunks). */
 export function attachStaticFallback(app: Express, distDir = path.resolve("dist")): void {
   const safeDist = path.resolve(distDir);
-  app.use(express.static(safeDist));
+  // Only serve static assets from /assets/ to avoid capturing SPA routes
+  app.use("/assets/", express.static(path.join(safeDist, "assets")));
   app.use((req, res, next) => {
     if (req.method !== "GET" || req.path.startsWith("/api/")) {
       next();
@@ -154,12 +156,12 @@ export function attachStaticFallback(app: Express, distDir = path.resolve("dist"
       res.status(404).send("Asset not found");
       return;
     }
-    const indexHtml = path.join(safeDist, "index.html");
-    if (fs.existsSync(indexHtml)) {
-      res.sendFile(indexHtml);
-    } else {
-      res.status(404).send("Not found");
-    }
+    // Use relative path with root option to serve index.html for SPA routes
+    res.sendFile("index.html", { root: safeDist }, (err) => {
+      if (err) {
+        res.status(404).send("Not found");
+      }
+    });
   });
 }
 
@@ -168,14 +170,24 @@ async function startServer() {
   const db = new D1Shim(dbPath);
   await applyMigrations(db);
 
+  // Start surveillance scheduler in production (persistent database)
+  if (dbPath !== ":memory:") {
+    startScheduler(db);
+  }
+
+  setupGracefulShutdown(db);
+
   const accessEnv: AccessEnv = {
     ACCESS_TEAM_DOMAIN: process.env.ACCESS_TEAM_DOMAIN,
     ACCESS_AUD: process.env.ACCESS_AUD,
   };
 
+  // Use persistent blob store in production (DATABASE_PATH set), in-memory for dev
+  const blobStore = dbPath !== ":memory:" ? createLocalBlobStore() : createMemoryBlobStore();
+
   const app = createApiApp({
     db,
-    blobStore: createMemoryBlobStore(),
+    blobStore,
     accessEnv,
   });
 
@@ -219,6 +231,18 @@ async function startServer() {
       `Clinical Dashboard listening on http://${HOST}:${PORT} (${isProd ? "production" : "dev"})`,
     );
   });
+}
+
+/** Graceful shutdown handler for scheduler and database. */
+function setupGracefulShutdown(db: D1Shim): void {
+  const shutdown = () => {
+    console.log("[server] Shutting down...");
+    import("./src/scheduler").then(({ stopScheduler }) => stopScheduler());
+    db.close();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }
 
 const isMain =
