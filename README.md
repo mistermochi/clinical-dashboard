@@ -70,14 +70,16 @@ client/
     App.tsx                           Shell composition over memoised per-domain slices
     app/                              Domain slices, effective-vault selector, routing,
                                       shell chrome/panels/overlays, sync hooks
-    components/ui/                    Radix-backed UI primitives
+    components/ui/                    Radix-backed UI primitives (badge, button, collapsible,
+                                      dialog, dropdown-menu, file-tree, input, select,
+                                      separator, sheet, tabs, textarea)
     evidence/                         Deterministic evidence-search engine modules (direct imports)
     features/                         Feature surfaces + co-located CSS:
                                       capture, copilot, editor (unified NoteEditor + MDXEditor),
                                       evidence, files, inbox, lookup, note, notes,
                                       pending, review, settings, study
     github/                           Browser-direct GitHub API modules (direct imports)
-    lib/                              Pure lower-layer helpers (text, note-links, openrouter)
+    lib/                              Pure lower-layer helpers (text, note-links, openrouter, utils)
     markdown.tsx + markdown/          Read-only Obsidian-flavoured markdown renderer
     styles/ + theme.css               Design tokens, shell, markdown, editor/review CSS
     ui/                               App shell, icons, modal trap, primitives, error boundary
@@ -102,7 +104,8 @@ docs/architecture.md                  Architecture, state map, contributor guide
 ## Contributing & CI
 
 - `.github/workflows/ci.yml` runs on PRs to `main` using Node 24: `npm ci` → `npm run typecheck` → `npm run check:structure` → `npm test` → `npm run build`.
+- `.github/workflows/deploy.yml` runs on pushes to `main` using Node 24 with the same automated verification and build pipeline.
 - **Import discipline**: Import directly from `client/src/github/*` and `client/src/evidence/*` submodules (the old barrel shims were removed). Keep `client/src/lib/` and `client/src/evidence/` free of imports from `app/` or `features/`.
 - **Storage discipline**: Use `STORAGE_KEYS` and helpers in `client/src/storage.ts`; direct `localStorage.` calls elsewhere fail `npm run check:structure`.
-- **Editor discipline**: All note editing (live, review, and staged) goes through `client/src/features/editor/note-editor.tsx` backed by MDXEditor.
-- **Deployment note**: The repository was migrated off Cloudflare Workers onto Express (`server.ts`). `.github/workflows/deploy.yml` still contains legacy `wrangler` steps and must be updated for your target Node/Express hosting environment before automated deploys to `main` will succeed.
+- **Editor discipline**: All note editing (live, review, and staged) goes through `client/src/features/editor/note-editor.tsx` backed by MDXEditor with a single unified header slot in `ShellHeader`.
+- **UI design discipline**: Dialogs, sheets, menus, tabs, and status overlays use shadcn/ui primitives backed by Radix UI and Tailwind CSS tokens, avoiding legacy custom overlay CSS.

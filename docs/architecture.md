@@ -1,6 +1,6 @@
 # Architecture and State Map
 
-How **Clinical Notes** is structured, where every piece of state lives, and the conventions that guide future development. Written against the current codebase after the structural refactors (Express single runtime, per-domain shell slices, centralized effective-vault selector, unified MDXEditor `NoteEditor`, and direct submodule imports). When this document and the code disagree, the code wins — update this doc in the same PR.
+How **Clinical Notes** is structured, where every piece of state lives, and the conventions that guide future development. Written against the current codebase after the structural refactors (Express single runtime, per-domain shell slices, centralized effective-vault selector, unified MDXEditor `NoteEditor`, direct submodule imports, and unified shadcn/ui overlay and view restyling). When this document and the code disagree, the code wins — update this doc in the same PR.
 
 ## System overview
 
@@ -26,7 +26,7 @@ Three boundaries, one direction of truth:
 | Production start | `NODE_ENV=production npm start` → `tsx server.ts` serves `dist/` and `/api/*` |
 | Editor dev harness | `/preview.html` (`client/preview.html` + `client/src/preview-main.tsx`), dev-only, excluded from `dist/` |
 | Typechecking | `tsconfig.client.json` (strict React/Vite client) and `tsconfig.server.json` (`server.ts`, `src/**/*`, `shared/**/*`, `tests/**/*`, `scripts/**/*`) |
-| Testing | `npm test` runs `vitest run client/src` (43 suites, 381 tests) and `vitest run --root . tests` (2 suites, 13 tests) |
+| Testing | `npm test` runs `vitest run client/src` (46 suites, 406 tests) and `vitest run --root . tests` (2 suites, 13 tests) for 48 suites and 419 tests in total |
 
 `server.ts` exports `createApiApp()`, `createMemoryBlobStore()`, and `attachStaticFallback()` so tests mount the real Express router over an ephemeral loopback port without spawning a subprocess.
 
@@ -70,12 +70,15 @@ useFilesSync(), scoreQueue(), studyBatches(), LeftPanel, MainPane, RightSidebar
 
 `useStagedFiles()` (`client/src/features/files/staged.ts`) is mounted once in `App.tsx` and synced across tabs via a custom window event and the `storage` event. `useFilesSync()` (`client/src/app/use-files-sync.ts`) receives `staged` and `effective` and focuses solely on PR submission, link-plan drift checks, outbox syncing, and merge detection.
 
-### 3. Unified MDXEditor note editor (`client/src/features/editor/note-editor.tsx`)
+### 3. Unified MDXEditor note editor and reader symmetry
 
-All note editing paths now converge on one lazy-loaded component (`NoteEditor` in `client/src/app/lazy-screens.tsx`) backed by `MarkdownEditor` / `mdx-editor.tsx`:
+All note editing paths converge on one lazy-loaded component (`NoteEditor` in `client/src/app/lazy-screens.tsx`) backed by `MarkdownEditor` / `mdx-editor.tsx`:
 
-- **Staged path** (when `stagedContent !== null`): renders `StagedNoteEditor` with the exact same `.note-editor--inline` header, discard confirmation, `PropertiesEditor`, and `MarkdownEditor` (MDXEditor). Saves straight back into `files.staged.v1`.
+- **Single unified header slot**: Note editing mounts its controls directly into the persistent `ShellHeader` via the `editorHeaderSlot` portal (`title`, status pill, `Cancel`, and `Done` buttons). This completely eliminates redundant double header bars on both desktop and mobile viewports.
+- **Reader and editor column symmetry**: The editor's writing area is centered and constrained to match the reading view width, flanked by a flat hairline toolbar and a responsive Properties toggle drawer (`SlidersHorizontal`) on mobile.
+- **Staged path** (when `stagedContent !== null`): renders `StagedNoteEditor` with the unified header controls, discard confirmation, `PropertiesEditor`, and `MarkdownEditor` (MDXEditor). Saves straight back into `files.staged.v1`.
 - **Live / review path** (when `stagedContent === null`): renders `LiveNoteEditor` using `useEditorSession()` (IndexedDB drafts, snapshot SHAs, PR branch reuse, closed-PR restore), `PropertiesEditor`, `PendingImagesBar`, `MarkdownEditor` (MDXEditor), `DiffReview`, and lazy `MergeReview`. Plain edits show only the diff; review-context edits (or edits with basket items) reveal outcomes, basket references, practice-change log preview, and date updates.
+- **Restructured note reading view** (`client/src/features/note/note-page.tsx`, `note-details.tsx`): Features an unboxed metadata header, overdue & open gaps indicators, inline action bar with touch-friendly icon buttons on mobile, collapsible Open Gaps section, and a 3-tab `NoteDetails` panel (Properties, References, Linked / Outlines).
 
 The legacy separate `features/review/update-editor.tsx` and `features/files/staged-inline-editor.tsx` components have been removed.
 
@@ -87,6 +90,14 @@ Consumers import directly from submodules under:
 - `client/src/evidence/*`: `types`, `concepts`, `query`, `region`, `ranking`, `pubmed`, `proposals`, `openalex`, `magic`, `guideline-sites`, `citations`, `cache`, `search`, `europepmc`, `transport`, `text`, `data/landmarks`.
 
 The old `client/src/github.ts` and `client/src/evidence.ts` re-export shims were removed so imports reflect the actual dependency graph. (`client/src/markdown.tsx` remains the read-only markdown renderer entrypoint over `markdown/{prepare,shared,inline,blocks}` — kept intentionally separate from MDXEditor.)
+
+### 5. Cohesive shadcn/ui foundation and modernized overlays
+
+All modals, sheets, drawers, tabs, and action popups across the shell share a common design system based on shadcn/ui primitives (`client/src/components/ui/` backed by Radix UI and Tailwind CSS tokens):
+
+- **Status popup & Quick Add** (`client/src/app/overlays.tsx`): Built with shadcn components (`Sheet variant="menu"`, `ShadcnBadge`, repository/branch indicators, direct pending changes shortcut button, animated refresh states, and clean card action rows). Legacy custom `.status-sheet-state`, `.quick-add-menu`, and `.quick-add-option` CSS classes were pruned.
+- **Inbox & Inbox Detail** (`client/src/features/inbox/`): Redesigned with shadcn `Dialog`, `Sheet`, `Tabs`, `ShadcnBadge`, and `Separator`.
+- **Settings Panel** (`client/src/features/settings/`): Redesigned with shadcn tabs, cards, and accessible form controls.
 
 ## Module map
 
@@ -111,7 +122,7 @@ The old `client/src/github.ts` and `client/src/evidence.ts` re-export shims were
   - `study/` — study batch grouping inside Review
 - `client/src/lib/` — pure lower-layer helpers (no imports from `app/` or `features/`): `text.ts`, `note-links.ts`, `openrouter.ts`, `utils.ts`
 - `client/src/ui/` — `app-shell.tsx`, `primitives.tsx`, `icons.tsx`, `modal-trap.ts`, `select.tsx`, `settings-fields.tsx`, `sheet.tsx`, `error-boundary.tsx`
-- `client/src/components/ui/` — Radix-based UI primitives (`badge`, `button`, `collapsible`, `dialog`, `dropdown-menu`, `file-tree`, `select`, `separator`, `sheet`)
+- `client/src/components/ui/` — Radix-based UI primitives (`badge`, `button`, `collapsible`, `dialog`, `dropdown-menu`, `file-tree`, `input`, `select`, `separator`, `sheet`, `tabs`, `textarea`)
 - `client/src/styles/` + `client/src/theme.css` — ordered CSS layers (`tokens`, `markdown`, `shell`, `editor-review`, `redesign`, `shadcn-overrides`)
 - Server (`server.ts` + `src/`): `access.ts`, `actions.ts`, `actions/{shared,state,review,outbox,evidence,documents}.ts`, `db-shim.ts`, `server-core.ts`, `surveillance.ts`
 
@@ -183,7 +194,7 @@ Heavy surfaces load lazily and stay mounted after first visit (`client/src/app/l
 
 ## Structural guardrails & testing
 
-Run `npm run check:structure` (`scripts/check-structure.mjs`) to verify all 180 source files have:
+Run `npm run check:structure` (`scripts/check-structure.mjs`) to verify all 187 source files have:
 
 1. Zero circular dependencies across `client/src`, `src`, and `shared`.
 2. Zero direct `localStorage.` calls outside `client/src/storage.ts` and `client/src/github/diagnostics.ts`.
@@ -192,12 +203,13 @@ Run `npm run check:structure` (`scripts/check-structure.mjs`) to verify all 180 
 
 Tests (`npm test`):
 
-- **Client** (`vitest run client/src`): 43 files, 381 tests covering shell components, routing, note stack, effective-vault/files ops/links/trash/bulk, editor reconcile/merge/properties/wikilink/inline-edit, GitHub PR/diagnostics/batch paths, capture, copilot, pending tray, and evidence extraction/sectioning.
+- **Client** (`vitest run client/src`): 46 files, 406 tests covering shell components, routing, note stack, effective-vault/files ops/links/trash/bulk, editor reconcile/merge/properties/wikilink/inline-edit, GitHub PR/diagnostics/batch paths, capture, copilot, pending tray, evidence extraction/sectioning, note details, inbox, and settings panels.
 - **Server** (`vitest run --root . tests`): 2 files, 13 tests covering `applyMigrations()` idempotency, all action handlers, Express HTTP routing, missing `/assets/*` 404 fallback, Access JWT gate rejection, and surveillance deduplication.
+- **Total**: 48 test files, 419 tests passing.
 
 ## Known gaps & future work
 
-- **Deploy workflow needs updating for Express**: `.github/workflows/deploy.yml` still runs legacy Cloudflare `wrangler d1 migrations apply` and `wrangler deploy` steps even though `wrangler.toml`, `src/index.ts`, and `tsconfig.worker.json` were removed. Replace those steps with your Node/Express deployment pipeline.
+- **Deployment pipeline**: Both `.github/workflows/ci.yml` and `.github/workflows/deploy.yml` run the Node 24 verification and build pipeline (`npm ci` → `npm run typecheck` → `npm run check:structure` → `npm test` → `npm run build`). When deploying to production hosts (e.g. Google Cloud Run, Fly.io, or VPS), run `NODE_ENV=production npm start` or use a minimal Node container around `server.ts` and `dist/`.
 - **In-memory document blobs & default `:memory:` SQLite**: `server.ts` stores uploaded PDF/section blobs in memory (`createMemoryBlobStore()`), and SQLite defaults to `:memory:` when `DATABASE_PATH` is unset. Add a persistent `DocumentBlobStore` (disk or object storage) if ingested PDFs must survive restarts, and set `DATABASE_PATH` in production.
 - **No scheduled surveillance trigger in Express**: Removing Cloudflare Workers removed the automatic weekly cron trigger (`0 1 * * 1`). Surveillance still runs on demand via the `runSurveillanceNow` action; attach an external scheduler or `node-cron`/timer if automatic weekly runs are needed.
 - **Cloudflare Access is optional/unconfigured by default**: Set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in production to lock down `/api/*`.

@@ -32,10 +32,6 @@
   border-radius: var(--radius-pill); background: var(--flag); color: var(--bg);
   font-size: var(--fs-11-5); font-weight: 700; line-height: 20px; text-align: center;
 }
-.status-sheet-state {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin: 0 0 14px; color: var(--dim); font-size: var(--fs-14-5);
-}
 .icon-badge {
   position: absolute; top: 3px; right: 1px; min-width: 18px; height: 18px;
   padding: 0 5px; border-radius: var(--radius-pill); background: var(--flag); color: var(--bg);
@@ -269,7 +265,7 @@ select.ui-field { min-height: 32px; }
 }
 .ui-btn:focus-visible, .ui-chip:focus-visible, .ui-icon-btn:focus-visible,
 .ui-list-row:focus-visible, .ui-segmented button:focus-visible,
-.status-pill:focus-visible, .quick-add-option:focus-visible {
+.status-pill:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 .ui-list-row:focus-visible { outline-offset: -2px; }

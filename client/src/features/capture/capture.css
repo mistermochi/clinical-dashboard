@@ -85,5 +85,5 @@
 
 /* Touch targets (audit P1-13) */
 @media (pointer: coarse) {
-  .capture-linked, .quick-add-option { min-height: var(--touch); }
+  .capture-linked { min-height: var(--touch); }
 }

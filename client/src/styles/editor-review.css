@@ -228,16 +228,6 @@
   font-size: var(--fs-12-5); line-height: 1.55;
 }
 .note-editor .props-body { padding-left: 0; padding-right: 0; }
-.quick-add-menu { display: flex; flex-direction: column; gap: 8px; }
-.quick-add-option {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-  min-height: 56px; padding: 12px 14px; width: 100%; text-align: left;
-  border: 1px solid var(--border-strong); border-radius: var(--radius-10);
-  background: var(--surface); color: var(--text); cursor: pointer; font: inherit;
-}
-.quick-add-option-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: var(--fs-15-5); }
-.quick-add-option:disabled { opacity: 0.5; cursor: default; }
-.quick-add-option-sub { color: var(--dim); font-size: var(--fs-13-5); }
 /* Pending tray (Simplify Phase C): one sheet, grouped sections. */
 .pending-group-count {
   min-width: 22px; height: 22px; padding: 0 7px;

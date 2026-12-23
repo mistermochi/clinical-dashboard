@@ -284,18 +284,12 @@ h1.note-title { font-size: 27px; line-height: 1.2; font-weight: 650; margin-bott
 .note-path { margin-top: 22px; font-size: var(--fs-12); }
 .note-path a { min-height: 32px; }
 .logged { margin-top: 18px; font-size: var(--fs-13-5); }
-/* quick-add / pending density (evidence/inbox/files density rules
-   moved to their feature CSS files) */
-.quick-add-menu { gap: 2px; }
-.quick-add-option { border-radius: 6px; padding: 9px 11px; }
-.quick-add-option-title { font-size: var(--fs-13-5); }
-.quick-add-option-sub { font-size: var(--fs-12-5); }
 .state-msg { padding: 20px 0; font-size: var(--fs-13-5); }
 /* focus: one accent outline everywhere */
 .ui-btn:focus-visible, .ui-chip:focus-visible, .ui-icon-btn:focus-visible,
 .ui-list-row:focus-visible, .ui-segmented button:focus-visible,
 .drawer-nav-btn:focus-visible, .ribbon-btn:focus-visible, .side-row:focus-visible,
-.status-item:focus-visible, .quick-add-option:focus-visible, .status-compact:focus-visible {
+.status-item:focus-visible, .status-compact:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
 /* phone: thumb-safe targets, note 16/1.5 */
