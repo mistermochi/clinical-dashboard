@@ -62,6 +62,35 @@ export const stateResponse = z.object({
   lastRefreshAt: z.string().nullable(),
 });
 
+export const corpusRecordOut = z.object({
+  id: z.string(),
+  topic: z.string(),
+  type: z.string(),
+  action: z.string().nullable(),
+  scenario: z.string(),
+  metric: z.string().nullable(),
+  key: z.string(),
+  claim: z.string(),
+  sourceId: z.string(),
+  jurisdiction: z.string().nullable(),
+  year: z.number().nullable(),
+  hierarchy: z.number(),
+  rank: z.number(),
+  keyPoint: z.boolean(),
+  payload: z.record(z.string(), z.unknown()),
+});
+
+export const corpusSourceOut = z.object({
+  id: z.string(),
+  title: z.string(),
+  year: z.number().nullable(),
+  jurisdiction: z.string().nullable(),
+  url: z.string().nullable(),
+  access: z.string().nullable(),
+  note: z.string().nullable(),
+  hierarchy: z.number(),
+});
+
 export const actionSchemas = {
   getState: {
     request: z.object({}),
@@ -271,6 +300,64 @@ export const actionSchemas = {
   runSurveillanceNow: {
     request: z.object({}),
     response: z.object({ checked: z.number(), added: z.number(), errors: z.array(z.string()) }),
+  },
+  /* Evidence corpus (evidence API v1): seeded recommendation /
+   * typed / score records. Payload is the record's structured
+   * extras (thresholds, typed fields, strength/certainty,
+   * rationale, quote + locator) as stored at seed time. */
+  corpusIndex: {
+    request: z.object({}),
+    response: z.object({
+      version: z.string().nullable(),
+      seededAt: z.string().nullable(),
+      recordCount: z.number(),
+      sourceCount: z.number(),
+      scoreCount: z.number(),
+      topics: z.array(z.object({
+        topic: z.string(), records: z.number(), sources: z.number(),
+        scenarios: z.number(), hkRecords: z.number(),
+      })),
+    }),
+  },
+  corpusTopic: {
+    request: z.object({ topic: z.string().trim().min(1).max(100) }),
+    response: z.object({
+      topic: z.string(),
+      records: z.array(corpusRecordOut),
+      sources: z.array(corpusSourceOut),
+      conflicts: z.array(z.object({
+        key: z.string(), recordIds: z.array(z.string()),
+      })),
+    }),
+  },
+  corpusSource: {
+    request: z.object({ sourceId: z.string().trim().min(1).max(200) }),
+    response: z.object({
+      source: corpusSourceOut.nullable(),
+      records: z.array(corpusRecordOut),
+    }),
+  },
+  corpusSources: {
+    request: z.object({}),
+    response: z.object({
+      sources: z.array(corpusSourceOut.extend({ records: z.number() })),
+    }),
+  },
+  corpusSearch: {
+    request: z.object({ query: z.string().trim().min(2).max(200) }),
+    response: z.object({
+      records: z.array(corpusRecordOut),
+      sources: z.array(corpusSourceOut),
+    }),
+  },
+  corpusScores: {
+    request: z.object({}),
+    response: z.object({
+      scores: z.array(z.object({
+        id: z.string(), name: z.string(), topic: z.string().nullable(),
+        payload: z.record(z.string(), z.unknown()),
+      })),
+    }),
   },
 } as const;
 
