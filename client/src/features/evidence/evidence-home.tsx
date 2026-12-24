@@ -15,6 +15,7 @@ import { EvidenceView } from "./evidence-view";
 import { type CitableNote } from "../capture/capture";
 import { CitedSources } from "../capture/cited-sources";
 import { EvidenceInbox } from "./evidence-inbox";
+import { CorpusBrowser } from "../evidence-corpus/corpus";
 import { DocumentsPanel } from "./documents-panel";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -39,7 +40,7 @@ export function EvidenceHome({
   filterSlot?: HTMLElement | null;
 }) {
   const [draft, setDraft] = useState("");
-  const [homeTab, setHomeTab] = useState<"inbox" | "documents" | "cited">("inbox");
+  const [homeTab, setHomeTab] = useState<"topics" | "inbox" | "documents" | "cited">("topics");
   const [topic, setTopic] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [recent, setRecent] = useState<string[]>(() => {
@@ -285,8 +286,8 @@ export function EvidenceHome({
   );
   return (
     <section className="evidence-home" aria-label="Evidence search">
-      {filterSlot ? createPortal(searchPane, filterSlot) : searchPane}
-      {!topic && (
+      {(topic || homeTab !== "topics") && (filterSlot ? createPortal(searchPane, filterSlot) : searchPane)}
+      {!topic && homeTab !== "topics" && (
         <BasketBar
           allNotes={notes}
           fixedNote={null}
@@ -295,7 +296,7 @@ export function EvidenceHome({
           above="tab"
         />
       )}
-      {!topic && filterSlot && (
+      {!topic && homeTab !== "topics" && filterSlot && (
         <p className="evidence-main-hint">
           Search in the left panel — guidelines and research appear here,
           HK &gt; Global &gt; UK/US &gt; AUS &gt; EU.
@@ -308,6 +309,13 @@ export function EvidenceHome({
             role="group"
             aria-label="Evidence sections"
           >
+            <button
+              type="button"
+              aria-pressed={homeTab === "topics"}
+              onClick={() => setHomeTab("topics")}
+            >
+              Topics
+            </button>
             <button
               type="button"
               aria-pressed={homeTab === "inbox"}
@@ -330,6 +338,7 @@ export function EvidenceHome({
               Cited
             </button>
           </SegmentedToggle>
+          {homeTab === "topics" && <CorpusBrowser />}
           {homeTab === "inbox" && <EvidenceInbox />}
           {homeTab === "documents" && <DocumentsPanel />}
           {homeTab === "cited" && (

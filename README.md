@@ -109,3 +109,19 @@ docs/architecture.md                  Architecture, state map, contributor guide
 - **Storage discipline**: Use `STORAGE_KEYS` and helpers in `client/src/storage.ts`; direct `localStorage.` calls elsewhere fail `npm run check:structure`.
 - **Editor discipline**: All note editing (live, review, and staged) goes through `client/src/features/editor/note-editor.tsx` backed by MDXEditor with a single unified header slot in `ShellHeader`.
 - **UI design discipline**: Dialogs, sheets, menus, tabs, and status overlays use shadcn/ui primitives backed by Radix UI and Tailwind CSS tokens, avoiding legacy custom overlay CSS.
+
+## Evidence corpus
+
+Evidence → Topics is a record store of guideline recommendations
+(keyed topic.action.metric.scenario), typed records (immunisation
+schedules, screening programmes, MEC matrix, dose conversions,
+trigger sets, risk tables) and diagnostic score calculators,
+ordered HK > Global > UK/US > AUS > EU with quote-gated provenance.
+
+- Corpus data: `evidence-corpus/corpus.json` (versioned; replace
+  wholesale on update).
+- Schema: `migrations/0005_evidence_corpus.sql` (applied by the
+  deploy workflow like every migration).
+- Seed after deploy (idempotent, replaces corpus tables):
+  `npm run seed:evidence` (remote D1) or
+  `npm run seed:evidence:local` (wrangler local D1).

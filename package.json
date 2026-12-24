@@ -15,7 +15,9 @@
     "check:structure": "node scripts/check-structure.mjs",
     "deploy": "npm run build && wrangler d1 migrations apply clinical-dashboard --remote && wrangler deploy",
     "db:migrate:remote": "wrangler d1 migrations apply clinical-dashboard --remote",
-    "db:migrate:local": "wrangler d1 migrations apply clinical-dashboard --local"
+    "db:migrate:local": "wrangler d1 migrations apply clinical-dashboard --local",
+    "seed:evidence": "node scripts/seed-evidence-corpus.mjs --remote",
+    "seed:evidence:local": "node scripts/seed-evidence-corpus.mjs --local"
   },
   "dependencies": {
     "@mdxeditor/editor": "^4.6.4",
