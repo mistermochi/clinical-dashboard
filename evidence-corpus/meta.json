@@ -1,0 +1,18 @@
+{
+  "version": "2026-12-24.1",
+  "schemaVersion": 2,
+  "format": "jsonl-per-topic",
+  "generatedFrom": [
+    "records-v6.json",
+    "records-wide-v41.json",
+    "records-typed-v41.json",
+    "records-widen2.json",
+    "records-scores-v42.json"
+  ],
+  "counts": {
+    "records": 2358,
+    "sources": 230,
+    "scores": 34,
+    "topics": 72
+  }
+}

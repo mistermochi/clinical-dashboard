@@ -1,5 +1,5 @@
 /* Evidence corpus read API (evidence API v1). Records are seeded
- * from evidence-corpus/corpus.json; these handlers only read.
+ * from evidence-corpus/topics/*.jsonl (JSONL corpus); these handlers only read.
  * Hierarchy order HK > Global > UK/US > AUS > EU is the stored
  * `hierarchy` rank; conflicts are same-key records from different
  * sources whose structured thresholds disagree (summary-tier

@@ -2,7 +2,7 @@
 -- records keyed {topic}.{action}.{metric}.{scenario}, typed records
 -- (schedule/programme/matrix_cell/dose_conversion/trigger_set/
 -- ordinal/risk_table/menu/abstention) and diagnostic scores.
--- Seeded from evidence-corpus/corpus.json by
+-- Seeded from evidence-corpus/topics/*.jsonl (JSONL corpus) by
 -- scripts/seed-evidence-corpus.mjs (idempotent, versioned in
 -- ev_corpus_meta). Payload JSON carries thresholds/typed fields,
 -- strength/certainty, rationale and quote-gated provenance.

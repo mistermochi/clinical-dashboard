@@ -8,7 +8,8 @@
  *   node scripts/seed-evidence-corpus.mjs --sql <path>  # just emit SQL
  *
  * Idempotent: replaces ev_sources/ev_records/ev_scores wholesale
- * with evidence-corpus/corpus.json and stamps ev_corpus_meta with
+ * with the JSONL corpus (evidence-corpus/topics/*.jsonl etc.) and
+ * stamps ev_corpus_meta with
  * the corpus version. Run after the 0005 migration has applied
  * (deploy workflow applies migrations; seeding is explicit so a
  * corpus update is a deliberate act, not a deploy side effect).
@@ -18,8 +19,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const corpusPath = path.resolve("evidence-corpus/corpus.json");
-const corpus = JSON.parse(fs.readFileSync(corpusPath, "utf8"));
+const { loadCorpus } = await import("./evidence-corpus-lib.mjs");
+const corpus = loadCorpus();
 
 const esc = (v) =>
   v === null || v === undefined
