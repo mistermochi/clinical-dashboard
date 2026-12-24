@@ -1,11 +1,10 @@
 /* Evidence corpus browser: DynaMed-style topic pages over the
- * seeded record store, source (guideline/paper) pages, diagnostic
+ * build-time record store, source (guideline/paper) pages, diagnostic
  * score calculators, and typed views (schedules, programmes,
  * matrices, conversions). Sits inside Evidence as the Topics tab;
  * live search / inbox / documents are untouched. */
 import "./corpus.css";
 import { useEffect, useMemo, useState } from "react";
-import { api, type ApiResponse } from "../../api";
 import { Button, Chip, TextField } from "../../ui/primitives";
 import {
   bandForTotal,
@@ -19,9 +18,17 @@ import {
   type ScoreBand,
 } from "./corpus-model";
 
-type Index = ApiResponse<typeof api, "corpusIndex">;
-type TopicData = ApiResponse<typeof api, "corpusTopic">;
-type Score = ApiResponse<typeof api, "corpusScores">["scores"][number];
+import {
+  corpusIndex,
+  corpusScores,
+  corpusSearch,
+  corpusSource,
+  corpusSources,
+  corpusTopic,
+  type CorpusIndex as Index,
+  type Score,
+  type TopicData,
+} from "./corpus-data";
 
 type View =
   | { kind: "index" }
@@ -220,7 +227,7 @@ function TopicPage({
   onOpenSource: (id: string) => void;
 }) {
   const { data, error, retry } = useAsync<TopicData>(
-    () => api.corpusTopic({ topic }),
+    () => corpusTopic(topic),
     [topic],
   );
   const [scenario, setScenario] = useState("general");
@@ -350,7 +357,7 @@ function SourcePage({
   onOpenTopic: (topic: string) => void;
 }) {
   const { data, error, retry } = useAsync(
-    () => api.corpusSource({ sourceId }),
+    () => corpusSource(sourceId),
     [sourceId],
   );
   if (error) return <LoadError error={error} retry={retry} onBack={onBack} />;
@@ -534,11 +541,11 @@ function initialView(): View {
 export function CorpusBrowser() {
   const [view, setView] = useState<View>(initialView);
   const [query, setQuery] = useState("");
-  const index = useAsync<Index>(() => api.corpusIndex({}), []);
+  const index = useAsync<Index>(() => corpusIndex(), []);
   const search = useAsync(
     () =>
       query.trim().length >= 2
-        ? api.corpusSearch({ query: query.trim() })
+        ? corpusSearch(query.trim())
         : Promise.resolve(null),
     [query],
   );
@@ -568,15 +575,6 @@ export function CorpusBrowser() {
   if (index.error) return <LoadError error={index.error} retry={index.retry} />;
   if (!index.data) return <p className="state-msg" role="status">Loading…</p>;
   const data = index.data;
-  if (data.recordCount === 0)
-    return (
-      <div className="corpus-page">
-        <p className="state-msg">
-          Evidence corpus not seeded yet. Run{" "}
-          <code>npm run seed:evidence</code> after deploying.
-        </p>
-      </div>
-    );
   const searchSources = new Map(
     (search.data?.sources ?? []).map((s) => [s.id, s]),
   );
@@ -646,7 +644,7 @@ function ScoresIndex({
   onBack: () => void;
   onOpen: (score: Score) => void;
 }) {
-  const { data, error, retry } = useAsync(() => api.corpusScores({}), []);
+  const { data, error, retry } = useAsync(() => corpusScores(), []);
   if (error) return <LoadError error={error} retry={retry} onBack={onBack} />;
   if (!data) return <p className="state-msg" role="status">Loading…</p>;
   return (
@@ -675,7 +673,7 @@ function SourcesIndex({
   onBack: () => void;
   onOpen: (sourceId: string) => void;
 }) {
-  const { data, error, retry } = useAsync(() => api.corpusSources({}), []);
+  const { data, error, retry } = useAsync(() => corpusSources(), []);
   if (error) return <LoadError error={error} retry={retry} onBack={onBack} />;
   if (!data) return <p className="state-msg" role="status">Loading…</p>;
   return (

@@ -8,6 +8,7 @@ import {
   type CorpusRecord,
 } from "./corpus-model";
 import { RecordCard } from "./corpus";
+import { searchRecords } from "./corpus-data";
 
 function rec(partial: Partial<CorpusRecord>): CorpusRecord {
   return {
@@ -104,5 +105,16 @@ describe("evidence corpus model", () => {
     expect(html).toContain("2021");
     expect(html).toContain("Why · source");
     expect(html).not.toContain("target below 140/90");
+  });
+
+  test("search: multi-term AND, ranking preserved", () => {
+    const records = [
+      rec({ id: "a", claim: "Target BP <130/80 in CKD", scenario: "ckd" }),
+      rec({ id: "b", claim: "Target BP <140/90", hierarchy: 2 }),
+      rec({ id: "c", claim: "Start metformin", topic: "diabetes", metric: "hba1c" }),
+    ];
+    expect(searchRecords(records, "bp ckd").map((r) => r.id)).toEqual(["a"]);
+    expect(searchRecords(records, "target bp").map((r) => r.id)).toEqual(["a", "b"]);
+    expect(searchRecords(records, "  ")).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@
    - Hashed build assets: cache-first (immutable by name).
    - /api/* and cross-origin (GitHub, PubMed, OpenRouter…): network only,
      never cached — clinical queue data must not sit in a cache. */
-const CACHE = "clinical-notes-v4";
+const CACHE = "clinical-notes-v5";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -31,6 +31,23 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/src/") ||
     url.pathname.startsWith("/node_modules/")
   ) {
+    return;
+  }
+
+  // Build-time evidence pages: network-first so corpus updates
+  // land immediately, cache fallback offline.
+  if (url.pathname.startsWith("/corpus/")) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            void caches.open(CACHE).then((c) => c.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request)),
+    );
     return;
   }
 
