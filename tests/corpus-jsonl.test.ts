@@ -1,9 +1,8 @@
 /** JSONL corpus on disk: counts, governance, generated indexes. */
-import { loadCorpus, buildIndexes, readJsonl } from "../scripts/evidence-corpus-lib.mjs";
+import { loadCorpus, buildIndexes, findConflicts, readJsonl } from "../scripts/evidence-corpus-lib.mjs";
 import { describe, expect, test } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { findConflicts } from "../src/actions/corpus";
 
 const corpus = loadCorpus();
 
@@ -30,7 +29,7 @@ describe("evidence corpus JSONL", () => {
     }
   });
 
-  test("generated indexes are current and conflicts agree with API logic", () => {
+  test("generated indexes are current and conflicts agree with build logic", () => {
     for (const [name, rows] of Object.entries(buildIndexes(corpus))) {
       const onDisk = readJsonl(path.join("evidence-corpus/index", name));
       expect(onDisk).toEqual(rows);

@@ -137,9 +137,10 @@ ordered HK > Global > UK/US > AUS > EU with quote-gated provenance.
   `npm run corpus:index && npm run corpus:validate`, open a PR.
   Same key from different sources is intended (comparison);
   duplicate ids are rejected.
-- Schema: `migrations/0005_evidence_corpus.sql` (applied by the
-  deploy workflow like every migration). D1 is a derived query
-  layer; the JSONL in git is the source of truth.
-- Seed after deploy (idempotent, replaces corpus tables):
-  `npm run seed:evidence` (remote D1) or
-  `npm run seed:evidence:local` (wrangler local D1).
+- No database or seed step: `npm run build` validates the corpus
+  and compiles it to static pages under `/corpus/*.json` (topic
+  index, per-topic records, source pages, scores, search set),
+  served as assets and fetched lazily by the Topics UI. Merging a
+  corpus PR and deploying is the whole update path. The old D1
+  corpus tables are dropped by `migrations/0006_*.sql`; the
+  `seed-evidence` GitHub Action is obsolete and can be deleted.

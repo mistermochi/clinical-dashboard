@@ -1,10 +1,9 @@
 /* Pure helpers for the evidence corpus UI (topic labels, scenario
  * inheritance, key points, score bands). Kept separate so the
  * clinical logic is unit-testable without rendering. */
-import type { ApiResponse, api } from "../../api";
+import type { CorpusRecord, CorpusSource } from "./corpus-data";
 
-export type CorpusRecord = ApiResponse<typeof api, "corpusTopic">["records"][number];
-export type CorpusSource = ApiResponse<typeof api, "corpusTopic">["sources"][number];
+export type { CorpusRecord, CorpusSource };
 
 const TOPIC_LABELS: Record<string, string> = {
   hypertension: "Hypertension",

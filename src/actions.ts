@@ -1,7 +1,6 @@
 import { actionSchemas, type ActionName } from "../shared/actions";
 import type { DbLike } from "./db-shim";
 import { documentHandlers } from "./actions/documents";
-import { corpusHandlers } from "./actions/corpus";
 import { evidenceHandlers } from "./actions/evidence";
 import { outboxHandlers } from "./actions/outbox";
 import { reviewHandlers } from "./actions/review";
@@ -14,7 +13,6 @@ const handlers: { [N in ActionName]: Handler<N> } = {
   ...outboxHandlers,
   ...evidenceHandlers,
   ...documentHandlers,
-  ...corpusHandlers,
 };
 
 export function isActionName(name: string): name is ActionName {

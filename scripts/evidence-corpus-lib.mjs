@@ -55,8 +55,7 @@ export function loadCorpus(dir = CORPUS_DIR) {
 export const recordSortKey = (r) => `${r.key}\0${r.sourceId}\0${r.id}`;
 
 /** Conflicts: same key, different sources, differing structured
- * thresholds; summary/abstract provenance excluded. Mirrors
- * findConflicts in src/actions/corpus.ts. */
+ * thresholds; summary/abstract provenance excluded. */
 export function findConflicts(records) {
   const sig = (payload) => {
     const th = payload?.thresholds;
